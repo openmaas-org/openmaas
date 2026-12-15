@@ -1,0 +1,120 @@
+/**
+ * 设计令牌（Design Tokens）—— 对照规划文档 §5 视觉风格指南
+ *
+ * :root 内为“不随主题变化”的基础令牌（字号/行高/字重/间距/圆角/过渡/侧栏宽度），
+ * 以及浅色主题下的默认值。深/浅差异由 styles/themes/{light,dark}.css 通过
+ * [data-theme="light"] / [data-theme="dark"] 覆盖。
+ *
+ * 命名约定：--{类别}-{语义}[-{状态}]，禁止组件内硬编码颜色/间距。
+ */
+
+:root {
+  /* ---------- 配色（浅色默认值，dark.css 覆盖） ---------- */
+  --color-primary: #2563eb;
+  --color-primary-hover: #1d4ed8;
+  --color-primary-active: #1e40af;
+  --color-primary-soft: rgba(37, 99, 235, 0.1); /* 选中底/浅色强调 */
+  /* 语义色使用约定（统一状态色）：
+     pending/neutral=灰 · running=primary(蓝) · paused=warning(琥珀) ·
+     succeeded=success(绿) · failed/blocked/quarantined=danger(红) · info=info(青) */
+  --color-success: #16a34a;
+  --color-success-soft: rgba(22, 163, 74, 0.12);
+  --color-warning: #d97706;
+  --color-warning-soft: rgba(217, 119, 6, 0.12);
+  --color-danger: #dc2626;
+  --color-danger-soft: rgba(220, 38, 38, 0.12);
+  --color-info: #0891b2;
+  --color-info-soft: rgba(8, 145, 178, 0.12);
+  --color-neutral: #6b7280; /* 中性状态（已注册/已取消） */
+  --color-neutral-soft: rgba(107, 114, 128, 0.12);
+  --color-accent: #7c3aed; /* 组件/结构强调（violet） */
+  --color-accent-soft: rgba(124, 58, 237, 0.12);
+  --color-text-inverse: #ffffff; /* 主色/深色底上的文字 */
+  /* 图表指标色（与状态色解耦） */
+  --chart-loss: #e8590c;
+  --chart-lr: #2563eb;
+  --chart-grad: #7c3aed;
+
+  /* ---------- 文本 ---------- */
+  --text-primary: #111827;
+  --text-secondary: #4b5563;
+  --text-tertiary: #9ca3af;
+
+  /* ---------- 背景 ---------- */
+  --bg-page: #f5f7fa;
+  --bg-surface: #ffffff;
+  --bg-elevated: #ffffff; /* 下拉/弹层 */
+  --bg-hover: #f3f4f6; /* 行/项悬停 */
+  --bg-muted: #f9fafb; /* 次级区块 */
+  --bg-header: #f1f5f9; /* 表头 */
+  --bg-row-hover: #eff4ff; /* 行悬停（浅色偏蓝） */
+  --bg-row-selected: rgba(37, 99, 235, 0.08); /* 行选中 */
+  --bg-skeleton: #e5e7eb; /* 骨架屏底色 */
+  --overlay: rgba(17, 24, 39, 0.45); /* 模态遮罩 */
+
+  /* ---------- 边框/焦点 ---------- */
+  --border: #e5e7eb;
+  --border-strong: #d1d5db;
+  --focus-ring: rgba(37, 99, 235, 0.35);
+
+  /* ---------- 字号（clamp 保证可缩放） ---------- */
+  --fs-h1: clamp(20px, 1.5vw, 24px);
+  --fs-h2: clamp(16px, 1.125vw, 18px);
+  --fs-h3: 16px;
+  --fs-body: 14px;
+  --fs-small: 12px;
+  --fs-mono: 13px;
+
+  /* ---------- 行高 ---------- */
+  --lh-h1: 32px;
+  --lh-h2: 28px;
+  --lh-h3: 24px;
+  --lh-body: 22px;
+  --lh-small: 20px;
+  --lh-mono: 20px;
+
+  /* ---------- 字重 ---------- */
+  --fw-semibold: 600;
+  --fw-medium: 500;
+  --fw-normal: 400;
+
+  /* ---------- 间距（4px 网格） ---------- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 40px;
+
+  /* ---------- 圆角 ---------- */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-full: 999px;
+
+  /* ---------- 阴影（浅色；dark.css 覆盖为更柔和） ---------- */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.06);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.1);
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.16);
+
+  /* ---------- 过渡 ---------- */
+  --transition-fast: 120ms ease;
+  --transition-normal: 200ms ease-out;
+
+  /* ---------- 布局尺寸 ---------- */
+  --sidebar-width: 240px;
+  --sidebar-collapsed-width: 64px;
+  --header-height: 56px;
+  --row-height: 48px;
+  --control-height: 36px; /* 输入/按钮基准高度；可点击目标 ≥44px 由触控区保证 */
+}
+
+/* 减少动效偏好：关闭过渡（无障碍） */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --transition-fast: 0ms;
+    --transition-normal: 0ms;
+  }
+}

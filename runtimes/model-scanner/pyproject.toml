@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "maas-model-scanner"
+version = "0.1.0"
+description = "MaaS 基模收尾运行时：变体识别、完整性校验、元数据提取并产出扫描报告"
+requires-python = ">=3.12"
+license = { text = "Apache-2.0" }
+# 说明：maas-runtime-sdk 为仓库内 SDK，需先安装 runtimes/common，故不在此声明为依赖
+dependencies = [
+    "pydantic>=2.6",
+    "pydantic-settings>=2.2",
+    "picklescan>=0.0.23",
+    "onnx>=1.16",
+]
+
+[project.optional-dependencies]
+test = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.23",
+    "jsonschema>=4.22",
+]
+malware = [
+    "modelscan>=0.8",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["model_scanner*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"

@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "maas-model-compressor"
+version = "0.1.0"
+description = "MaaS 压缩运行时：接收 TASK_ASSIGN(compressSpec)，M0 以 dry-run 模拟量化并产出占位产物"
+requires-python = ">=3.12"
+license = { text = "Apache-2.0" }
+# maas-runtime-sdk 需先安装 runtimes/common
+dependencies = [
+    "pydantic>=2.6",
+    "pydantic-settings>=2.2",
+]
+
+[project.optional-dependencies]
+test = [
+    "pytest>=8.0",
+    "jsonschema>=4.22",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["model_compressor*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "maas-dataset-importer"
+version = "0.1.0"
+description = "MaaS 数据集导入运行时：从 HuggingFace 下载数据集仓库并上传 MinIO，进度经 WS 上报"
+requires-python = ">=3.12"
+license = { text = "Apache-2.0" }
+# 说明：maas-runtime-sdk 为仓库内 SDK，需先安装 runtimes/common，故不在此声明为依赖
+dependencies = [
+    "pydantic>=2.6",
+    "pydantic-settings>=2.2",
+    "huggingface_hub>=0.23",
+    "httpx>=0.27",
+    "paramiko>=3.4",
+]
+
+[project.optional-dependencies]
+test = [
+    "pytest>=8.0",
+    "jsonschema>=4.22",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["dataset_importer*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

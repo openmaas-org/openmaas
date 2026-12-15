@@ -1,0 +1,126 @@
+{
+  "title": "AI-MaaS Translation Runtime",
+  "uid": "maas-translation-runtime",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": {
+    "from": "now-30m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Requests by mode / engine",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "maas-prom"
+      },
+      "targets": [
+        {
+          "expr": "sum by (mode, effective_mode, engine, fallback) (rate(translation_requests_total[5m]))",
+          "legendFormat": "{{mode}}/{{effective_mode}}/{{engine}}/fallback={{fallback}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "P95 latency by mode",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "maas-prom"
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le, mode, effective_mode) (rate(translation_request_seconds_bucket[5m])))",
+          "legendFormat": "{{mode}}/{{effective_mode}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Inflight / queued",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "maas-prom"
+      },
+      "targets": [
+        {
+          "expr": "translation_inflight_requests",
+          "legendFormat": "inflight",
+          "refId": "A"
+        },
+        {
+          "expr": "translation_queue_depth",
+          "legendFormat": "queued",
+          "refId": "B"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "1.8B endpoint / worker residency",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "maas-prom"
+      },
+      "targets": [
+        {
+          "expr": "up{job=\"translation-1.8b\"}",
+          "legendFormat": "1.8B endpoint up",
+          "refId": "A"
+        },
+        {
+          "expr": "maas_worker_inflight_requests{runtime_type=\"translation-llm-worker\"}",
+          "legendFormat": "inflight",
+          "refId": "B"
+        },
+        {
+          "expr": "maas_worker_model_state{runtime_type=\"translation-llm-worker\"}",
+          "legendFormat": "state {{state}}",
+          "refId": "C"
+        },
+        {
+          "expr": "process_resident_memory_bytes{job=\"translation-1.8b\"}",
+          "legendFormat": "worker RSS",
+          "refId": "D"
+        },
+        {
+          "expr": "maas_worker_gpu_allocated_bytes{runtime_type=\"translation-llm-worker\"}",
+          "legendFormat": "GPU allocated",
+          "refId": "E"
+        }
+      ]
+    }
+  ]
+}

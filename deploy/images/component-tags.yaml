@@ -1,0 +1,36 @@
+# 构件/AI 特征标签规则（P8.1）：SBOM 构件 → 特征，用于镜像匹配。
+# 字段：
+#   key          特征键
+#   purlPrefix   匹配 purl 前缀（优先）
+#   nameRegex    匹配构件名（正则，忽略大小写）
+#   value        特征值：缺省取构件版本；支持 ${n} 引用 nameRegex 分组
+#   kind         runtime|framework|role|accelerator
+#   role         命中时附加 role 特征（training|inference|quantization）
+#   accelerator  命中时附加 accelerator 特征（cuda|rocm|cpu）
+version: "2026.10"
+rules:
+  # 运行时
+  - { key: python, nameRegex: "^(?:lib)?python(3\\.[0-9]+)$", value: "${1}", kind: runtime }
+  - { key: cuda, nameRegex: "^cuda-.*-([0-9]+)-([0-9]+)$", value: "${1}.${2}", kind: runtime, accelerator: cuda }
+  - { key: cudnn, nameRegex: "^libcudnn([0-9]+)$", value: "${1}", kind: runtime, accelerator: cuda }
+  - { key: rocm, nameRegex: "^rocm-(?:core|runtime)$", value: version, kind: runtime, accelerator: rocm }
+  - { key: gcc, nameRegex: "^gcc$", value: version, kind: runtime }
+  - { key: glibc, nameRegex: "^libc6$", value: version, kind: runtime }
+  # 训练/推理框架
+  - { key: pytorch, purlPrefix: "pkg:pypi/torch", kind: framework, role: training }
+  - { key: tensorflow, purlPrefix: "pkg:pypi/tensorflow", kind: framework, role: training }
+  - { key: deepspeed, purlPrefix: "pkg:pypi/deepspeed", kind: framework, role: training }
+  - { key: transformers, purlPrefix: "pkg:pypi/transformers", kind: framework }
+  - { key: accelerate, purlPrefix: "pkg:pypi/accelerate", kind: framework, role: training }
+  - { key: peft, purlPrefix: "pkg:pypi/peft", kind: framework, role: training }
+  - { key: trl, purlPrefix: "pkg:pypi/trl", kind: framework, role: training }
+  - { key: datasets, purlPrefix: "pkg:pypi/datasets", kind: framework }
+  - { key: tokenizers, purlPrefix: "pkg:pypi/tokenizers", kind: framework }
+  - { key: safetensors, purlPrefix: "pkg:pypi/safetensors", kind: framework }
+  - { key: vllm, purlPrefix: "pkg:pypi/vllm", kind: framework, role: inference }
+  - { key: sglang, purlPrefix: "pkg:pypi/sglang", kind: framework, role: inference }
+  - { key: flash-attn, purlPrefix: "pkg:pypi/flash-attn", kind: framework, role: training }
+  - { key: xformers, purlPrefix: "pkg:pypi/xformers", kind: framework }
+  - { key: bitsandbytes, purlPrefix: "pkg:pypi/bitsandbytes", kind: framework, role: quantization }
+  # 常用数据科学
+  - { key: numpy, purlPrefix: "pkg:pypi/numpy", kind: framework }

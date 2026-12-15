@@ -1,0 +1,103 @@
+# chat-service 配置（App Plane，M0 骨架）
+server:
+  port: 8094                      # 服务端口；经网关统一入口访问
+
+spring:
+  application:
+    name: chat-service
+  cloud:
+    nacos:
+      discovery:
+        enabled: ${NACOS_ENABLED:false}
+        server-addr: ${NACOS_ADDR:localhost:8848}
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/maas?currentSchema=chat&stringtype=unspecified}
+    username: ${DB_USER:maas}
+    password: ${DB_PASSWORD:maas}
+    driver-class-name: org.postgresql.Driver
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+    schemas: chat
+    default-schema: chat
+    create-schemas: true
+  jackson:
+    time-zone: ${MAAS_TZ:Asia/Shanghai}
+    default-property-inclusion: non_null
+
+mybatis-plus:
+  global-config:
+    banner: false
+    db-config:
+      id-type: assign_id
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+  configuration:
+    map-underscore-to-camel-case: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    com.maas: INFO
+
+maas:
+  chat:
+    enabled: ${MAAS_APP_CHAT_ENABLED:false}                 # App Plane 开关
+    demo-enabled: ${MAAS_APP_CHAT_DEMO:false}               # 演示模式（预热/调用详情）
+    speech-enabled: ${MAAS_APP_SPEECH_ENABLED:false}        # 语音能力配置开关（骨架阶段不探测健康）
+    imagegen-enabled: ${MAAS_APP_IMAGEGEN_ENABLED:false}    # 文生图能力配置开关（骨架阶段不探测健康）
+    llm-provider: ${MAAS_CHAT_LLM_PROVIDER:platform}        # M0b 产品默认 platform；external 按租户启用
+    speech-uri: ${SPEECH_URI:http://speech-service:8093}    # speech-service 内部地址
+    speech-asr-worker-url: ${SPEECH_ASR_WORKER_URL:http://speech-asr-worker:8002}
+    speech-tts-worker-url: ${SPEECH_TTS_WORKER_URL:http://speech-tts-worker:8003}
+    serving-uri: ${SERVING_URI:http://serving-service:8085} # serving-service 内部地址
+    translation-uri: ${TRANSLATION_URI:http://translation-service:8010} # translation-service 内部地址
+    delegation-model-profile-id: ${MAAS_CHAT_DELEGATION_MODEL_PROFILE_ID:} # AI 托管代理独立模型配置 ID
+    admin-uri: ${ADMIN_URI:http://admin-service:8090}       # admin-service 内部用户目录
+    secret: ${MAAS_SECRET_KEY:${MAAS_CHAT_SECRET:}}          # external LLM API Key 加密密钥
+    retention-days: ${MAAS_CHAT_RETENTION_DAYS:30}           # 会话/消息/附件保留天数
+    retention-cleanup-enabled: ${MAAS_CHAT_RETENTION_CLEANUP_ENABLED:true}
+    retention-cleanup-interval-ms: ${MAAS_CHAT_RETENTION_CLEANUP_INTERVAL_MS:21600000}
+    retention-cleanup-initial-delay-ms: ${MAAS_CHAT_RETENTION_CLEANUP_INITIAL_DELAY_MS:60000}
+    retention-cleanup-batch: ${MAAS_CHAT_RETENTION_CLEANUP_BATCH:50}
+    max-context-messages: ${MAAS_CHAT_MAX_CONTEXT_MESSAGES:20} # 携带历史的最近消息条数
+    llm-timeout-seconds: ${MAAS_CHAT_LLM_TIMEOUT_SECONDS:90}  # 单轮模型请求总超时（秒）
+    turn:
+      stale-minutes: ${MAAS_CHAT_TURN_STALE_MINUTES:5}        # 无心跳 turn 判定孤儿并自动失败
+    attachment-bucket: ${APP_OUTPUT_BUCKET:maas-app}         # 原始语音/TTS 音频桶
+    imagegen:
+      model-id: ${MAAS_CHAT_IMAGEGEN_MODEL_ID:Qwen/Qwen-Image-2.1-Turbo}
+      base-model-id: ${MAAS_CHAT_IMAGEGEN_BASE_MODEL_ID:2113639447282003969}
+      variant-id: ${MAAS_CHAT_IMAGEGEN_VARIANT_ID:2113644944907251713}
+      width: ${MAAS_CHAT_IMAGEGEN_WIDTH:512}
+      height: ${MAAS_CHAT_IMAGEGEN_HEIGHT:512}
+      steps: ${MAAS_CHAT_IMAGEGEN_STEPS:4}
+      max-age-minutes: ${MAAS_CHAT_IMAGEGEN_MAX_AGE_MINUTES:120} # 排队+生成总时限
+      reconcile-interval-ms: ${MAAS_CHAT_IMAGEGEN_RECONCILE_INTERVAL_MS:5000}
+    platform:
+      base-url: ${MAAS_CHAT_PLATFORM_BASE_URL:}
+      api-key: ${MAAS_CHAT_PLATFORM_API_KEY:}
+      model: ${MAAS_CHAT_PLATFORM_MODEL:}
+      temperature: ${MAAS_CHAT_PLATFORM_TEMPERATURE:0.7}
+      max-tokens: ${MAAS_CHAT_PLATFORM_MAX_TOKENS:2048}
+    legacy:
+      base-url: ${MAAS_CHAT_LLM_BASE_URL:https://api.deepseek.com/v1}
+      api-key: ${MAAS_CHAT_LLM_API_KEY:}
+      model: ${MAAS_CHAT_LLM_MODEL:deepseek-chat}
+  minio:
+    endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
+    public-endpoint: ${MINIO_PUBLIC_ENDPOINT:}
+    access-key: ${MINIO_ACCESS_KEY:minioadmin}
+    secret-key: ${MINIO_SECRET_KEY:minioadmin}
+    secure: ${MINIO_SECURE:false}
+    bucket: ${APP_OUTPUT_BUCKET:maas-app}

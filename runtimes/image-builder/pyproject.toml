@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "maas-image-builder"
+version = "0.1.0"
+description = "MaaS 镜像构建器（ADR-0010）：按 ImageSpec 生成 Dockerfile 并构建，直连 image-service"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.optional-dependencies]
+ws = ["websockets>=12"]
+test = ["pytest>=8.0"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["image_builder*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

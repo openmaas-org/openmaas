@@ -1,0 +1,61 @@
+# 基础镜像目录（P1 骨架）：仅 digest 指针，不存镜像。发布前替换为真实 digest。
+version: "1"
+updated_at: "2026-10-02T00:00:00Z"
+images:
+  - name: "public/base:ubuntu24.04-amd64-rocm"
+    digest: "sha256:0000000000000000000000000000000000000000000000000000000000000001"
+    size_bytes: 1288490188
+    description: "Ubuntu 24.04 + ROCm 基础层（示例）"
+    labels: { os: "ubuntu24.04", arch: "amd64", accelerator: "rocm" }
+    source: mirror
+    license: "Apache-2.0"
+    last_updated: "2026-09-15"
+  - name: "public/runtime:py312-torch240-rocm"
+    digest: "sha256:0000000000000000000000000000000000000000000000000000000000000002"
+    size_bytes: 4831838208
+    description: "Python 3.12 + PyTorch 2.4 ROCm 运行时（示例）"
+    labels: { lang: "python3.12", framework: "pytorch2.4", accelerator: "rocm" }
+    source: rebuild
+    license: "BSD-3-Clause"
+    last_updated: "2026-09-20"
+  - name: "python:3.12-slim"
+    sourceRef: "docker.io/library/python:3.12-slim"
+    digest: "sha256:dddfd7e07f9d15aeeca61529320492139d21cac7f0070c00609243e51e4e0016"
+    category: "runtime"
+    vendor: "cpu"
+    framework: "python"
+    platform: "linux/amd64,linux/arm64"
+    recommended: true
+    license: "PSF-2.0"
+    description: "Python 3.12 slim 运行时（amd64 + arm64）"
+  - name: "clamav/clamav:stable"
+    sourceRef: "docker.io/clamav/clamav:stable"
+    category: "security"
+    vendor: "cpu"
+    framework: "clamav"
+    platform: "linux/amd64,linux/arm64"
+    recommended: true
+    license: "GPL-2.0"
+    description: "ClamAV 沙箱守护进程基础镜像（构建期内置病毒库）"
+  - name: "public/base/runtime/python-torch:3.12-2.4.0-cpu"
+    sourceRef: "registry.example.com:15000/public/base/runtime/python-torch:3.12-2.4.0-cpu"
+    digest: "sha256:3d4e56fb84c201a31e8e905e0ce6e332c29b10418964f128a98b07de037c1fd8"
+    category: "runtime"
+    vendor: "cpu"
+    framework: "pytorch"
+    platform: "linux/amd64,linux/arm64"
+    recommended: true
+    source: "rebuild"
+    license: "BSD-3-Clause"
+    description: "Python 3.12 + PyTorch 2.4.0 (CPU) 受治理底座（多架构；供 provenance 等复用）"
+  - name: "public/base/os/cann:9.1.1-910b-ubuntu22.04-py3.12"
+    sourceRef: "registry.example.com:15000/public/base/os/cann:9.1.1-910b-ubuntu22.04-py3.12"
+    digest: "sha256:225f243792b67aa3ae888e67702733c0ce7f7cbc812ac7ccca3697e2f737c3d9"
+    category: "os"
+    vendor: "huawei"
+    framework: "cann"
+    platform: "linux/amd64"
+    recommended: false
+    source: "mirror"
+    license: "Huawei-Ascend"
+    description: "Huawei CANN 9.1.1 (910B/Ubuntu22.04/Python3.12) 底座"

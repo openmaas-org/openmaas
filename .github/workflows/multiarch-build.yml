@@ -1,0 +1,38 @@
+name: multiarch-build
+
+# 多架构构建（node-agent 默认 amd64+arm64；可手动触发全部组件）
+on:
+  workflow_dispatch:
+    inputs:
+      roles:
+        description: "组件角色（all 或逗号分隔，如 node-agent）"
+        default: "node-agent"
+      platforms:
+        description: "平台集"
+        default: "linux/amd64,linux/arm64"
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - name: Build multi-arch
+        env:
+          ROLES: ${{ github.event.inputs.roles || 'node-agent' }}
+          PLATFORMS: ${{ github.event.inputs.platforms || 'linux/amd64,linux/arm64' }}
+          REGISTRY: ${{ secrets.MAAS_REGISTRY || '' }}
+          REGISTRY_USER: ${{ secrets.MAAS_REGISTRY_USER || '' }}
+          REGISTRY_PASSWORD: ${{ secrets.MAAS_REGISTRY_PASSWORD || '' }}
+        run: |
+          if [ -n "$REGISTRY" ]; then
+            echo "$REGISTRY_PASSWORD" | docker login "$REGISTRY" -u "$REGISTRY_USER" --password-stdin || true
+            bash deploy/scripts/build-components.sh --role "$ROLES" --platform "$PLATFORMS" --registry "$REGISTRY" --push
+          else
+            echo "[ci] 未配置 registry，仅本地多架构构建校验"
+            bash deploy/scripts/build-components.sh --role "$ROLES" --platform "" --single || true
+          fi

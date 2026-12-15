@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Maven 构建设置（镜像源可配置，用于加速 Java 镜像构建）。
+  通过 build arg 覆盖：MAVEN_MIRROR_URL=https://repo1.maven.org/maven2
+  默认走阿里云公共仓库（国内加速）；内网/离线可改为可达镜像或私有 Nexus。
+-->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0 https://maven.apache.org/xsd/settings-1.0.0.xsd">
+  <mirrors>
+    <mirror>
+      <id>env-configurable-mirror</id>
+      <name>Configurable central mirror</name>
+      <mirrorOf>central</mirrorOf>
+      <url>${env.MAVEN_MIRROR_URL}</url>
+    </mirror>
+  </mirrors>
+</settings>

@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "maas-dataset-transformer"
+version = "0.1.0"
+description = "MaaS 数据集派生处理运行时：解压/规范化/转换/去重/脱敏/split → 派生新版本（原始不可变）"
+requires-python = ">=3.12"
+license = { text = "Apache-2.0" }
+# 说明：maas-runtime-sdk 为仓库内 SDK，需先安装 runtimes/common
+dependencies = [
+    "pydantic>=2.6",
+    "pydantic-settings>=2.2",
+]
+
+[project.optional-dependencies]
+test = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.23",
+]
+parquet = [
+    "pyarrow>=15.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["dataset_transformer*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"

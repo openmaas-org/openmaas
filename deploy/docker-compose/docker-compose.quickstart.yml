@@ -1,0 +1,28 @@
+# =============================================================
+# OpenMaas Quickstart overlay（CPU / 单机 / 源码构建）
+# 用法：
+#   bash deploy/scripts/quickstart.sh
+# 说明：
+#   - 默认不启动镜像扫描器（依赖安全叠加镜像与 Trivy 数据库，非首次体验必需）
+#   - 其他可选能力继续由 compose profiles 控制
+# =============================================================
+services:
+  image-scanner:
+    profiles: ["scanner"]
+    build:
+      context: ../../..
+      dockerfile: runtimes/scanner/Dockerfile
+
+  # 单机容器内互访使用服务名与容器端口；宿主发布端口仅用于外部调试。
+  model-ollama-worker:
+    environment:
+      MAAS_ADVERTISE_HOST: model-ollama-worker
+      MAAS_ADVERTISE_PORT: "8000"
+  model-inference-worker:
+    environment:
+      MAAS_ADVERTISE_HOST: model-inference-worker
+      MAAS_ADVERTISE_PORT: "8000"
+  model-inference-worker-2:
+    environment:
+      MAAS_ADVERTISE_HOST: model-inference-worker-2
+      MAAS_ADVERTISE_PORT: "8000"

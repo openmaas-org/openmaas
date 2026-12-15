@@ -1,0 +1,85 @@
+{{- if .Values.appPlane.chat.enabled -}}
+{{- $root := . -}}
+{{- $app := .Values.appPlane.chat -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "maas.fullname" $root }}-chat-service
+  labels:
+    {{- include "maas.labels" $root | nindent 4 }}
+    app.kubernetes.io/component: chat-service
+    maas.app-plane: chat
+spec:
+  replicas: {{ $app.replicas | default 1 }}
+  selector:
+    matchLabels:
+      {{- include "maas.selectorLabels" (dict "root" $root "component" "chat-service") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "maas.selectorLabels" (dict "root" $root "component" "chat-service") | nindent 8 }}
+        maas.app-plane: chat
+      annotations:
+        checksum/config: {{ include (print $root.Template.BasePath "/configmap.yaml") $root | sha256sum }}
+        checksum/secret: {{ include (print $root.Template.BasePath "/secret.yaml") $root | sha256sum }}
+    spec:
+      {{- with $root.Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $app.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $app.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: chat-service
+          image: {{ include "maas.image" (dict "root" $root "image" $app.image "tag" $root.Values.global.serviceImageTag) }}
+          imagePullPolicy: {{ $root.Values.global.imagePullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ $app.port | default 8094 }}
+          envFrom:
+            - configMapRef:
+                name: {{ include "maas.fullname" $root }}-common
+            - secretRef:
+                name: {{ include "maas.secretName" $root }}
+          env:
+            {{- range $k, $v := $app.env }}
+            - name: {{ $k }}
+              value: {{ tpl (toString $v) $root | quote }}
+            {{- end }}
+          readinessProbe:
+            httpGet:
+              path: {{ $app.healthPath | default "/actuator/health" }}
+              port: http
+            initialDelaySeconds: {{ $app.initialDelaySeconds | default 30 }}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: {{ $app.healthPath | default "/actuator/health" }}
+              port: http
+            initialDelaySeconds: {{ $app.initialDelaySeconds | default 30 }}
+            periodSeconds: 20
+          resources:
+            {{- toYaml ($app.resources | default $root.Values.controlPlane.defaultResources) | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "maas.fullname" $root }}-chat-service
+  labels:
+    {{- include "maas.labels" $root | nindent 4 }}
+    app.kubernetes.io/component: chat-service
+    maas.app-plane: chat
+spec:
+  selector:
+    {{- include "maas.selectorLabels" (dict "root" $root "component" "chat-service") | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ $app.port | default 8094 }}
+      targetPort: http
+{{- end }}

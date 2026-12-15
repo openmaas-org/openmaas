@@ -1,0 +1,128 @@
+# serving-service 配置（M0）
+server:
+  port: 8085                      # 服务端口；经网关统一入口访问
+
+spring:
+  application:
+    name: serving-service
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+  cloud:
+    nacos:
+      discovery:
+        enabled: ${NACOS_ENABLED:false}       # 服务发现（默认关闭；部署开启）
+        server-addr: ${NACOS_ADDR:localhost:8848}
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/maas?currentSchema=serving&stringtype=unspecified}
+    username: ${DB_USER:maas}
+    password: ${DB_PASSWORD:maas}
+    driver-class-name: org.postgresql.Driver
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+    schemas: serving
+    default-schema: serving
+    create-schemas: true
+  servlet:
+    multipart:
+      max-file-size: 21MB                 # 参考图上传上限（业务校验 20 MiB）
+      max-request-size: 22MB
+  jackson:
+    time-zone: ${MAAS_TZ:Asia/Shanghai}
+    default-property-inclusion: non_null
+
+mybatis-plus:
+  global-config:
+    banner: false
+    db-config:
+      id-type: assign_id
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+  configuration:
+    map-underscore-to-camel-case: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+# 端到端调试日志（推理部署 hub-lite 链路）
+# 日志：默认 INFO（排障用 LOGGING_LEVEL_COM_MAAS=DEBUG）
+logging:
+  level:
+    com.maas: INFO
+
+maas:
+  events:
+    channel: ${MAAS_EVENTS_CHANNEL:maas:events}
+  gpu:
+    scheduler-uri: ${SCHEDULER_URI:http://scheduler-service:8088}   # GPU 资源服务（转发 NODE_STATUS.tasks）
+  minio:
+    endpoint: ${MAAS_MINIO_ENDPOINT:http://localhost:9000}   # 图像预览读取
+    access-key: ${MAAS_MINIO_ACCESS_KEY:minioadmin}
+    secret-key: ${MAAS_MINIO_SECRET_KEY:minioadmin}
+    secure: ${MAAS_MINIO_SECURE:false}
+  console:
+    daily-request-limit: ${MAAS_SERVING_CONSOLE_DAILY_LIMIT:500}   # 平台体验入口每用户每日调用上限；0=关闭
+    daily-image-limit: ${MAAS_SERVING_CONSOLE_DAILY_IMAGES:100}    # 每日图片张数上限；0=关闭
+    daily-token-limit: ${MAAS_SERVING_CONSOLE_DAILY_TOKENS:2000000} # 每日 Token 上限；0=关闭
+    daily-gpu-seconds-limit: ${MAAS_SERVING_CONSOLE_DAILY_GPU_SECONDS:36000} # 每日 GPU 秒上限；0=关闭
+    pipeline-user-ids: ${MAAS_SERVING_CONSOLE_PIPELINE_USER_IDS:} # 流水线独立额度用户 ID，逗号分隔
+    pipeline-daily-request-limit: ${MAAS_SERVING_CONSOLE_PIPELINE_DAILY_LIMIT:1000}
+    pipeline-daily-image-limit: ${MAAS_SERVING_CONSOLE_PIPELINE_DAILY_IMAGES:200}
+    pipeline-daily-token-limit: ${MAAS_SERVING_CONSOLE_PIPELINE_DAILY_TOKENS:4000000}
+    pipeline-daily-gpu-seconds-limit: ${MAAS_SERVING_CONSOLE_PIPELINE_DAILY_GPU_SECONDS:240000}
+  services:
+    admin-uri: ${ADMIN_URI:http://localhost:8090}   # 平台设置（NSFW 开关）
+    artifact-uri: ${ARTIFACT_URI:http://localhost:8084}   # 制品服务（读模型存储地址）
+    base-model-uri: ${BASE_MODEL_URI:http://localhost:8081}  # 基模服务（LoRA 适配器解析基座）
+    speech-uri: ${SPEECH_URI:http://localhost:8093}           # App Plane speech 目录（不可用时忽略）
+  imagegen:
+    queue:
+      max-len: ${MAAS_IMAGEGEN_QUEUE_MAX_LEN:50}             # queued 任务上限（背压）
+      lease-seconds: ${MAAS_IMAGEGEN_QUEUE_LEASE_SECONDS:60} # worker 租约/心跳有效期
+      max-attempts: ${MAAS_IMAGEGEN_QUEUE_MAX_ATTEMPTS:2}    # 最大尝试次数
+      max-wait-seconds: ${MAAS_IMAGEGEN_QUEUE_MAX_WAIT_SECONDS:0}   # 0=queued 不因等待超时失败
+    recovery:
+      max-count: ${MAAS_IMAGEGEN_RECOVERY_MAX_COUNT:3}       # worker 重启自动恢复上限
+      priority: ${MAAS_IMAGEGEN_RECOVERY_PRIORITY:100}      # 恢复任务调度优先级
+    dispatch:
+      enabled: ${MAAS_IMAGEGEN_DISPATCH_ENABLED:true}        # 自动派发开关
+      interval-ms: ${MAAS_IMAGEGEN_DISPATCH_INTERVAL_MS:5000} # 派发周期
+      initial-delay-ms: ${MAAS_IMAGEGEN_DISPATCH_INITIAL_MS:5000}
+      reservation-seconds: ${MAAS_IMAGEGEN_SLOT_RESERVATION_SECONDS:1800} # worker 槽位预留
+    task-timeout-seconds: ${MAAS_IMAGEGEN_TASK_TIMEOUT_SECONDS:300} # TASK_ASSIGN timeout
+    generation-reference:
+      enabled: ${MAAS_IMAGEGEN_GENERATION_REFERENCE_ENABLED:false} # P1 单图 subject；默认关闭
+      models: ${MAAS_IMAGEGEN_GENERATION_REFERENCE_MODELS:Qwen/Qwen-Image-2.1,Qwen/Qwen-Image-2.1-Turbo}
+    output-bucket: ${MAAS_IMAGEGEN_OUTPUT_BUCKET:maas-app}       # 默认输出桶
+    postprocess:
+      watermark: ${MAAS_IMAGEGEN_POSTPROCESS_WATERMARK:false}        # 是否给所有任务加平台水印
+      nsfw: ${MAAS_IMAGEGEN_POSTPROCESS_NSFW:false}                  # 是否要求 NSFW 检测（分类器未接入时 fail-closed）
+    reaper:
+      enabled: ${MAAS_IMAGEGEN_REAPER_ENABLED:true}
+      interval-ms: ${MAAS_IMAGEGEN_REAPER_INTERVAL_MS:15000}
+      initial-delay-ms: ${MAAS_IMAGEGEN_REAPER_INITIAL_DELAY_MS:10000}
+      batch: ${MAAS_IMAGEGEN_REAPER_BATCH:50}
+  serving:
+    default-port: 8000              # inference worker 监听端口（下发 serveSpec.port）
+    advertise-host: ${SERVING_ADVERTISE_HOST:model-inference-worker}  # endpointUrl 对外主机名
+    log:
+      cleanup-enabled: ${MAAS_INFER_LOG_CLEANUP_ENABLED:true}        # 日志保留清理开关
+      retention-days: ${MAAS_INFER_LOG_RETENTION_DAYS:7}             # 按时间保留天数
+      max-rows-per-endpoint: ${MAAS_INFER_LOG_MAX_ROWS:200000}       # 每端点最大行数
+      cleanup-initial-delay-ms: ${MAAS_INFER_LOG_CLEANUP_INITIAL_MS:300000}
+      cleanup-interval-ms: ${MAAS_INFER_LOG_CLEANUP_INTERVAL_MS:86400000}
+  runtime:
+    auth-token: ${MAAS_BOOTSTRAP_TOKEN:dev-bootstrap-token}
+    heartbeat-timeout-seconds: 90
+    heartbeat-interval-seconds: 30
+    auth-timeout-seconds: 10

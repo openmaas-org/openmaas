@@ -1,0 +1,136 @@
+# =============================================================
+# GPU 覆盖（AMD ROCm）：为 GPU 工作负载透传设备并设置 HIP 环境变量
+# 用法（GPU 主机）：
+#   单机：docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d --build
+#   分离：cd runtime && docker compose -f docker-compose.yml -f ../docker-compose.gpu.yml up -d --build
+# 说明：
+#   - 非 GPU 主机请勿使用本文件（devices 不存在会导致启动失败）。
+#   - 自定义基础镜像在 runtime/.env 设置 *_BASE_IMAGE（见 .env.example）。
+# =============================================================
+services:
+  # Ollama 推理引擎
+  ollama:
+    devices:
+      - /dev/kfd          # ROCm 计算设备
+      - /dev/dri          # GPU 渲染设备
+    group_add:
+      - video
+      - ${RENDER_GID:-993}   # 宿主 render 组；/dev/kfd、/dev/dri 属主 GID
+
+  # model-ollama-worker 只做控制面/HTTP 适配，不直接使用 GPU；GPU 只给 ollama 引擎。
+
+  # 训练运行时（真实 LoRA 需 ROCm/PyTorch 基础镜像）
+  model-trainer:
+    image: ${TRAINER_GPU_IMAGE:-maas/model-trainer:rocm}
+    build:
+      args:
+        BASE_IMAGE: ${TRAINER_BASE_IMAGE:-rocm/pytorch:latest}
+        INSTALL_TRAIN_DEPS: "true"          # 基础镜像自带 torch，仅补装 transformers/peft/datasets 等
+        TORCH_INDEX_URL: ""                 # 留空：使用镜像自带 ROCm torch
+    devices:
+      - /dev/kfd
+      - /dev/dri
+    group_add:
+      - video
+      - ${RENDER_GID:-993}   # 宿主 render 组；/dev/kfd、/dev/dri 属主 GID
+    environment:
+      - HIP_VISIBLE_DEVICES=${HIP_VISIBLE_DEVICES:-0}
+      - HSA_OVERRIDE_GFX_VERSION=${HSA_OVERRIDE_GFX_VERSION:-11.5.1}
+      - MAAS_BACKEND_DEFAULT=${MAAS_BACKEND_DEFAULT:-gpu}       # 运行时默认 backend（auto/gpu/cpu/dry-run）
+
+  # 压缩运行时（真实量化需 ROCm/PyTorch 基础镜像）
+  model-compressor:
+    devices:
+      - /dev/kfd
+      - /dev/dri
+    group_add:
+      - video
+      - ${RENDER_GID:-993}   # 宿主 render 组；/dev/kfd、/dev/dri 属主 GID
+    environment:
+      - HIP_VISIBLE_DEVICES=${HIP_VISIBLE_DEVICES:-0}
+      - HSA_OVERRIDE_GFX_VERSION=${HSA_OVERRIDE_GFX_VERSION:-11.5.1}
+
+  # 文生图运行时（Diffusers ROCm，需设备透传）
+  imagegen-worker:
+    devices:
+      - /dev/kfd
+      - /dev/dri
+    group_add:
+      - video
+      - ${RENDER_GID:-993}   # 宿主 render 组；/dev/kfd、/dev/dri 属主 GID
+    environment:
+      - HIP_VISIBLE_DEVICES=${HIP_VISIBLE_DEVICES:-0}
+      - HSA_OVERRIDE_GFX_VERSION=${HSA_OVERRIDE_GFX_VERSION:-11.5.1}
+      - GPU_MAX_HW_QUEUES=${GPU_MAX_HW_QUEUES:-1}
+      - MAAS_IMAGEGEN_DEVICE=${IMAGEGEN_DEVICE:-cuda}
+      - MAAS_IMAGEGEN_REQUIRE_GPU=${IMAGEGEN_REQUIRE_GPU:-true}
+
+  # 专用翻译 LLM worker（vLLM ROCm；独立模型/端点，GPU 显存独立预算）
+  translation-llm-worker:
+    devices:
+      - /dev/kfd
+      - /dev/dri
+    group_add:
+      - video
+      - ${RENDER_GID:-993}
+    environment:
+      - HIP_VISIBLE_DEVICES=${TRANSLATION_LLM_HIP_VISIBLE_DEVICES:-${HIP_VISIBLE_DEVICES:-0}}
+      - HSA_OVERRIDE_GFX_VERSION=${HSA_OVERRIDE_GFX_VERSION:-11.5.1}
+      - GPU_MAX_HW_QUEUES=${GPU_MAX_HW_QUEUES:-1}
+
+  # 推理运行时（vLLM ROCm，需设备透传；保留 CPU 镜像可切换对比）
+  # 服务名必须与 compose/runtime.yml 的 model-inference-worker 一致，否则覆盖不生效。
+  model-inference-worker:
+    image: ${INFER_GPU_IMAGE:-registry.example.com:15000/maas/model-inference-worker:vllm-0.2.15@sha256:53b62dc4504906bb1f69889e7ed982a40554066a65c265b9a536e5979d41c9cf}
+    build:
+      args:
+        # vLLM ROCm 底座固定到实测 release commit；换版本需同步 engines.yaml 并复验。
+        BASE_IMAGE: ${INFER_GPU_BASE_IMAGE:-public.ecr.aws/q9t5s3a7/vllm-release-repo:11c6f3c16ed78ff5-rocm-base}
+        INSTALL_INFER_DEPS: ""            # 基础镜像自带 ROCm torch/vllm，勿重装
+        TORCH_INDEX_URL: ""
+    devices:
+      - /dev/kfd
+      - /dev/dri
+    group_add:
+      - video
+      - ${RENDER_GID:-993}   # 宿主 render 组；/dev/kfd、/dev/dri 属主 GID
+    environment:
+      - HIP_VISIBLE_DEVICES=${HIP_VISIBLE_DEVICES:-0}
+      - HSA_OVERRIDE_GFX_VERSION=${HSA_OVERRIDE_GFX_VERSION:-11.5.1}
+      - MAAS_BACKEND=vllm
+      - MAAS_DEVICE=auto
+      - MAAS_VLLM_GPU_MEM_UTIL=${VLLM_GPU_MEM_UTIL:-}  # 空=auto；显式设置才覆盖（仅 vLLM）
+      - GPU_MAX_HW_QUEUES=${GPU_MAX_HW_QUEUES:-1}  # ROCm HSA 队列数=1，规避 gfx1151 空闲 100% CPU 忙循环
+      - MAAS_MODEL_CACHE_MAX_BYTES=${MODEL_CACHE_MAX_BYTES:-214748364800}  # 共享模型缓存上限 200GiB
+      - MAAS_MODEL_CACHE_BASE_TTL_DAYS=${MODEL_CACHE_BASE_TTL_DAYS:-30}    # 基模未使用保留天数
+      - MAAS_MODEL_CACHE_ADAPTER_TTL_DAYS=${MODEL_CACHE_ADAPTER_TTL_DAYS:-7} # 适配器未使用保留天数
+      - MAAS_MODEL_CACHE_HIGH_WATERMARK=${MODEL_CACHE_HIGH_WATERMARK:-85}  # 磁盘高水位
+      - MAAS_MODEL_CACHE_LOW_WATERMARK=${MODEL_CACHE_LOW_WATERMARK:-75}    # 磁盘低水位
+      - MAAS_MODEL_CACHE_GC_INTERVAL_S=${MODEL_CACHE_GC_INTERVAL_S:-21600} # GC 周期（秒）
+      - MAAS_MODEL_CACHE_LEASE_TTL_S=${MODEL_CACHE_LEASE_TTL_S:-300}        # 共享缓存 lease TTL
+      - MAAS_MODEL_CACHE_LEASE_HEARTBEAT_S=${MODEL_CACHE_LEASE_HEARTBEAT_S:-60} # lease 续租周期
+
+  # 第二推理 worker：与 model-inference-worker 同 GPU，仅端口/节点不同。
+  model-inference-worker-2:
+    image: ${INFER_GPU_IMAGE:-registry.example.com:15000/maas/model-inference-worker:vllm-0.2.15@sha256:53b62dc4504906bb1f69889e7ed982a40554066a65c265b9a536e5979d41c9cf}
+    devices:
+      - /dev/kfd
+      - /dev/dri
+    group_add:
+      - video
+      - ${RENDER_GID:-993}
+    environment:
+      - HIP_VISIBLE_DEVICES=${HIP_VISIBLE_DEVICES:-0}
+      - HSA_OVERRIDE_GFX_VERSION=${HSA_OVERRIDE_GFX_VERSION:-11.5.1}
+      - MAAS_BACKEND=vllm
+      - MAAS_DEVICE=auto
+      - MAAS_VLLM_GPU_MEM_UTIL=${VLLM_GPU_MEM_UTIL:-}
+      - GPU_MAX_HW_QUEUES=${GPU_MAX_HW_QUEUES:-1}
+      - MAAS_MODEL_CACHE_MAX_BYTES=${MODEL_CACHE_MAX_BYTES:-214748364800}
+      - MAAS_MODEL_CACHE_BASE_TTL_DAYS=${MODEL_CACHE_BASE_TTL_DAYS:-30}
+      - MAAS_MODEL_CACHE_ADAPTER_TTL_DAYS=${MODEL_CACHE_ADAPTER_TTL_DAYS:-7}
+      - MAAS_MODEL_CACHE_HIGH_WATERMARK=${MODEL_CACHE_HIGH_WATERMARK:-85}
+      - MAAS_MODEL_CACHE_LOW_WATERMARK=${MODEL_CACHE_LOW_WATERMARK:-75}
+      - MAAS_MODEL_CACHE_GC_INTERVAL_S=${MODEL_CACHE_GC_INTERVAL_S:-21600}
+      - MAAS_MODEL_CACHE_LEASE_TTL_S=${MODEL_CACHE_LEASE_TTL_S:-300}
+      - MAAS_MODEL_CACHE_LEASE_HEARTBEAT_S=${MODEL_CACHE_LEASE_HEARTBEAT_S:-60}

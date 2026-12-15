@@ -1,0 +1,798 @@
+{
+  "schemaVersion": 1,
+  "languages": [
+    {
+      "code": "zh-CN",
+      "aliases": [
+        "zh",
+        "zh-cn",
+        "zh-hans",
+        "zh-hans-cn"
+      ],
+      "nativeName": "简体中文",
+      "englishName": "Chinese (Simplified)",
+      "group": "common",
+      "order": 0,
+      "capabilities": {
+        "tts": true,
+        "asr": true,
+        "translation": true
+      }
+    },
+    {
+      "code": "en",
+      "aliases": [
+        "en",
+        "en-us",
+        "en-gb"
+      ],
+      "nativeName": "English",
+      "englishName": "English",
+      "group": "common",
+      "order": 1,
+      "capabilities": {
+        "tts": true,
+        "asr": true,
+        "translation": true
+      }
+    },
+    {
+      "code": "ja",
+      "aliases": [
+        "ja",
+        "ja-jp"
+      ],
+      "nativeName": "日本語",
+      "englishName": "Japanese",
+      "group": "asian",
+      "order": 10,
+      "capabilities": {
+        "tts": true,
+        "asr": true,
+        "translation": true
+      }
+    },
+    {
+      "code": "ko",
+      "aliases": [
+        "ko",
+        "ko-kr"
+      ],
+      "nativeName": "한국어",
+      "englishName": "Korean",
+      "group": "asian",
+      "order": 11,
+      "capabilities": {
+        "tts": true,
+        "asr": true,
+        "translation": true
+      }
+    },
+    {
+      "code": "yue",
+      "aliases": [
+        "yue",
+        "zh-yue",
+        "cantonese"
+      ],
+      "nativeName": "粤语",
+      "englishName": "Cantonese",
+      "group": "asian",
+      "order": 12,
+      "capabilities": {
+        "tts": false,
+        "asr": true,
+        "translation": false
+      }
+    },
+    {
+      "code": "kk",
+      "aliases": [
+        "kk",
+        "kk-kz"
+      ],
+      "nativeName": "Қазақша",
+      "englishName": "Kazakh",
+      "group": "asian",
+      "order": 13,
+      "capabilities": {
+        "tts": true,
+        "asr": false,
+        "translation": true
+      }
+    },
+    {
+      "code": "vi",
+      "aliases": [
+        "vi",
+        "vi-vn"
+      ],
+      "nativeName": "Tiếng Việt",
+      "englishName": "Vietnamese",
+      "group": "southeast_asian",
+      "order": 20,
+      "capabilities": {
+        "tts": true,
+        "asr": true,
+        "translation": true
+      }
+    },
+    {
+      "code": "id",
+      "aliases": [
+        "id",
+        "id-id"
+      ],
+      "nativeName": "Bahasa Indonesia",
+      "englishName": "Indonesian",
+      "group": "southeast_asian",
+      "order": 21,
+      "capabilities": {
+        "tts": false,
+        "asr": false,
+        "translation": true
+      }
+    },
+    {
+      "code": "ms",
+      "aliases": [
+        "ms",
+        "ms-my"
+      ],
+      "nativeName": "Bahasa Melayu",
+      "englishName": "Malay",
+      "group": "southeast_asian",
+      "order": 22,
+      "capabilities": {
+        "tts": false,
+        "asr": false,
+        "translation": true
+      }
+    },
+    {
+      "code": "th",
+      "aliases": [
+        "th",
+        "th-th"
+      ],
+      "nativeName": "ไทย",
+      "englishName": "Thai",
+      "group": "southeast_asian",
+      "order": 23,
+      "capabilities": {
+        "tts": true,
+        "asr": true,
+        "translation": true
+      }
+    },
+    {
+      "code": "hi",
+      "aliases": [
+        "hi",
+        "hi-in"
+      ],
+      "nativeName": "हिन्दी",
+      "englishName": "Hindi",
+      "group": "south_asian",
+      "order": 30,
+      "capabilities": {
+        "tts": true,
+        "asr": true,
+        "translation": true
+      }
+    },
+    {
+      "code": "bn",
+      "aliases": [
+        "bn",
+        "bn-bd"
+      ],
+      "nativeName": "বাংলা",
+      "englishName": "Bengali",
+      "group": "south_asian",
+      "order": 31,
+      "capabilities": {
+        "tts": true,
+        "asr": true,
+        "translation": true
+      }
+    },
+    {
+      "code": "ur",
+      "aliases": [
+        "ur",
+        "ur-pk"
+      ],
+      "nativeName": "اردو",
+      "englishName": "Urdu",
+      "group": "south_asian",
+      "order": 32,
+      "capabilities": {
+        "tts": true,
+        "asr": true,
+        "translation": true
+      }
+    },
+    {
+      "code": "ne",
+      "aliases": [
+        "ne",
+        "ne-np"
+      ],
+      "nativeName": "नेपाली",
+      "englishName": "Nepali",
+      "group": "south_asian",
+      "order": 33,
+      "capabilities": {
+        "tts": true,
+        "asr": true,
+        "translation": true
+      }
+    },
+    {
+      "code": "mr",
+      "aliases": [
+        "mr",
+        "mr-in"
+      ],
+      "nativeName": "मराठी",
+      "englishName": "Marathi",
+      "group": "south_asian",
+      "order": 34,
+      "capabilities": {
+        "tts": true,
+        "asr": true,
+        "translation": true
+      }
+    },
+    {
+      "code": "te",
+      "aliases": [
+        "te",
+        "te-in"
+      ],
+      "nativeName": "తెలుగు",
+      "englishName": "Telugu",
+      "group": "south_asian",
+      "order": 35,
+      "capabilities": {
+        "tts": true,
+        "asr": true,
+        "translation": true
+      }
+    },
+    {
+      "code": "fr",
+      "aliases": [
+        "fr",
+        "fr-fr",
+        "fr-ca"
+      ],
+      "nativeName": "Français",
+      "englishName": "French",
+      "group": "european",
+      "order": 40,
+      "capabilities": {
+        "tts": true,
+        "asr": true,
+        "translation": true
+      }
+    },
+    {
+      "code": "de",
+      "aliases": [
+        "de",
+        "de-de"
+      ],
+      "nativeName": "Deutsch",
+      "englishName": "German",
+      "group": "european",
+      "order": 41,
+      "capabilities": {
+        "tts": true,
+        "asr": true,
+        "translation": true
+      }
+    },
+    {
+      "code": "es",
+      "aliases": [
+        "es",
+        "es-es"
+      ],
+      "nativeName": "Español",
+      "englishName": "Spanish",
+      "group": "european",
+      "order": 42,
+      "capabilities": {
+        "tts": true,
+        "asr": true,
+        "translation": true
+      }
+    },
+    {
+      "code": "ru",
+      "aliases": [
+        "ru",
+        "ru-ru"
+      ],
+      "nativeName": "Русский",
+      "englishName": "Russian",
+      "group": "european",
+      "order": 43,
+      "capabilities": {
+        "tts": true,
+        "asr": true,
+        "translation": true
+      }
+    },
+    {
+      "code": "pt-BR",
+      "aliases": [
+        "pt",
+        "pt-br"
+      ],
+      "nativeName": "Português (Brasil)",
+      "englishName": "Portuguese (Brazil)",
+      "group": "european",
+      "order": 44,
+      "capabilities": {
+        "tts": true,
+        "asr": true,
+        "translation": true
+      }
+    },
+    {
+      "code": "it",
+      "aliases": [
+        "it",
+        "it-it"
+      ],
+      "nativeName": "Italiano",
+      "englishName": "Italian",
+      "group": "european",
+      "order": 45,
+      "capabilities": {
+        "tts": true,
+        "asr": true,
+        "translation": true
+      }
+    },
+    {
+      "code": "nl",
+      "aliases": [
+        "nl",
+        "nl-nl"
+      ],
+      "nativeName": "Nederlands",
+      "englishName": "Dutch",
+      "group": "european",
+      "order": 46,
+      "capabilities": {
+        "tts": true,
+        "asr": true,
+        "translation": true
+      }
+    },
+    {
+      "code": "pl",
+      "aliases": [
+        "pl",
+        "pl-pl"
+      ],
+      "nativeName": "Polski",
+      "englishName": "Polish",
+      "group": "european",
+      "order": 47,
+      "capabilities": {
+        "tts": true,
+        "asr": true,
+        "translation": true
+      }
+    },
+    {
+      "code": "cs",
+      "aliases": [
+        "cs",
+        "cs-cz"
+      ],
+      "nativeName": "Čeština",
+      "englishName": "Czech",
+      "group": "european",
+      "order": 48,
+      "capabilities": {
+        "tts": true,
+        "asr": true,
+        "translation": true
+      }
+    },
+    {
+      "code": "sv",
+      "aliases": [
+        "sv",
+        "sv-se"
+      ],
+      "nativeName": "Svenska",
+      "englishName": "Swedish",
+      "group": "european",
+      "order": 49,
+      "capabilities": {
+        "tts": true,
+        "asr": true,
+        "translation": true
+      }
+    },
+    {
+      "code": "da",
+      "aliases": [
+        "da",
+        "da-dk"
+      ],
+      "nativeName": "Dansk",
+      "englishName": "Danish",
+      "group": "european",
+      "order": 50,
+      "capabilities": {
+        "tts": true,
+        "asr": true,
+        "translation": true
+      }
+    },
+    {
+      "code": "nb",
+      "aliases": [
+        "nb",
+        "nb-no",
+        "no",
+        "no-no"
+      ],
+      "nativeName": "Norsk bokmål",
+      "englishName": "Norwegian Bokmål",
+      "group": "european",
+      "order": 51,
+      "capabilities": {
+        "tts": true,
+        "asr": true,
+        "translation": true
+      }
+    },
+    {
+      "code": "uk",
+      "aliases": [
+        "uk",
+        "uk-ua"
+      ],
+      "nativeName": "Українська",
+      "englishName": "Ukrainian",
+      "group": "european",
+      "order": 52,
+      "capabilities": {
+        "tts": true,
+        "asr": true,
+        "translation": true
+      }
+    },
+    {
+      "code": "bg",
+      "aliases": [
+        "bg",
+        "bg-bg"
+      ],
+      "nativeName": "Български",
+      "englishName": "Bulgarian",
+      "group": "european",
+      "order": 53,
+      "capabilities": {
+        "tts": true,
+        "asr": true,
+        "translation": true
+      }
+    },
+    {
+      "code": "el",
+      "aliases": [
+        "el",
+        "el-gr"
+      ],
+      "nativeName": "Ελληνικά",
+      "englishName": "Greek",
+      "group": "european",
+      "order": 54,
+      "capabilities": {
+        "tts": true,
+        "asr": true,
+        "translation": true
+      }
+    },
+    {
+      "code": "ca",
+      "aliases": [
+        "ca",
+        "ca-es"
+      ],
+      "nativeName": "Català",
+      "englishName": "Catalan",
+      "group": "european",
+      "order": 55,
+      "capabilities": {
+        "tts": true,
+        "asr": true,
+        "translation": true
+      }
+    },
+    {
+      "code": "fi",
+      "aliases": [
+        "fi",
+        "fi-fi"
+      ],
+      "nativeName": "Suomi",
+      "englishName": "Finnish",
+      "group": "european",
+      "order": 56,
+      "capabilities": {
+        "tts": true,
+        "asr": true,
+        "translation": true
+      }
+    },
+    {
+      "code": "hu",
+      "aliases": [
+        "hu",
+        "hu-hu"
+      ],
+      "nativeName": "Magyar",
+      "englishName": "Hungarian",
+      "group": "european",
+      "order": 57,
+      "capabilities": {
+        "tts": true,
+        "asr": true,
+        "translation": true
+      }
+    },
+    {
+      "code": "ro",
+      "aliases": [
+        "ro",
+        "ro-ro"
+      ],
+      "nativeName": "Română",
+      "englishName": "Romanian",
+      "group": "european",
+      "order": 58,
+      "capabilities": {
+        "tts": true,
+        "asr": true,
+        "translation": true
+      }
+    },
+    {
+      "code": "sk",
+      "aliases": [
+        "sk",
+        "sk-sk"
+      ],
+      "nativeName": "Slovenčina",
+      "englishName": "Slovak",
+      "group": "european",
+      "order": 59,
+      "capabilities": {
+        "tts": true,
+        "asr": true,
+        "translation": true
+      }
+    },
+    {
+      "code": "sl",
+      "aliases": [
+        "sl",
+        "sl-si"
+      ],
+      "nativeName": "Slovenščina",
+      "englishName": "Slovenian",
+      "group": "european",
+      "order": 60,
+      "capabilities": {
+        "tts": true,
+        "asr": true,
+        "translation": true
+      }
+    },
+    {
+      "code": "sq",
+      "aliases": [
+        "sq",
+        "sq-al"
+      ],
+      "nativeName": "Shqip",
+      "englishName": "Albanian",
+      "group": "european",
+      "order": 61,
+      "capabilities": {
+        "tts": true,
+        "asr": true,
+        "translation": true
+      }
+    },
+    {
+      "code": "sr",
+      "aliases": [
+        "sr",
+        "sr-rs",
+        "sr-latn",
+        "sr-cyrl"
+      ],
+      "nativeName": "Српски",
+      "englishName": "Serbian",
+      "group": "european",
+      "order": 62,
+      "capabilities": {
+        "tts": true,
+        "asr": true,
+        "translation": true
+      }
+    },
+    {
+      "code": "lb",
+      "aliases": [
+        "lb",
+        "lb-lu"
+      ],
+      "nativeName": "Lëtzebuergesch",
+      "englishName": "Luxembourgish",
+      "group": "european",
+      "order": 63,
+      "capabilities": {
+        "tts": true,
+        "asr": true,
+        "translation": true
+      }
+    },
+    {
+      "code": "cy",
+      "aliases": [
+        "cy",
+        "cy-gb"
+      ],
+      "nativeName": "Cymraeg",
+      "englishName": "Welsh",
+      "group": "european",
+      "order": 64,
+      "capabilities": {
+        "tts": true,
+        "asr": false,
+        "translation": true
+      }
+    },
+    {
+      "code": "et",
+      "aliases": [
+        "et",
+        "et-ee"
+      ],
+      "nativeName": "Eesti",
+      "englishName": "Estonian",
+      "group": "european",
+      "order": 65,
+      "capabilities": {
+        "tts": true,
+        "asr": false,
+        "translation": true
+      }
+    },
+    {
+      "code": "eu",
+      "aliases": [
+        "eu",
+        "eu-es"
+      ],
+      "nativeName": "Euskara",
+      "englishName": "Basque",
+      "group": "european",
+      "order": 66,
+      "capabilities": {
+        "tts": true,
+        "asr": false,
+        "translation": true
+      }
+    },
+    {
+      "code": "lv",
+      "aliases": [
+        "lv",
+        "lv-lv"
+      ],
+      "nativeName": "Latviešu",
+      "englishName": "Latvian",
+      "group": "european",
+      "order": 67,
+      "capabilities": {
+        "tts": true,
+        "asr": false,
+        "translation": true
+      }
+    },
+    {
+      "code": "ar",
+      "aliases": [
+        "ar",
+        "ar-sa"
+      ],
+      "nativeName": "العربية",
+      "englishName": "Arabic",
+      "group": "middle_east",
+      "order": 70,
+      "capabilities": {
+        "tts": true,
+        "asr": true,
+        "translation": true
+      }
+    },
+    {
+      "code": "fa",
+      "aliases": [
+        "fa",
+        "fa-ir"
+      ],
+      "nativeName": "فارسی",
+      "englishName": "Persian",
+      "group": "middle_east",
+      "order": 71,
+      "capabilities": {
+        "tts": true,
+        "asr": true,
+        "translation": true
+      }
+    },
+    {
+      "code": "he",
+      "aliases": [
+        "he",
+        "he-il"
+      ],
+      "nativeName": "עברית",
+      "englishName": "Hebrew",
+      "group": "middle_east",
+      "order": 72,
+      "capabilities": {
+        "tts": true,
+        "asr": true,
+        "translation": true
+      }
+    },
+    {
+      "code": "tr",
+      "aliases": [
+        "tr",
+        "tr-tr"
+      ],
+      "nativeName": "Türkçe",
+      "englishName": "Turkish",
+      "group": "middle_east",
+      "order": 73,
+      "capabilities": {
+        "tts": true,
+        "asr": true,
+        "translation": true
+      }
+    },
+    {
+      "code": "ku",
+      "aliases": [
+        "ku",
+        "ku-tr"
+      ],
+      "nativeName": "Kurdî",
+      "englishName": "Kurdish",
+      "group": "middle_east",
+      "order": 74,
+      "capabilities": {
+        "tts": true,
+        "asr": false,
+        "translation": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+# syntax=docker/dockerfile:1
+# serving-service 多架构运行镜像（预构建 jar；避免在 QEMU 下跑 Maven）。
+# 构建：
+#   mvn -q -pl maas-services/serving-service -am package -DskipTests
+#   mkdir -p /tmp/serving-service-jar
+#   cp maas-services/serving-service/target/serving-service-0.1.0-SNAPSHOT.jar /tmp/serving-service-jar/serving-service.jar
+#   docker buildx build --platform linux/amd64,linux/arm64 \
+#     --build-context app=/tmp/serving-service-jar \
+#     -f maas-services/serving-service/Dockerfile.multiarch \
+#     -t registry.example.com:15000/maas/serving-service:<tag> --push .
+# 运行阶段：本地多架构 Debian trixie + OpenJDK 21（兼容 Java 17 字节码）
+FROM registry.example.com:15000/public/base/runtime/python:3.12-slim
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends openjdk-21-jre-headless curl ca-certificates tzdata \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY --from=app serving-service.jar app.jar
+EXPOSE 8085
+ENTRYPOINT ["java", "-jar", "/app/app.jar"]

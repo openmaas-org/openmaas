@@ -1,0 +1,31 @@
+# =============================================================
+# llama.cpp（GGUF）推理 worker 覆盖 —— 与 vLLM 互斥，按节点/测试切换
+# 用法（AMD ROCm 主机）：
+#   docker compose -f docker-compose.yml -f docker-compose.resource-governance.yml \
+#     -f docker-compose.llamacpp.yml up -d --no-deps model-inference-worker
+# 说明：
+#   - 覆盖 model-inference-worker 的镜像、底座与后端，服务名保持不变；
+#   - 已包含 /dev/kfd、/dev/dri 与 video 组，无需再叠加 docker-compose.gpu.yml；
+#   - 与 vLLM worker 互斥：同一节点不要同时启动两种后端。
+# =============================================================
+services:
+  model-inference-worker:
+    image: ${INFER_LLAMACPP_IMAGE:-registry.example.com:15000/maas/model-inference-worker:llamacpp-rocm-0.2.1@sha256:d7219376d9d62d6636e57585159ff27d00b8ce00ca9d7a96410656b93365a1d7}
+    build:
+      dockerfile: runtimes/inference-worker/Dockerfile.llamacpp
+      args:
+        BASE_IMAGE: ${INFER_LLAMACPP_BASE_IMAGE:-public/engine/llama.cpp:full-rocm@sha256:6e4be15490d005f54c63007d1807f7369cfed9aa92870f8726ef032ac64efb2f}
+    devices:
+      - /dev/kfd
+      - /dev/dri
+    group_add:
+      - video
+      - ${RENDER_GID:-993}   # 宿主 render 组；/dev/kfd、/dev/dri 属主 GID
+    environment:
+      HIP_VISIBLE_DEVICES: ${HIP_VISIBLE_DEVICES:-0}
+      HSA_OVERRIDE_GFX_VERSION: ${HSA_OVERRIDE_GFX_VERSION:-11.5.1}
+      MAAS_BACKEND: llama-cpp
+      MAAS_DEVICE: auto
+      MAAS_LLAMACPP_BIN: /app/llama-server
+      MAAS_LLAMACPP_PORT: "18011"
+      MAAS_LLAMACPP_NGL: ${LLAMACPP_NGL:-999}

@@ -1,0 +1,25 @@
+# GPTQ/AWQ W4A16 真实压缩覆盖：替换 model-compressor，启用 llm-compressor。
+services:
+  model-compressor:
+    image: ${COMPRESSOR_GPTQ_IMAGE:-registry.example.com:15000/maas/model-compressor:gptq-rocm@sha256:cdcf8fc4f075c52cf894b0fda0a75683bdae2ccb4ef7f2996b46c103fd460f7e}
+    build:
+      dockerfile: runtimes/model-compressor/Dockerfile.gptq
+      args:
+        BASE_IMAGE: ${COMPRESSOR_GPTQ_BASE_IMAGE:-rocm/pytorch:latest}
+    devices:
+      - /dev/kfd
+      - /dev/dri
+    group_add:
+      - video
+      - ${RENDER_GID:-993}
+    environment:
+      HSA_OVERRIDE_GFX_VERSION: ${HSA_OVERRIDE_GFX_VERSION:-11.5.1}
+      MAAS_DRY_RUN: "false"
+      MAAS_WORK_DIR: /data/compressor
+      LLMCOMPRESSOR_DISABLE_GPTQ_TRITON: "1"
+    volumes:
+      - maas-compressor-work:/data/compressor
+      - maas-compressor-models:/data/models
+volumes:
+  maas-compressor-work:
+  maas-compressor-models:

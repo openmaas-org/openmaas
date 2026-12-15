@@ -1,0 +1,21 @@
+name: deploy-env-check
+
+on:
+  push:
+    paths:
+      - 'deploy/docker-compose/**'
+      - 'deploy/scripts/check-env.sh'
+      - 'docs/ref/deploy-env.md'
+  pull_request:
+    paths:
+      - 'deploy/docker-compose/**'
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Env audit
+        run: bash deploy/scripts/check-env.sh
+      - name: fix-docker-insecure-registry test
+        run: bash deploy/scripts/tests/test-fix-docker-insecure.sh

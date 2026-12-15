@@ -1,0 +1,74 @@
+# =============================================================
+# App Plane：speech-service（默认不启动）
+#
+# 启用：
+#   docker compose --profile speech up -d
+# 或：
+#   bash deploy/scripts/apps.sh enable speech
+#
+# 禁止把本文件服务并入 Core 的 management.yml 默认启动列表。
+# =============================================================
+
+x-speech-env: &speech-env
+  NACOS_ENABLED: "true"
+  NACOS_ADDR: nacos:8848
+  TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}
+  MAAS_TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}
+  JAVA_TOOL_OPTIONS: "-XX:InitialRAMPercentage=5 -XX:MaxRAMPercentage=50 -XX:MaxHeapFreeRatio=40 -XX:MinHeapFreeRatio=10 -XX:+UseG1GC -XX:MaxGCPauseMillis=200 -XX:G1PeriodicGCInterval=300000 -XX:+G1PeriodicGCInvokesConcurrent -XX:+ExitOnOutOfMemoryError"
+  MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: "health,info,prometheus"
+  SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "6"
+  SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: "2"
+  SPRING_DATASOURCE_HIKARI_CONNECTION_TIMEOUT: "10000"
+  SPRING_DATASOURCE_HIKARI_VALIDATION_TIMEOUT: "3000"
+  SPRING_DATASOURCE_HIKARI_IDLE_TIMEOUT: "600000"
+  SPRING_DATASOURCE_HIKARI_MAX_LIFETIME: "1200000"
+  SPRING_DATASOURCE_HIKARI_KEEPALIVE_TIME: "300000"
+
+services:
+  speech-service:
+    profiles: ["speech"]
+    build:
+      context: ../../../..
+      dockerfile: maas-services/speech-service/Dockerfile
+      args:
+        MAVEN_DEPS_IMAGE: ${MAVEN_DEPS_IMAGE:-maas/maven-deps:latest}
+    image: maas/speech-service:${MAAS_SERVICE_TAG:-0.1.0}
+    container_name: maas-speech-service
+    environment:
+      <<: *speech-env
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      DB_URL: jdbc:postgresql://postgres:5432/maas?currentSchema=speech&stringtype=unspecified
+      DB_USER: ${DB_USER:-maas}
+      DB_PASSWORD: ${DB_PASSWORD:-maas}
+      MAAS_SECRET_KEY: ${MAAS_SECRET_KEY:-${MAAS_CHAT_SECRET:-}}
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:-http://minio.example.com:19000}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
+      APP_OUTPUT_BUCKET: ${APP_OUTPUT_BUCKET:-maas-app}
+      APP_STAGING_BUCKET: ${APP_STAGING_BUCKET:-maas-app}
+      MAAS_APP_SPEECH_ENABLED: "true"
+      SPEECH_ASR_WORKER_URL: http://speech-asr-worker:8002
+      SPEECH_TTS_WORKER_URL: http://speech-tts-worker:8003
+      ADMIN_URI: http://admin-service:8090
+      SPEECH_DAILY_AUDIO_SECONDS: ${SPEECH_DAILY_AUDIO_SECONDS:-3600}
+      SPEECH_ASR_LEASE_SECONDS: ${SPEECH_ASR_LEASE_SECONDS:-300}
+      SPEECH_TTS_LEASE_SECONDS: ${SPEECH_TTS_LEASE_SECONDS:-600}
+      SPEECH_RESULT_TTL_HOURS: ${SPEECH_RESULT_TTL_HOURS:-720}
+      SPEECH_CHAT_RESULT_TTL_HOURS: ${SPEECH_CHAT_RESULT_TTL_HOURS:-24}
+      SPEECH_CLEANUP_INTERVAL_MS: ${SPEECH_CLEANUP_INTERVAL_MS:-600000}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
+    mem_limit: 1g
+    memswap_limit: 1g
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8093/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s

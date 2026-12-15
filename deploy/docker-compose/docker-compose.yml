@@ -1,0 +1,79 @@
+# =============================================================
+# 单机一键栈（单机聚合入口）—— 管理面 + 运行时 + 前端开发服务器，全在一台机器
+# 用法：
+#   cd deploy/docker-compose
+#   cp .env.example .env        # 按需修改口令
+#   docker compose up -d --build
+#   curl http://localhost:18080/actuator/health     # 网关统一入口
+#
+# 分离部署（管理节点 / 算力节点分开）：
+#   - 管理节点：cd management && docker compose up -d --build
+#   - 算力节点：cd runtime && cp .env.example .env && docker compose up -d --build
+#
+# 说明：管理面/运行时定义分别在 compose/management.yml、compose/runtime.yml（单一事实源），
+#       本文件通过 include 聚合；maas-web 仅单机开发使用，故仅在此定义。
+# =============================================================
+name: maas-m0
+
+include:
+  - ./compose/management.yml
+  - ./compose/runtime.yml
+  - ./compose/apps/chat-management.yml
+  - ./compose/apps/speech-management.yml
+  - ./compose/apps/speech-runtime.yml
+  - ./compose/apps/translation.yml
+
+services:
+
+  # ---------- 流水线重试领取器（可选 profile: pipeline） ----------
+  pipeline-retry-watcher:
+    image: node:22-alpine
+    container_name: maas-pipeline-retry-watcher
+    working_dir: /app
+    command: node pipeline/retry-watcher.mjs
+    environment:
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}
+      API_URL: http://maas-gateway:8080
+      MAAS_USER: ${MAAS_USER:-admin}
+      MAAS_PASS: ${MAAS_PASS:-}
+      RETRY_POLL_MS: ${RETRY_POLL_MS:-10000}
+    volumes:
+      - ../../e2e:/app
+    depends_on:
+      maas-gateway:
+        condition: service_healthy
+    profiles: ["pipeline"]
+    restart: unless-stopped
+
+  # ---------- 前端开发服务器（Vue 3 + Vite，源码挂载热更新；仅单机开发用） ----------
+  maas-web:
+    image: node:22-alpine
+    container_name: maas-web
+    working_dir: /app
+    command: sh -c "[ -x node_modules/.bin/vite ] || npm install --legacy-peer-deps --no-audit --no-fund; exec npm run dev -- --host 0.0.0.0"
+    environment:
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}
+      VITE_GATEWAY_URL: http://maas-gateway:8080
+      VITE_API_BASE: /api/v1
+      VITE_ALLOWED_HOSTS: ${VITE_ALLOWED_HOSTS:-.maas.internal,localhost,127.0.0.1}
+      VITE_USE_POLLING: "true"
+      CHOKIDAR_USEPOLLING: "true"
+      NPM_CONFIG_UPDATE_NOTIFIER: "false"
+      NPM_CONFIG_FETCH_RETRIES: "5"
+      NPM_CONFIG_FETCH_TIMEOUT: "120000"
+    volumes:
+      - ../../maas-web:/app
+      - /usr/share/zoneinfo:/usr/share/zoneinfo:ro     # Alpine 无 tzdata 时使用宿主时区库
+    ports:
+      - "5173:5173"                        # 前端开发服务器（宿主机原端口，非服务端口体系）
+    depends_on:
+      maas-gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e",
+             "fetch('http://localhost:5173/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    restart: unless-stopped

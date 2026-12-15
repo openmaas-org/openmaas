@@ -1,0 +1,123 @@
+# =============================================================
+# App Plane：speech ASR worker（默认不启动）
+#
+# 启用：
+#   SPEECH_ASR_MODEL_DIR=/path/to/sensevoice-small \
+#   docker compose --profile speech up -d
+#
+# 模型目录默认 deploy/docker-compose/docker_data/speech/sensevoice-small；
+# 生产应挂载只读模型卷，不要把权重打进镜像。
+# =============================================================
+
+services:
+  speech-asr-worker:
+    profiles: ["speech"]
+    build:
+      context: ../../../..
+      dockerfile: runtimes/speech-asr-worker/Dockerfile
+      args:
+        BASE_IMAGE: ${SPEECH_ASR_BASE_IMAGE:-registry.example.com:15000/maas/model-inference-worker:vllm-0.2.8}
+    image: ${SPEECH_ASR_IMAGE:-maas/speech-asr-worker:${SPEECH_ASR_VERSION:-0.1.0}}
+    container_name: maas-speech-asr-worker
+    devices:
+      - /dev/kfd
+      - /dev/dri
+    group_add:
+      - video
+      - ${RENDER_GID:-993}
+    environment:
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}
+      HIP_VISIBLE_DEVICES: ${HIP_VISIBLE_DEVICES:-0}
+      HSA_OVERRIDE_GFX_VERSION: ${HSA_OVERRIDE_GFX_VERSION:-11.5.1}
+      GPU_MAX_HW_QUEUES: ${GPU_MAX_HW_QUEUES:-1}
+      MAAS_INTERNAL_TOKEN: ${MAAS_INTERNAL_TOKEN:-dev-internal-token}
+      SPEECH_ASR_GPU_LEASE_ENABLED: ${SPEECH_ASR_GPU_LEASE_ENABLED:-true}
+      SPEECH_ASR_GPU_GOVERNOR_URI: ${SPEECH_ASR_GPU_GOVERNOR_URI:-http://maas-gateway:8080}
+      SPEECH_ASR_GPU_LEASE_MAX_WAIT_MS: ${SPEECH_ASR_GPU_LEASE_MAX_WAIT_MS:-300000}
+      SPEECH_ASR_GPU_LEASE_POLL_MS: ${SPEECH_ASR_GPU_LEASE_POLL_MS:-2000}
+      SPEECH_ASR_GPU_LEASE_TTL_S: ${SPEECH_ASR_GPU_LEASE_TTL_S:-600}
+      SPEECH_ASR_GPU_LEASE_HEARTBEAT_S: ${SPEECH_ASR_GPU_LEASE_HEARTBEAT_S:-60}
+      SPEECH_ASR_GPU_BASE_MB: ${SPEECH_ASR_GPU_BASE_MB:-512}
+      SPEECH_ASR_GPU_MODEL_MB: ${SPEECH_ASR_GPU_MODEL_MB:-2048}
+      SPEECH_ASR_GPU_QOS_ENABLED: ${SPEECH_ASR_GPU_QOS_ENABLED:-true}
+      SPEECH_ASR_GPU_QOS_URI: ${SPEECH_ASR_GPU_QOS_URI:-${SPEECH_ASR_GPU_GOVERNOR_URI:-http://maas-gateway:8080}}
+      SPEECH_ASR_GPU_QOS_TTL_S: ${SPEECH_ASR_GPU_QOS_TTL_S:-90}
+      SPEECH_ASR_GPU_QOS_HEARTBEAT_S: ${SPEECH_ASR_GPU_QOS_HEARTBEAT_S:-15}
+      SPEECH_ASR_GPU_QOS_PRIORITY: ${SPEECH_ASR_GPU_QOS_PRIORITY:-10}
+      SPEECH_ASR_GPU_QOS_DEADLINE_MS: ${SPEECH_ASR_GPU_QOS_DEADLINE_MS:-30000}
+      SPEECH_ASR_MODEL_DIR: /models/sensevoice-small
+      SPEECH_ASR_DEVICE: ${SPEECH_ASR_DEVICE:-cuda:0}
+      SPEECH_ASR_MAX_AUDIO_SECONDS: ${SPEECH_ASR_MAX_AUDIO_SECONDS:-300}
+      SPEECH_ASR_MAX_INPUT_BYTES: ${SPEECH_ASR_MAX_INPUT_BYTES:-52428800}
+      SPEECH_ASR_WORKER_ID: ${SPEECH_ASR_WORKER_ID:-speech-asr-worker-1}
+      SPEECH_ASR_IDLE_UNLOAD_SECONDS: ${SPEECH_ASR_IDLE_UNLOAD_SECONDS:-900}
+      SPEECH_ASR_JOB_TIMEOUT_SECONDS: ${SPEECH_ASR_JOB_TIMEOUT_SECONDS:-300}
+      SPEECH_ASR_MAX_CONCURRENT_JOBS: ${SPEECH_ASR_MAX_CONCURRENT_JOBS:-1}
+      SPEECH_ASR_JOB_STORE_TTL_SECONDS: ${SPEECH_ASR_JOB_STORE_TTL_SECONDS:-900}
+      SPEECH_ASR_WHISPER_ENABLED: ${SPEECH_ASR_WHISPER_ENABLED:-true}
+      SPEECH_ASR_WHISPER_MODEL: ${SPEECH_ASR_WHISPER_MODEL:-small}
+      SPEECH_ASR_WHISPER_DEVICE: ${SPEECH_ASR_WHISPER_DEVICE:-cpu}
+      SPEECH_ASR_WHISPER_COMPUTE_TYPE: ${SPEECH_ASR_WHISPER_COMPUTE_TYPE:-int8}
+      SPEECH_ASR_WHISPER_DOWNLOAD_ROOT: /models/faster-whisper
+      SPEECH_LOG_LEVEL: ${SPEECH_LOG_LEVEL:-INFO}
+    volumes:
+      - ${SPEECH_ASR_MODEL_DIR:-../../docker_data/speech/sensevoice-small}:/models/sensevoice-small:ro
+      - ${SPEECH_ASR_WHISPER_DIR:-../../docker_data/speech/faster-whisper}:/models/faster-whisper
+    mem_limit: 6g
+    memswap_limit: 6g
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8002/healthz/live',timeout=2).status==200 else 1)"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 90s
+
+  speech-tts-worker:
+    profiles: ["speech"]
+    build:
+      context: ../../../..
+      dockerfile: runtimes/speech-tts-worker/Dockerfile
+      args:
+        BASE_IMAGE: ${SPEECH_TTS_BASE_IMAGE:-maas/speech-spike:kokoro}
+    image: ${SPEECH_TTS_IMAGE:-maas/speech-tts-worker:${SPEECH_TTS_VERSION:-0.1.0}}
+    container_name: maas-speech-tts-worker
+    environment:
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}
+      HF_HOME: /models/kokoro-cache
+      SPEECH_TTS_CPU_THREADS: ${SPEECH_TTS_CPU_THREADS:-16}
+      SPEECH_TTS_MAX_CHARS: ${SPEECH_TTS_MAX_CHARS:-200}
+      SPEECH_TTS_MAX_AUDIO_SECONDS: ${SPEECH_TTS_MAX_AUDIO_SECONDS:-120}
+      SPEECH_TTS_PIPER_ENABLED: ${SPEECH_TTS_PIPER_ENABLED:-true}
+      SPEECH_TTS_PIPER_DIR: /models/piper
+      SPEECH_TTS_PIPER_MAX_LOADED_VOICES: ${SPEECH_TTS_PIPER_MAX_LOADED_VOICES:-4}
+      SPEECH_TTS_WORKER_ID: ${SPEECH_TTS_WORKER_ID:-speech-tts-worker-1}
+      SPEECH_TTS_IDLE_UNLOAD_SECONDS: ${SPEECH_TTS_IDLE_UNLOAD_SECONDS:-900}
+      OPEN_JTALK_DICT_DIR: /models/open_jtalk_dic
+      SPEECH_TTS_JOB_TIMEOUT_SECONDS: ${SPEECH_TTS_JOB_TIMEOUT_SECONDS:-180}
+      SPEECH_TTS_MAX_CONCURRENT_JOBS: ${SPEECH_TTS_MAX_CONCURRENT_JOBS:-1}
+      SPEECH_TTS_JOB_STORE_TTL_SECONDS: ${SPEECH_TTS_JOB_STORE_TTL_SECONDS:-900}
+      SPEECH_LOG_LEVEL: ${SPEECH_LOG_LEVEL:-INFO}
+    volumes:
+      - ${KOKORO_CACHE_DIR:-../../docker_data/speech/kokoro-cache}:/models/kokoro-cache:ro
+      - ${PIPER_VOICES_DIR:-../../docker_data/speech/piper}:/models/piper:ro
+      - ${OPEN_JTALK_DICT_DIR:-../../docker_data/speech/open_jtalk/open_jtalk_dic_utf_8-1.11}:/models/open_jtalk_dic:ro
+    mem_limit: 3g
+    memswap_limit: 3g
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8003/healthz/live',timeout=2).status==200 else 1)"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 90s

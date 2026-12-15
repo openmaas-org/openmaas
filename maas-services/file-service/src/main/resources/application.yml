@@ -1,0 +1,48 @@
+server:
+  port: 8094
+
+spring:
+  application:
+    name: file-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/maas?stringtype=unspecified}
+    username: ${DB_USER:maas}
+    password: ${DB_PASSWORD:maas}
+    driver-class-name: org.postgresql.Driver
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    schemas: file
+    default-schema: file
+    create-schemas: true
+  jackson:
+    time-zone: ${MAAS_TZ:Asia/Shanghai}
+    default-property-inclusion: non_null
+
+maas:
+  services:
+    admin-uri: ${ADMIN_URI:http://localhost:8090}
+  jwt:
+    secret: ${GATEWAY_JWT_SECRET:maas-gateway-dev-secret-please-change-32bytes}
+  minio:
+    endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
+    public-endpoint: ${MINIO_PUBLIC_ENDPOINT:}
+    access-key: ${MINIO_ACCESS_KEY:minioadmin}
+    secret-key: ${MINIO_SECRET_KEY:minioadmin}
+    secure: false
+    bucket: maas-models
+  file:
+    cors-origins: ${MAAS_FILE_CORS_ORIGINS:*}
+
+logging:
+  level:
+    # parquet-hadoop 的 RecordReader 逐块 INFO 属实现细节，避免淹没业务日志
+    org.apache.parquet: WARN
+    org.apache.hadoop.io.compress: WARN
+    org.apache.hadoop.util.NativeCodeLoader: ERROR
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

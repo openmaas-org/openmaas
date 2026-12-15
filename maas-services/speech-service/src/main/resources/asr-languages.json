@@ -1,0 +1,693 @@
+{
+  "services": [
+    {
+      "serviceId": "speech:asr-zh",
+      "language": "zh-CN",
+      "displayName": "中文语音转写",
+      "description": "普通话/中文文件转写（SenseVoice）",
+      "engine": "sensevoice-small",
+      "engineVersion": "funasr-1.4.16",
+      "modelRevision": "sensevoice-small",
+      "status": "ready",
+      "maxAudioSeconds": 300,
+      "group": "common",
+      "order": 0,
+      "aliases": [
+        "zh",
+        "zh-cn",
+        "zh-hans",
+        "zh-hans-cn"
+      ]
+    },
+    {
+      "serviceId": "speech:asr-en",
+      "language": "en",
+      "displayName": "English transcription",
+      "description": "英语文件转写（SenseVoice）",
+      "engine": "sensevoice-small",
+      "engineVersion": "funasr-1.4.16",
+      "modelRevision": "sensevoice-small",
+      "status": "ready",
+      "maxAudioSeconds": 300,
+      "group": "common",
+      "order": 1,
+      "aliases": [
+        "en",
+        "en-us",
+        "en-gb"
+      ]
+    },
+    {
+      "serviceId": "speech:asr-ja",
+      "language": "ja",
+      "displayName": "日本語 音声認識",
+      "description": "日语文件转写（评测中）",
+      "engine": "sensevoice-small",
+      "engineVersion": "funasr-1.4.16",
+      "modelRevision": "sensevoice-small",
+      "status": "degraded",
+      "maxAudioSeconds": 300,
+      "group": "asian",
+      "order": 20,
+      "aliases": [
+        "ja",
+        "ja-jp",
+        "jp"
+      ]
+    },
+    {
+      "serviceId": "speech:asr-ko",
+      "language": "ko",
+      "displayName": "한국어 음성 인식",
+      "description": "韩语文件转写（评测中）",
+      "engine": "sensevoice-small",
+      "engineVersion": "funasr-1.4.16",
+      "modelRevision": "sensevoice-small",
+      "status": "degraded",
+      "maxAudioSeconds": 300,
+      "group": "asian",
+      "order": 21,
+      "aliases": [
+        "ko",
+        "ko-kr",
+        "kr"
+      ]
+    },
+    {
+      "serviceId": "speech:asr-yue",
+      "language": "yue",
+      "displayName": "粤语语音转写",
+      "description": "粤语文件转写（评测中）",
+      "engine": "sensevoice-small",
+      "engineVersion": "funasr-1.4.16",
+      "modelRevision": "sensevoice-small",
+      "status": "degraded",
+      "maxAudioSeconds": 300,
+      "group": "asian",
+      "order": 22,
+      "aliases": [
+        "yue",
+        "zh-yue",
+        "cantonese"
+      ]
+    },
+    {
+      "serviceId": "speech:asr-auto",
+      "language": "auto",
+      "displayName": "自动识别转写",
+      "description": "Whisper 自动语言识别（评测中，CPU）",
+      "engine": "faster-whisper",
+      "engineVersion": "small",
+      "modelRevision": "small",
+      "status": "degraded",
+      "maxAudioSeconds": 300,
+      "group": "common",
+      "order": 50,
+      "aliases": [
+        "auto",
+        "automatic"
+      ]
+    },
+    {
+      "serviceId": "speech:asr-ru",
+      "language": "ru",
+      "displayName": "Русский транскрипция",
+      "description": "俄语文件转写（Whisper 试用）",
+      "engine": "faster-whisper",
+      "engineVersion": "small",
+      "modelRevision": "small",
+      "status": "degraded",
+      "maxAudioSeconds": 300,
+      "group": "european",
+      "order": 30,
+      "aliases": [
+        "ru",
+        "ru-ru"
+      ]
+    },
+    {
+      "serviceId": "speech:asr-fr",
+      "language": "fr",
+      "displayName": "Français transcription",
+      "description": "法语文件转写（Whisper 试用）",
+      "engine": "faster-whisper",
+      "engineVersion": "small",
+      "modelRevision": "small",
+      "status": "degraded",
+      "maxAudioSeconds": 300,
+      "group": "european",
+      "order": 40,
+      "aliases": [
+        "fr"
+      ]
+    },
+    {
+      "serviceId": "speech:asr-ptbr",
+      "language": "pt-BR",
+      "displayName": "Português (Brasil) transcription",
+      "description": "巴西葡语文件转写（Whisper 试用）",
+      "engine": "faster-whisper",
+      "engineVersion": "small",
+      "modelRevision": "small",
+      "status": "degraded",
+      "maxAudioSeconds": 300,
+      "group": "european",
+      "order": 41,
+      "aliases": [
+        "pt",
+        "pt-br"
+      ]
+    },
+    {
+      "serviceId": "speech:asr-ar",
+      "language": "ar",
+      "displayName": "العربية transcription",
+      "description": "阿拉伯语文件转写（Whisper 试用）",
+      "engine": "faster-whisper",
+      "engineVersion": "small",
+      "modelRevision": "small",
+      "status": "degraded",
+      "maxAudioSeconds": 300,
+      "group": "middle_east",
+      "order": 42,
+      "aliases": [
+        "ar"
+      ]
+    },
+    {
+      "serviceId": "speech:asr-de",
+      "language": "de",
+      "displayName": "Deutsch transcription",
+      "description": "德语文件转写（Whisper 试用）",
+      "engine": "faster-whisper",
+      "engineVersion": "small",
+      "modelRevision": "small",
+      "status": "degraded",
+      "maxAudioSeconds": 300,
+      "group": "european",
+      "order": 43,
+      "aliases": [
+        "de"
+      ]
+    },
+    {
+      "serviceId": "speech:asr-es",
+      "language": "es",
+      "displayName": "Español transcription",
+      "description": "西班牙语文件转写（Whisper 试用）",
+      "engine": "faster-whisper",
+      "engineVersion": "small",
+      "modelRevision": "small",
+      "status": "degraded",
+      "maxAudioSeconds": 300,
+      "group": "european",
+      "order": 44,
+      "aliases": [
+        "es"
+      ]
+    },
+    {
+      "serviceId": "speech:asr-it",
+      "language": "it",
+      "displayName": "Italiano transcription",
+      "description": "意大利语文件转写（Whisper 试用）",
+      "engine": "faster-whisper",
+      "engineVersion": "small",
+      "modelRevision": "small",
+      "status": "degraded",
+      "maxAudioSeconds": 300,
+      "group": "european",
+      "order": 45,
+      "aliases": [
+        "it"
+      ]
+    },
+    {
+      "serviceId": "speech:asr-nl",
+      "language": "nl",
+      "displayName": "Nederlands transcription",
+      "description": "荷兰语文件转写（Whisper 试用）",
+      "engine": "faster-whisper",
+      "engineVersion": "small",
+      "modelRevision": "small",
+      "status": "degraded",
+      "maxAudioSeconds": 300,
+      "group": "european",
+      "order": 46,
+      "aliases": [
+        "nl"
+      ]
+    },
+    {
+      "serviceId": "speech:asr-pl",
+      "language": "pl",
+      "displayName": "Polski transcription",
+      "description": "波兰语文件转写（Whisper 试用）",
+      "engine": "faster-whisper",
+      "engineVersion": "small",
+      "modelRevision": "small",
+      "status": "degraded",
+      "maxAudioSeconds": 300,
+      "group": "european",
+      "order": 47,
+      "aliases": [
+        "pl"
+      ]
+    },
+    {
+      "serviceId": "speech:asr-tr",
+      "language": "tr",
+      "displayName": "Türkçe transcription",
+      "description": "土耳其语文件转写（Whisper 试用）",
+      "engine": "faster-whisper",
+      "engineVersion": "small",
+      "modelRevision": "small",
+      "status": "degraded",
+      "maxAudioSeconds": 300,
+      "group": "european",
+      "order": 48,
+      "aliases": [
+        "tr"
+      ]
+    },
+    {
+      "serviceId": "speech:asr-vi",
+      "language": "vi",
+      "displayName": "Tiếng Việt transcription",
+      "description": "越南语文件转写（Whisper 试用）",
+      "engine": "faster-whisper",
+      "engineVersion": "small",
+      "modelRevision": "small",
+      "status": "degraded",
+      "maxAudioSeconds": 300,
+      "group": "southeast_asian",
+      "order": 49,
+      "aliases": [
+        "vi"
+      ]
+    },
+    {
+      "serviceId": "speech:asr-cs",
+      "language": "cs",
+      "displayName": "Čeština transcription",
+      "description": "捷克语文件转写（Whisper 试用）",
+      "engine": "faster-whisper",
+      "engineVersion": "small",
+      "modelRevision": "small",
+      "status": "degraded",
+      "maxAudioSeconds": 300,
+      "group": "european",
+      "order": 60,
+      "aliases": [
+        "cs"
+      ]
+    },
+    {
+      "serviceId": "speech:asr-sv",
+      "language": "sv",
+      "displayName": "Svenska transcription",
+      "description": "瑞典语文件转写（Whisper 试用）",
+      "engine": "faster-whisper",
+      "engineVersion": "small",
+      "modelRevision": "small",
+      "status": "degraded",
+      "maxAudioSeconds": 300,
+      "group": "european",
+      "order": 61,
+      "aliases": [
+        "sv"
+      ]
+    },
+    {
+      "serviceId": "speech:asr-da",
+      "language": "da",
+      "displayName": "Dansk transcription",
+      "description": "丹麦语文件转写（Whisper 试用）",
+      "engine": "faster-whisper",
+      "engineVersion": "small",
+      "modelRevision": "small",
+      "status": "degraded",
+      "maxAudioSeconds": 300,
+      "group": "european",
+      "order": 62,
+      "aliases": [
+        "da"
+      ]
+    },
+    {
+      "serviceId": "speech:asr-nb",
+      "language": "nb",
+      "displayName": "Norsk bokmål transcription",
+      "description": "挪威语文件转写（Whisper 试用）",
+      "engine": "faster-whisper",
+      "engineVersion": "small",
+      "modelRevision": "small",
+      "status": "degraded",
+      "maxAudioSeconds": 300,
+      "group": "european",
+      "order": 63,
+      "aliases": [
+        "nb",
+        "no"
+      ]
+    },
+    {
+      "serviceId": "speech:asr-fi",
+      "language": "fi",
+      "displayName": "Suomi transcription",
+      "description": "芬兰语文件转写（Whisper 试用）",
+      "engine": "faster-whisper",
+      "engineVersion": "small",
+      "modelRevision": "small",
+      "status": "degraded",
+      "maxAudioSeconds": 300,
+      "group": "european",
+      "order": 64,
+      "aliases": [
+        "fi"
+      ]
+    },
+    {
+      "serviceId": "speech:asr-hu",
+      "language": "hu",
+      "displayName": "Magyar transcription",
+      "description": "匈牙利语文件转写（Whisper 试用）",
+      "engine": "faster-whisper",
+      "engineVersion": "small",
+      "modelRevision": "small",
+      "status": "degraded",
+      "maxAudioSeconds": 300,
+      "group": "european",
+      "order": 65,
+      "aliases": [
+        "hu"
+      ]
+    },
+    {
+      "serviceId": "speech:asr-ro",
+      "language": "ro",
+      "displayName": "Română transcription",
+      "description": "罗马尼亚语文件转写（Whisper 试用）",
+      "engine": "faster-whisper",
+      "engineVersion": "small",
+      "modelRevision": "small",
+      "status": "degraded",
+      "maxAudioSeconds": 300,
+      "group": "european",
+      "order": 66,
+      "aliases": [
+        "ro"
+      ]
+    },
+    {
+      "serviceId": "speech:asr-sk",
+      "language": "sk",
+      "displayName": "Slovenčina transcription",
+      "description": "斯洛伐克语文件转写（Whisper 试用）",
+      "engine": "faster-whisper",
+      "engineVersion": "small",
+      "modelRevision": "small",
+      "status": "degraded",
+      "maxAudioSeconds": 300,
+      "group": "european",
+      "order": 67,
+      "aliases": [
+        "sk"
+      ]
+    },
+    {
+      "serviceId": "speech:asr-sl",
+      "language": "sl",
+      "displayName": "Slovenščina transcription",
+      "description": "斯洛文尼亚语文件转写（Whisper 试用）",
+      "engine": "faster-whisper",
+      "engineVersion": "small",
+      "modelRevision": "small",
+      "status": "degraded",
+      "maxAudioSeconds": 300,
+      "group": "european",
+      "order": 68,
+      "aliases": [
+        "sl"
+      ]
+    },
+    {
+      "serviceId": "speech:asr-sq",
+      "language": "sq",
+      "displayName": "Shqip transcription",
+      "description": "阿尔巴尼亚语文件转写（Whisper 试用）",
+      "engine": "faster-whisper",
+      "engineVersion": "small",
+      "modelRevision": "small",
+      "status": "degraded",
+      "maxAudioSeconds": 300,
+      "group": "european",
+      "order": 69,
+      "aliases": [
+        "sq"
+      ]
+    },
+    {
+      "serviceId": "speech:asr-sr",
+      "language": "sr",
+      "displayName": "Српски transcription",
+      "description": "塞尔维亚语文件转写（Whisper 试用）",
+      "engine": "faster-whisper",
+      "engineVersion": "small",
+      "modelRevision": "small",
+      "status": "degraded",
+      "maxAudioSeconds": 300,
+      "group": "european",
+      "order": 70,
+      "aliases": [
+        "sr"
+      ]
+    },
+    {
+      "serviceId": "speech:asr-lb",
+      "language": "lb",
+      "displayName": "Lëtzebuergesch transcription",
+      "description": "卢森堡语文件转写（Whisper 试用）",
+      "engine": "faster-whisper",
+      "engineVersion": "small",
+      "modelRevision": "small",
+      "status": "degraded",
+      "maxAudioSeconds": 300,
+      "group": "european",
+      "order": 71,
+      "aliases": [
+        "lb"
+      ]
+    },
+    {
+      "serviceId": "speech:asr-ca",
+      "language": "ca",
+      "displayName": "Català transcription",
+      "description": "加泰罗尼亚语文件转写（Whisper 试用）",
+      "engine": "faster-whisper",
+      "engineVersion": "small",
+      "modelRevision": "small",
+      "status": "degraded",
+      "maxAudioSeconds": 300,
+      "group": "european",
+      "order": 72,
+      "aliases": [
+        "ca"
+      ]
+    },
+    {
+      "serviceId": "speech:asr-uk",
+      "language": "uk",
+      "displayName": "Українська transcription",
+      "description": "乌克兰语文件转写（Whisper 试用）",
+      "engine": "faster-whisper",
+      "engineVersion": "small",
+      "modelRevision": "small",
+      "status": "degraded",
+      "maxAudioSeconds": 300,
+      "group": "european",
+      "order": 73,
+      "aliases": [
+        "uk"
+      ]
+    },
+    {
+      "serviceId": "speech:asr-el",
+      "language": "el",
+      "displayName": "Ελληνικά transcription",
+      "description": "希腊语文件转写（Whisper 试用）",
+      "engine": "faster-whisper",
+      "engineVersion": "small",
+      "modelRevision": "small",
+      "status": "degraded",
+      "maxAudioSeconds": 300,
+      "group": "european",
+      "order": 74,
+      "aliases": [
+        "el"
+      ]
+    },
+    {
+      "serviceId": "speech:asr-bg",
+      "language": "bg",
+      "displayName": "Български transcription",
+      "description": "保加利亚语文件转写（Whisper 试用）",
+      "engine": "faster-whisper",
+      "engineVersion": "small",
+      "modelRevision": "small",
+      "status": "degraded",
+      "maxAudioSeconds": 300,
+      "group": "european",
+      "order": 75,
+      "aliases": [
+        "bg"
+      ]
+    },
+    {
+      "serviceId": "speech:asr-fa",
+      "language": "fa",
+      "displayName": "فارسی transcription",
+      "description": "波斯语文件转写（Whisper 试用）",
+      "engine": "faster-whisper",
+      "engineVersion": "small",
+      "modelRevision": "small",
+      "status": "degraded",
+      "maxAudioSeconds": 300,
+      "group": "middle_east",
+      "order": 80,
+      "aliases": [
+        "fa"
+      ]
+    },
+    {
+      "serviceId": "speech:asr-bn",
+      "language": "bn",
+      "displayName": "বাংলা transcription",
+      "description": "孟加拉语文件转写（Whisper 试用）",
+      "engine": "faster-whisper",
+      "engineVersion": "small",
+      "modelRevision": "small",
+      "status": "degraded",
+      "visible": false,
+      "maxAudioSeconds": 300,
+      "group": "south_asian",
+      "order": 81,
+      "aliases": [
+        "bn"
+      ]
+    },
+    {
+      "serviceId": "speech:asr-ur",
+      "language": "ur",
+      "displayName": "اردو transcription",
+      "description": "乌尔都语文件转写（Whisper 试用）",
+      "engine": "faster-whisper",
+      "engineVersion": "small",
+      "modelRevision": "small",
+      "status": "degraded",
+      "maxAudioSeconds": 300,
+      "group": "south_asian",
+      "order": 82,
+      "aliases": [
+        "ur"
+      ]
+    },
+    {
+      "serviceId": "speech:asr-ne",
+      "language": "ne",
+      "displayName": "नेपाली transcription",
+      "description": "尼泊尔语文件转写（Whisper 试用）",
+      "engine": "faster-whisper",
+      "engineVersion": "small",
+      "modelRevision": "small",
+      "status": "degraded",
+      "maxAudioSeconds": 300,
+      "group": "south_asian",
+      "order": 83,
+      "aliases": [
+        "ne"
+      ]
+    },
+    {
+      "serviceId": "speech:asr-mr",
+      "language": "mr",
+      "displayName": "मराठी transcription",
+      "description": "马拉地语文件转写（Whisper 试用）",
+      "engine": "faster-whisper",
+      "engineVersion": "small",
+      "modelRevision": "small",
+      "status": "degraded",
+      "maxAudioSeconds": 300,
+      "group": "south_asian",
+      "order": 84,
+      "aliases": [
+        "mr"
+      ]
+    },
+    {
+      "serviceId": "speech:asr-te",
+      "language": "te",
+      "displayName": "తెలుగు transcription",
+      "description": "泰卢固语文件转写（Whisper 试用）",
+      "engine": "faster-whisper",
+      "engineVersion": "small",
+      "modelRevision": "small",
+      "status": "degraded",
+      "visible": false,
+      "maxAudioSeconds": 300,
+      "group": "south_asian",
+      "order": 85,
+      "aliases": [
+        "te"
+      ]
+    },
+    {
+      "serviceId": "speech:asr-he",
+      "language": "he",
+      "displayName": "עברית transcription",
+      "description": "希伯来语文件转写（Whisper 试用）",
+      "engine": "faster-whisper",
+      "engineVersion": "small",
+      "modelRevision": "small",
+      "status": "degraded",
+      "maxAudioSeconds": 300,
+      "group": "middle_east",
+      "order": 86,
+      "aliases": [
+        "he"
+      ]
+    },
+    {
+      "serviceId": "speech:asr-hi",
+      "language": "hi",
+      "displayName": "हिन्दी transcription",
+      "description": "印地语文件转写（Whisper 试用）",
+      "engine": "faster-whisper",
+      "engineVersion": "small",
+      "modelRevision": "small",
+      "status": "degraded",
+      "maxAudioSeconds": 300,
+      "group": "south_asian",
+      "order": 87,
+      "aliases": [
+        "hi"
+      ]
+    },
+    {
+      "serviceId": "speech:asr-th",
+      "language": "th",
+      "displayName": "ไทย transcription",
+      "description": "泰语文件转写（Whisper 试用）",
+      "engine": "faster-whisper",
+      "engineVersion": "small",
+      "modelRevision": "small",
+      "status": "degraded",
+      "maxAudioSeconds": 300,
+      "group": "southeast_asian",
+      "order": 88,
+      "aliases": [
+        "th"
+      ]
+    }
+  ]
+}

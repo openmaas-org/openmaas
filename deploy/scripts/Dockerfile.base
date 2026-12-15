@@ -1,0 +1,30 @@
+# 运行时基础镜像（第一阶段，少变）：OS 依赖 + Python 公共依赖
+# 构建：bash deploy/scripts/build-base.sh --vendor <nvidia|amd|cpu> [--push --registry <addr>]
+# 说明：应用镜像（node-agent / 各组件）基于本镜像，只做 COPY + pip install，不再 apt。
+ARG BASE_IMAGE=python:3.12-slim
+FROM ${BASE_IMAGE}
+
+# 系统依赖（较贵且稳定）：镜像源内联在同一层，无独立 sed 层
+ARG APT_MIRROR=mirrors.aliyun.com
+ARG DEBIAN_FRONTEND=noninteractive
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+    if [ -n "$APT_MIRROR" ]; then \
+      sed -i -e "s|http://deb.debian.org|https://$APT_MIRROR|g" -e "s|https://deb.debian.org|https://$APT_MIRROR|g" -e "s|deb.debian.org|$APT_MIRROR|g" /etc/apt/sources.list /etc/apt/sources.list.d/*.sources 2>/dev/null || true; \
+      echo 'Acquire::ForceIPv4 "true";' > /etc/apt/apt.conf.d/99force-ipv4; \
+    fi; \
+    apt-get -o Acquire::Retries=3 update && apt-get -o Acquire::Retries=3 install -y --no-install-recommends \
+        ca-certificates curl tini tzdata
+# 设备组（GPU，与主流发行版 GID 对齐）：便于 --group-add video/render
+RUN groupadd -g 44 video 2>/dev/null || true; groupadd -g 109 render 2>/dev/null || true
+
+# 公共 Python 依赖（少变）：应用层安装自身包时可复用
+ARG PIP_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/
+ENV PIP_INDEX_URL=${PIP_INDEX_URL} \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=0
+RUN --mount=type=cache,target=/root/.cache/pip pip install --upgrade pip websockets pydantic
+
+# 注意：默认以 root 运行（与既有运行时行为一致）；安全加固（非 root）后续统一处理
+WORKDIR /app
+ENTRYPOINT ["/usr/bin/tini","--"]

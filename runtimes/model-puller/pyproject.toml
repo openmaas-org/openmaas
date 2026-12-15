@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "maas-model-puller"
+version = "0.1.0"
+description = "MaaS 模型拉取运行时：从 HuggingFace 下载模型并上传 MinIO，进度经 WS 上报"
+requires-python = ">=3.12"
+license = { text = "Apache-2.0" }
+# 说明：maas-runtime-sdk 为仓库内 SDK，需先安装 runtimes/common，故不在此声明为依赖
+dependencies = [
+    "huggingface_hub>=0.23",
+    "httpx>=0.27",
+    "pydantic>=2.6",
+    "pydantic-settings>=2.2",
+]
+
+[project.optional-dependencies]
+test = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.23",
+    "jsonschema>=4.22",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["model_puller*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"

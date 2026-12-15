@@ -1,0 +1,205 @@
+# maas-gateway 配置（M0）
+server:
+  port: 8080                      # 网关端口；统一入口（REST + WebSocket）
+
+spring:
+  application:
+    name: maas-gateway
+  jackson:
+    time-zone: ${MAAS_TZ:Asia/Shanghai}   # 时区（默认上海；可用 MAAS_TZ 覆盖）
+    default-property-inclusion: non_null
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}   # 限流用 Redis
+      port: ${REDIS_PORT:6379}
+  cloud:
+    nacos:
+      discovery:
+        enabled: ${NACOS_ENABLED:false}       # 服务发现（默认关闭；nacos profile/环境开启）
+        server-addr: ${NACOS_ADDR:localhost:8848}
+    gateway:
+      # WebSocket 单帧上限（浏览器/终端文件分块需 > 64KB 默认值）
+      httpclient:
+        websocket:
+          max-frame-payload-length: 4194304
+      # 路由：REST 与 WebSocket 均转发到 model-service（M0 静态地址，M2 可切 lb:// + Nacos）
+      routes:
+        - id: base-model-rest
+          uri: ${MAAS_GATEWAY_BASE_MODEL_URI:http://localhost:8081}
+          predicates:
+            - Path=/api/v1/base-models/**,/api/v1/model-pull-tasks/**,/api/v1/pull-estimates/**,/api/v1/model-asset-variants/**,/api/v1/model-asset-scan-tasks/**,/api/v1/model-assets/**,/api/v1/events/**,/api/v1/runtime/**
+        # puller 经网关接入：/ws/runtime
+        - id: base-model-ws
+          uri: ${MAAS_GATEWAY_BASE_MODEL_WS_URI:ws://localhost:8081}
+          predicates:
+            - Path=/ws/runtime
+        # trainer 经网关接入：/ws/training
+        - id: training-ws
+          uri: ${MAAS_GATEWAY_TRAINING_WS_URI:ws://localhost:8083}
+          predicates:
+            - Path=/ws/training
+        - id: file-service
+          uri: ${MAAS_GATEWAY_FILE_URI:http://localhost:8094}
+          predicates:
+            - Path=/api/v1/files/**
+        - id: dataset-rest
+          uri: ${MAAS_GATEWAY_DATASET_URI:http://localhost:8082}
+          predicates:
+            - Path=/api/v1/datasets/**,/api/v1/dataset-imports/**,/api/v1/dataset-import-estimates/**,/api/v1/dataset-runtime/**,/api/v1/stats/**
+        # dataset-importer 经网关接入：/ws/dataset
+        - id: dataset-ws
+          uri: ${MAAS_GATEWAY_DATASET_WS_URI:ws://localhost:8082}
+          predicates:
+            - Path=/ws/dataset
+        # 文生图任务走 serving-service；必须排在 image-rest 之前（更具体路径）
+        - id: imagegen-rest
+          uri: ${MAAS_GATEWAY_SERVING_URI:http://localhost:8085}
+          predicates:
+            - Path=/api/v1/imagegen/**
+          order: -10
+        - id: image-rest
+          uri: ${MAAS_GATEWAY_IMAGE_URI:http://localhost:8092}
+          predicates:
+            - Path=/api/v1/images/**
+        - id: training-rest
+          uri: ${MAAS_GATEWAY_TRAINING_URI:http://localhost:8083}
+          predicates:
+            - Path=/api/v1/training-jobs/**,/api/v1/training-runtime/**,/api/v1/engine-jobs/**,/api/v1/pipeline-runs/**
+        - id: pipeline-rest
+          uri: ${MAAS_GATEWAY_PIPELINE_URI:http://localhost:8095}
+          predicates:
+            - Path=/api/v1/pipeline/runs/**,/api/v1/pipeline/templates/**,/api/v1/pipeline/cost-centers/**,/api/v1/pipeline/budgets/**,/api/v1/pipeline/approval-rules/**,/api/v1/pipeline/triggers/**
+        - id: artifact-rest
+          uri: ${MAAS_GATEWAY_ARTIFACT_URI:http://localhost:8084}
+          predicates:
+            - Path=/api/v1/artifacts/**
+        - id: serving-rest
+          uri: ${MAAS_GATEWAY_SERVING_URI:http://localhost:8085}
+          predicates:
+            - Path=/api/v1/inference-instances/**,/api/v1/inference-endpoints/**,/api/v1/inference-routes/**,/api/v1/inference-capabilities,/api/v1/inference/**,/api/v1/model-services/**,/api/v1/serving-runtime/**
+        - id: speech-rest
+          uri: ${MAAS_GATEWAY_SPEECH_URI:http://localhost:8093}
+          predicates:
+            - Path=/api/v1/speech/**
+        - id: translation-rest
+          uri: ${MAAS_GATEWAY_TRANSLATION_URI:http://localhost:8010}
+          predicates:
+            - Path=/api/v1/translation/**
+          metadata:
+            response-timeout: 90000
+            connect-timeout: 5000
+        # model-server 经网关接入：/ws/serving
+        - id: serving-ws
+          uri: ${MAAS_GATEWAY_SERVING_WS_URI:ws://localhost:8085}
+          predicates:
+            - Path=/ws/serving
+        - id: eval-rest
+          uri: ${MAAS_GATEWAY_EVAL_URI:http://localhost:8086}
+          predicates:
+            - Path=/api/v1/eval-sets/**,/api/v1/eval-tasks/**
+        - id: compress-quality-internal
+          uri: ${MAAS_GATEWAY_COMPRESS_URI:http://localhost:8087}
+          predicates:
+            - Path=/internal/compress-quality/**
+        - id: compress-rest
+          uri: ${MAAS_GATEWAY_COMPRESS_URI:http://localhost:8087}
+          predicates:
+            - Path=/api/v1/compress-jobs/**,/api/v1/compress-runtime/**,/api/v1/compress-quality/**,/api/v1/compression-plans/**,/api/v1/compression-plan-templates/**,/api/v1/compression-storage/**
+        # model-compressor 经网关接入：/ws/compress（hub 落地后启用）
+        - id: compress-ws
+          uri: ${MAAS_GATEWAY_COMPRESS_WS_URI:ws://localhost:8087}
+          predicates:
+            - Path=/ws/compress
+        - id: scheduler-rest
+          uri: ${MAAS_GATEWAY_SCHEDULER_URI:http://localhost:8088}
+          predicates:
+            - Path=/api/v1/gpu-policies/**,/api/v1/gpus/**,/api/v1/gpu-usage/**,/api/v1/gpu-devices/**,/api/v1/gpu-leases/**,/api/v1/gpu-break-glass/**,/api/v1/gpu-allocations/**,/api/v1/gpu-events/**,/api/v1/gpu-alert-rules/**,/api/v1/gpu-alert-events/**,/api/v1/gpu-observability/**,/api/v1/gpu/kill-process
+        - id: gpu-governor-internal
+          uri: ${MAAS_GATEWAY_SCHEDULER_URI:http://localhost:8088}
+          predicates:
+            - Path=/internal/gpu/**
+        # gpu-agent 经网关接入：/ws/gpu
+        - id: gpu-ws
+          uri: ${MAAS_GATEWAY_GPU_WS_URI:ws://localhost:8088}
+          predicates:
+            - Path=/ws/gpu
+        # 智伴在线助手（含 SSE 流式对话）
+
+        - id: node-rest
+          uri: ${MAAS_GATEWAY_NODE_URI:http://localhost:8091}
+          predicates:
+            - Path=/api/v1/nodes/**,/api/v1/components/**
+        - id: node-agent-ws
+          uri: ${MAAS_GATEWAY_NODE_WS_URI:ws://localhost:8091}
+          predicates:
+            - Path=/ws/node-agent
+        - id: container-exec-ws
+          uri: ${MAAS_GATEWAY_NODE_WS_URI:ws://localhost:8091}
+          predicates:
+            - Path=/ws/containers/**
+        - id: assistant-rest
+          uri: ${MAAS_GATEWAY_ASSISTANT_URI:http://localhost:8089}
+          predicates:
+            - Path=/api/v1/assistant/**
+        # 多模态对话示范应用（App Plane，默认无实例）
+        - id: chat-rest
+          uri: ${MAAS_GATEWAY_CHAT_URI:http://localhost:8094}
+          predicates:
+            - Path=/api/v1/chat/**
+        # 管理面（用户/角色/审计）
+        - id: admin-rest
+          uri: ${MAAS_GATEWAY_ADMIN_URI:http://localhost:8090}
+          predicates:
+            - Path=/api/v1/admin/**,/api/v1/notifications/**
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway   # 暴露网关路由便于排障
+  endpoint:
+    health:
+      show-details: always
+
+# 端到端调试日志：网关请求/路由/响应 + Spring Cloud Gateway 细节
+# 注意：gateway 包不要用 TRACE —— WebsocketRoutingFilter 会 dump 原始 WS 二进制帧（日志乱码）。
+# 日志：默认 INFO（排障时用 LOGGING_LEVEL_COM_MAAS=DEBUG 临时开启）
+logging:
+  level:
+    com.maas: INFO
+    org.springframework.cloud.gateway: WARN
+    reactor.netty.http.client: INFO
+
+maas:
+  pipeline:
+    cost:
+      gpu-hourly-cny: ${MAAS_PIPELINE_GPU_HOURLY_CNY:0}
+      token-per-1k-cny: ${MAAS_PIPELINE_TOKEN_PER_1K_CNY:0}
+      storage-gb-month-cny: ${MAAS_PIPELINE_STORAGE_GB_MONTH_CNY:0}
+      eval-cny: ${MAAS_PIPELINE_EVAL_CNY:0}
+      storage-retention-days: ${MAAS_PIPELINE_STORAGE_RETENTION_DAYS:30}
+      gpu-share-factor: ${MAAS_PIPELINE_GPU_SHARE_FACTOR:1}
+      storage-share-factor: ${MAAS_PIPELINE_STORAGE_SHARE_FACTOR:1}
+  internal:
+    token: ${MAAS_INTERNAL_TOKEN:}
+  gateway:
+    auth:
+      enabled: ${GATEWAY_AUTH_ENABLED:false}                                  # 是否启用鉴权
+      secret: ${GATEWAY_JWT_SECRET:maas-gateway-dev-secret-please-change-32bytes}
+      expire-seconds: ${GATEWAY_AUTH_ACCESS_TTL_SECONDS:1800}
+      idle-seconds: ${GATEWAY_AUTH_IDLE_SECONDS:1800}
+      absolute-seconds: ${GATEWAY_AUTH_ABSOLUTE_SECONDS:43200}
+      remember-seconds: ${GATEWAY_AUTH_REMEMBER_SECONDS:604800}
+      refresh-cookie-name: ${GATEWAY_AUTH_REFRESH_COOKIE:maas_refresh}
+      refresh-cookie-secure: ${GATEWAY_AUTH_COOKIE_SECURE:false}
+      refresh-cookie-same-site: ${GATEWAY_AUTH_COOKIE_SAME_SITE:Lax}
+      username: ${GATEWAY_USER:admin}
+      password: ${GATEWAY_PASSWORD:}
+      default-tenant-id: 0
+      admin-uri: ${MAAS_GATEWAY_ADMIN_URI:}                                   # admin-service 内部地址（空=仅静态账号）
+      static-role: ${GATEWAY_STATIC_ROLE:PLATFORM_ADMIN}                      # 静态账号角色
+    ratelimit:
+      enabled: ${GATEWAY_RATELIMIT_ENABLED:false}                             # 是否启用限流（需 Redis）
+      burst-capacity: ${GATEWAY_RATELIMIT_BURST:200}                          # 窗口内请求上限
+      window-seconds: ${GATEWAY_RATELIMIT_WINDOW:1}                           # 窗口长度（秒）
+      exclude-paths: ${GATEWAY_RATELIMIT_EXCLUDE_PATHS:/ws/,/actuator,/internal}  # 原则：仅 REST API 限流；/ws(长连接)、/actuator、/internal 不纳入

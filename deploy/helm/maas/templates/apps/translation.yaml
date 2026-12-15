@@ -1,0 +1,162 @@
+{{- if .Values.appPlane.translation.enabled -}}
+{{- $root := . -}}
+{{- $app := .Values.appPlane.translation -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "maas.fullname" $root }}-translation-service
+  labels:
+    {{- include "maas.labels" $root | nindent 4 }}
+    app.kubernetes.io/component: translation-service
+    maas.app-plane: translation
+spec:
+  replicas: {{ $app.replicas | default 1 }}
+  selector:
+    matchLabels:
+      {{- include "maas.selectorLabels" (dict "root" $root "component" "translation-service") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "maas.selectorLabels" (dict "root" $root "component" "translation-service") | nindent 8 }}
+        maas.app-plane: translation
+    spec:
+      {{- with $root.Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+      {{- with $app.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $app.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: translation-service
+          image: {{ include "maas.image" (dict "root" $root "image" $app.image) }}
+          imagePullPolicy: {{ $root.Values.global.imagePullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ $app.port | default 8010 }}
+          envFrom:
+            - configMapRef:
+                name: {{ include "maas.fullname" $root }}-common
+          env:
+            - name: HOME
+              value: /models/translation
+            - name: ARGOS_CHUNK_TYPE
+              value: MINISBD
+            - name: TRANSLATION_PORT
+              value: {{ $app.port | default 8010 | quote }}
+            - name: TRANSLATION_MANIFEST_PATH
+              value: /models/translation/manifest.json
+            - name: TRANSLATION_HOT_PAIRS
+              value: {{ $app.hotPairs | default "en->zh-CN,zh-CN->en" | quote }}
+            - name: TRANSLATION_DEFAULT_MODE
+              value: {{ $app.defaultMode | default "auto" | quote }}
+            - name: TRANSLATION_HOT_MODES
+              value: {{ $app.hotModes | default "standard" | quote }}
+            - name: TRANSLATION_MAX_CHARS
+              value: "5000"
+            - name: TRANSLATION_MAX_SENTENCES
+              value: "200"
+            - name: TRANSLATION_MAX_SENTENCE_CHARS
+              value: "500"
+            - name: TRANSLATION_OPUS_THREADS
+              value: {{ $app.opusThreads | default 4 | quote }}
+            - name: TRANSLATION_OPUS_BEAMS
+              value: {{ $app.opusBeams | default 1 | quote }}
+            - name: TRANSLATION_LLM_BASE_URL
+              value: {{ $app.llmBaseUrl | default "" | quote }}
+            - name: TRANSLATION_LLM_API_KEY
+              value: {{ $app.llmApiKey | default "" | quote }}
+            - name: TRANSLATION_LLM_TIMEOUT_SECONDS
+              value: "180"
+            - name: TRANSLATION_REDIS_URL
+              value: 'redis://{{ include "maas.fullname" $root }}-redis:6379/0'
+            - name: TRANSLATION_JOB_TTL_SECONDS
+              value: "86400"
+            - name: TRANSLATION_JOB_GPU_DEADLINE_SECONDS
+              value: "30"
+            - name: TRANSLATION_JOB_CPU_FALLBACK_ENABLED
+              value: "true"
+            - name: TRANSLATION_LLM_QOS_ENABLED
+              value: "true"
+            - name: TRANSLATION_LLM_QOS_URI
+              value: 'http://{{ include "maas.fullname" $root }}-gateway:8080'
+            - name: TRANSLATION_LLM_QOS_TTL_S
+              value: "90"
+            - name: TRANSLATION_LLM_QOS_HEARTBEAT_S
+              value: "15"
+            - name: TRANSLATION_QUEUE_TIMEOUT_SECONDS
+              value: {{ $app.queueTimeoutSeconds | default 60 | quote }}
+            - name: TRANSLATION_MAX_CONCURRENT_REQUESTS
+              value: {{ $app.maxConcurrentRequests | default 4 | quote }}
+            - name: TRANSLATION_GLOSSARY_PATH
+              value: {{ $app.glossaryPath | default "/models/translation/glossary.json" | quote }}
+            - name: TRANSLATION_REQUIRE_COMMERCIAL
+              value: {{ $app.requireCommercial | default false | quote }}
+            - name: TRANSLATION_ALLOW_DEGRADED
+              value: {{ $app.allowDegraded | default true | quote }}
+          volumeMounts:
+            - name: translation-models
+              mountPath: /models/translation
+          readinessProbe:
+            httpGet: { path: /healthz/ready, port: http }
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /healthz/live, port: http }
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          startupProbe:
+            httpGet: { path: /healthz/live, port: http }
+            failureThreshold: 60
+            periodSeconds: 5
+          resources:
+            {{- toYaml $app.resources | nindent 12 }}
+      volumes:
+        - name: translation-models
+          persistentVolumeClaim:
+            claimName: {{ $app.modelVolume.existingClaim | default (printf "%s-translation-models" (include "maas.fullname" $root)) | quote }}
+{{- if and (not $app.modelVolume.existingClaim) $app.modelVolume.create }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "maas.fullname" $root }}-translation-models
+  labels:
+    {{- include "maas.labels" $root | nindent 4 }}
+    maas.app-plane: translation
+spec:
+  accessModes:
+    - ReadWriteOnce
+  {{- with $app.modelVolume.storageClassName }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $app.modelVolume.size | default "10Gi" }}
+{{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "maas.fullname" $root }}-translation-service
+  labels:
+    {{- include "maas.labels" $root | nindent 4 }}
+    app.kubernetes.io/component: translation-service
+    maas.app-plane: translation
+spec:
+  selector:
+    {{- include "maas.selectorLabels" (dict "root" $root "component" "translation-service") | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ $app.port | default 8010 }}
+      targetPort: http
+{{- end }}

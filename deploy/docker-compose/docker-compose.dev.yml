@@ -1,0 +1,50 @@
+# =============================================================
+# 开发态热更覆盖（P-D）：挂载 runtimes 源码，PYTHONPATH 优先加载
+#   用法：docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d <service>
+#   效果：修改 runtimes/<svc>/src 后仅需 `docker restart <container>`，无需重建镜像。
+#   仅用于开发，勿用于生产。
+# =============================================================
+name: maas-m0
+
+services:
+  model-puller:
+    volumes:
+      - ../../runtimes:/app/runtimes:ro
+    environment:
+      PYTHONPATH: /app/runtimes/common:/app/runtimes/model-puller/src
+
+  model-trainer:
+    volumes:
+      - ../../runtimes:/app/runtimes:ro
+    environment:
+      PYTHONPATH: /app/runtimes/common:/app/runtimes/model-trainer/src
+
+  model-compressor:
+    volumes:
+      - ../../runtimes:/app/runtimes:ro
+    environment:
+      PYTHONPATH: /app/runtimes/common:/app/runtimes/model-compressor/src
+
+  model-ollama-worker:
+    volumes:
+      - ../../runtimes:/app/runtimes:ro
+    environment:
+      PYTHONPATH: /app/runtimes/common:/app/runtimes/model-ollama-worker/src
+
+  dataset-importer:
+    volumes:
+      - ../../runtimes:/app/runtimes:ro
+    environment:
+      PYTHONPATH: /app/runtimes/common:/app/runtimes/dataset-importer/src
+
+  inference-worker:
+    volumes:
+      - ../../runtimes:/app/runtimes:ro
+    environment:
+      PYTHONPATH: /app/runtimes/common:/app/runtimes/inference-worker/src
+
+  node-agent:
+    volumes:
+      - ../../runtimes:/app/runtimes:ro
+    environment:
+      PYTHONPATH: /app/runtimes/common:/app/runtimes/node-agent/src

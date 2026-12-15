@@ -1,0 +1,26 @@
+# =============================================================
+# 可选：单机多副本流水线 Executor（压测/体验 HA）
+# 用法：
+#   docker compose -f docker-compose.yml -f docker-compose.pipeline-ha.yml \
+#     --profile pipeline-ha up -d
+# 说明：
+#   - 所有副本共享同一 PostgreSQL/Redis/Nacos/MinIO；
+#   - 仅主副本暴露 18095，副本不占宿主端口；
+#   - 生产多节点请直接部署多个 pipeline-service，不要依赖本 overlay。
+# =============================================================
+services:
+  pipeline-service-2:
+    extends:
+      file: compose/management.yml
+      service: pipeline-service
+    container_name: maas-pipeline-service-2
+    profiles: ["pipeline-ha"]
+    ports: !reset []
+
+  pipeline-service-3:
+    extends:
+      file: compose/management.yml
+      service: pipeline-service
+    container_name: maas-pipeline-service-3
+    profiles: ["pipeline-ha"]
+    ports: !reset []

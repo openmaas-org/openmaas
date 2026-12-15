@@ -1,0 +1,12 @@
+# =============================================================
+# 运行时部署入口（分离模式）—— 单一事实源为 ../compose/runtime.yml
+# 用法：
+#   cd deploy/docker-compose/runtime
+#   cp .env.example .env     # 必须把 MANAGEMENT_HOST 改为管理节点 IP
+#   docker compose up -d --build
+# =============================================================
+name: ai-maas-runtime
+
+include:
+  - ../compose/runtime.yml
+  - ../compose/apps/speech-runtime.yml

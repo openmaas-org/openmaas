@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "maas-scanner"
+version = "0.1.0"
+description = "MaaS 镜像扫描器（方案C）：SBOM/漏洞扫描（syft/trivy），只读 registry，无 buildkit/docker.sock"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest>=8.0"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["scanner*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "maas-model-ollama-worker"
+version = "0.1.0"
+description = "MaaS Ollama worker：模型导入、GPU 租约、OpenAI/SSE 端点"
+requires-python = ">=3.12"
+license = { text = "Apache-2.0" }
+dependencies = [
+    "pydantic>=2.6",
+    "pydantic-settings>=2.2",
+    "prometheus-client>=0.20",
+]
+
+[project.optional-dependencies]
+test = [
+    "pytest>=8.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["model_ollama_worker*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

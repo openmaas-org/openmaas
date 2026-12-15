@@ -1,0 +1,66 @@
+{{- if .Values.infra.redis.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "maas.fullname" . }}-redis
+  labels:
+    {{- include "maas.labels" . | nindent 4 }}
+spec:
+  clusterIP: None
+  selector:
+    {{- include "maas.selectorLabels" (dict "root" . "component" "redis") | nindent 4 }}
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: redis
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "maas.fullname" . }}-redis
+  labels:
+    {{- include "maas.labels" . | nindent 4 }}
+spec:
+  serviceName: {{ include "maas.fullname" . }}-redis
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "maas.selectorLabels" (dict "root" . "component" "redis") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "maas.selectorLabels" (dict "root" . "component" "redis") | nindent 8 }}
+    spec:
+      containers:
+        - name: redis
+          image: {{ .Values.infra.redis.image | quote }}
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          args: ["redis-server", "--appendonly", "yes"]
+          ports:
+            - name: redis
+              containerPort: 6379
+          env:
+            - name: TZ
+              value: {{ .Values.global.timezone | quote }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          readinessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          resources:
+            {{- toYaml .Values.infra.redis.resources | nindent 12 }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        {{- if .Values.global.storageClass }}
+        storageClassName: {{ .Values.global.storageClass | quote }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.infra.redis.storage | quote }}
+{{- end }}

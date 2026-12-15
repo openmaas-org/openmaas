@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "maas-runtime-sdk"
+version = "0.1.10"
+description = "AI MaaS Python 运行时组件公共 SDK（连接/协议/存储/日志/指标）"
+requires-python = ">=3.12"
+license = { text = "Apache-2.0" }
+dependencies = [
+    "pydantic>=2.6",
+    "websockets>=12.0",
+    "minio>=7.2",
+    "structlog>=24.1",
+    "prometheus-client>=0.20",
+]
+
+[project.optional-dependencies]
+test = [
+    "pytest>=8.0",
+    "jsonschema>=4.22",
+    "pytest-asyncio>=0.23",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["maas_runtime*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,19 @@
+# GGUF 真实压缩覆盖：替换 model-compressor，启用 llama.cpp 转换/量化。
+services:
+  model-compressor:
+    image: ${COMPRESSOR_GGUF_IMAGE:-registry.example.com:15000/maas/model-compressor:gguf-rocm@sha256:d669e2c6d888ee5a4edcbf935a289102bbae72c8e5a41d02fd14217353bcba55}
+    build:
+      dockerfile: runtimes/model-compressor/Dockerfile.gguf
+      args:
+        BASE_IMAGE: ${COMPRESSOR_GGUF_BASE_IMAGE:-public/engine/llama.cpp:full-rocm@sha256:6e4be15490d005f54c63007d1807f7369cfed9aa92870f8726ef032ac64efb2f}
+    environment:
+      MAAS_DRY_RUN: "false"
+      MAAS_LLAMACPP_QUANTIZE_BIN: /app/llama-quantize
+      MAAS_GGUF_CONVERTER: /app/convert_hf_to_gguf.py
+      MAAS_WORK_DIR: /data/compressor
+    volumes:
+      - maas-compressor-work:/data/compressor
+      - maas-compressor-models:/data/models
+volumes:
+  maas-compressor-work:
+  maas-compressor-models:

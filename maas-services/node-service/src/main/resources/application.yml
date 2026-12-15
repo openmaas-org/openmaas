@@ -1,0 +1,101 @@
+# node-service 配置（M3：节点代理与组件编排）
+server:
+  port: 8091                      # 服务端口；经网关统一入口访问
+
+spring:
+  application:
+    name: node-service
+  cloud:
+    nacos:
+      discovery:
+        enabled: ${NACOS_ENABLED:false}
+        server-addr: ${NACOS_ADDR:localhost:8848}
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/maas?currentSchema=node&stringtype=unspecified}
+    username: ${DB_USER:maas}
+    password: ${DB_PASSWORD:maas}
+    driver-class-name: org.postgresql.Driver
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+    schemas: node
+    default-schema: node
+    create-schemas: true
+  jackson:
+    time-zone: ${MAAS_TZ:Asia/Shanghai}
+    default-property-inclusion: non_null
+
+mybatis-plus:
+  global-config:
+    banner: false
+    db-config:
+      id-type: assign_id
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+  configuration:
+    map-underscore-to-camel-case: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    com.maas: INFO
+
+maas:
+  node:
+    bootstrap-token: ${MAAS_BOOTSTRAP_TOKEN:dev-bootstrap-token}   # 节点首次注册 token（与运行时一致）
+    offline-seconds: ${NODE_OFFLINE_SECONDS:60}                    # 无心跳判定离线阈值（秒）
+    offline-scan-ms: ${NODE_OFFLINE_SCAN_MS:30000}                 # 离线巡检间隔（毫秒）
+    heartbeat-interval-seconds: ${NODE_HEARTBEAT_INTERVAL_SECONDS:10}  # 期望心跳间隔（AUTH_ACK 下发）
+    offline-decommission-days: ${MAAS_NODE_GC_DAYS:7}                # 离线超过 N 天参与 GC
+    auto-decommission: ${MAAS_NODE_AUTO_DECOMMISSION:false}          # true=自动移除离线节点（默认仅记录）
+    job-retention-hours: ${MAAS_NODE_JOB_RETENTION_HOURS:168}          # 终态/未知作业记录保留小时数
+    job-archive-batch: ${MAAS_NODE_JOB_ARCHIVE_BATCH:200}             # 单次归档上限
+    job-archive-initial-ms: ${MAAS_NODE_JOB_ARCHIVE_INITIAL_MS:60000} # 首次归档延迟（毫秒）
+    job-archive-interval-ms: ${MAAS_NODE_JOB_ARCHIVE_INTERVAL_MS:3600000} # 归档周期（毫秒）
+    exec:
+      enabled: ${MAAS_CONTAINER_EXEC_ENABLED:true}   # 容器命令执行开关
+      max-length: 2000
+      min-timeout-seconds: 1
+      max-timeout-seconds: 60
+      max-sessions: ${MAAS_CONTAINER_EXEC_MAX_SESSIONS:5}      # 并发终端会话上限
+      idle-timeout-seconds: ${MAAS_CONTAINER_EXEC_IDLE_TIMEOUT:600}   # 空闲自动断开（秒）
+      file-enabled: ${MAAS_CONTAINER_FILE_ENABLED:true}                # 容器文件传输开关
+      file-max-bytes: ${MAAS_CONTAINER_FILE_MAX_BYTES:536870912}       # 单文件上限（字节，默认 512MB）
+    agent-image: ${MAAS_AGENT_IMAGE:}                                # 期望的 node-agent 镜像（含 tag），用于更新判定
+    auto-update-agent: ${MAAS_NODE_AUTO_UPDATE_AGENT:false}          # true=心跳检测到更新自动下发
+    update-cooldown-seconds: ${MAAS_NODE_UPDATE_COOLDOWN_SECONDS:300} # 自动更新冷却（秒）
+    recover-cooldown-seconds: ${MAAS_NODE_RECOVER_COOLDOWN_SECONDS:300} # 命令超时自动重启 agent 冷却（秒）
+    components:                                            # 组件容器环境自动注入（可达地址）
+      image-public-url: ${MAAS_IMAGE_PUBLIC_URL:}          # 空=派生 http://<host>:18092
+      minio-endpoint: ${MAAS_COMPONENT_MINIO_ENDPOINT:}    # 空=派生 <host>:19000
+      minio-access-key: ${MINIO_ACCESS_KEY:}
+      minio-secret-key: ${MINIO_SECRET_KEY:}
+      minio-secure: ${MAAS_COMPONENT_MINIO_SECURE:false}
+      hf-endpoint: ${MAAS_HF_ENDPOINT:https://hf-mirror.com}
+      modelscope-endpoint: ${MAAS_MODELSCOPE_ENDPOINT:https://modelscope.cn}
+    public-host: ${MAAS_PUBLIC_HOST:}                               # 控制面对外地址（宿主 IP:18080），供一键接入命令
+    install-script-base: ${MAAS_INSTALL_SCRIPT_BASE:}          # 空=控制面托管
+    registry-host: ${MAAS_REGISTRY_HOST:}                       # 组件镜像 registry（空=推导 <host>:15000）
+    registry-scheme: ${MAAS_REGISTRY_SCHEME:http}               # registry 协议：http（默认）/https（TLS）
+    registry-ca-file: ${MAAS_REGISTRY_CA_FILE:/app/certs/ca.crt} # TLS 时供节点下载的 CA 路径
+    memory-reserve-ratio: ${MAAS_MEMORY_RESERVE_RATIO:0.15}
+    memory-reserve-min-gib: ${MAAS_MEMORY_RESERVE_MIN_GIB:4}
+    memory-overhead-factor: ${MAAS_MEMORY_OVERHEAD_FACTOR:1.2}
+    engines-manifest: ${MAAS_ENGINES_MANIFEST:/app/engines/engines.yaml} # 引擎清单（P1，管理面单一事实源）
+    base-model-uri: ${MAAS_BASE_MODEL_URI:http://model-service:8081} # 直连基座服务取模型元数据（P2）
+    base-model-connect-timeout-ms: ${MAAS_BASE_MODEL_CONNECT_TIMEOUT_MS:2000} # 连接超时（F2）
+    base-model-read-timeout-ms: ${MAAS_BASE_MODEL_READ_TIMEOUT_MS:3000}   # 读取超时（F2）
+    join-secret: ${MAAS_SECRET_KEY:dev-join-secret}            # 接入码 HMAC 密钥
+    join-ttl-seconds: ${MAAS_JOIN_TTL_SECONDS:600}             # 接入码有效期（秒）
+    training-url: ${MAAS_TRAINING_URL:}                         # training-orchestration 内部地址（P4 节点离线通知；空=不通知）
+  internal-token: ${MAAS_INTERNAL_TOKEN:}                            # 内部接口令牌（F1；空=放行）

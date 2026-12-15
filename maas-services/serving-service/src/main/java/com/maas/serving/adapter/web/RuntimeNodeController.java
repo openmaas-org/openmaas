@@ -1,0 +1,69 @@
+/*
+ * AI-MaaS - AI Model as a Service Platform
+ * Copyright (c) 2026 清如许 <solomonxu@163.com>
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+package com.maas.serving.adapter.web;
+
+import com.maas.common.core.result.Result;
+import com.maas.serving.adapter.web.dto.RuntimeNodeResponse;
+import com.maas.serving.adapter.ws.RuntimeSession;
+import com.maas.serving.adapter.ws.RuntimeSessionRegistry;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+
+/**
+ * 推理运行时节点查询（只读）。
+ *
+ * <p>分层：adapter/web。</p>
+ */
+@Tag(name = "推理运行时节点", description = "查询在线 inference worker 节点")
+@RestController
+@RequestMapping("/api/v1/serving-runtime")
+public class RuntimeNodeController {
+
+    private final RuntimeSessionRegistry registry;
+
+    public RuntimeNodeController(RuntimeSessionRegistry registry) {
+        this.registry = registry;
+    }
+
+    /**
+     * 查询节点列表。
+     *
+     * @param runtimeType 可选过滤
+     * @return 节点列表
+     */
+    @Operation(summary = "查询在线推理节点", description = "只读；返回 nodeId/runtimeType/状态")
+    @GetMapping("/nodes")
+    public Result<List<RuntimeNodeResponse>> nodes(
+            @Parameter(description = "运行时类型，如 inference worker")
+            @RequestParam(required = false) String runtimeType) {
+        List<RuntimeNodeResponse> nodes = registry.all().stream()
+                .filter(s -> runtimeType == null || runtimeType.isBlank()
+                        || runtimeType.equals(s.getRuntimeType().wireName()))
+                .map(this::toResponse)
+                .toList();
+        return Result.ok(nodes);
+    }
+
+    private RuntimeNodeResponse toResponse(RuntimeSession session) {
+        return new RuntimeNodeResponse(
+                session.getNodeId(),
+                session.getRuntimeType() == null ? null : session.getRuntimeType().wireName(),
+                session.getTenantId(), session.isAuthenticated(),
+                Instant.ofEpochMilli(session.getConnectedAt()).atOffset(ZoneOffset.UTC),
+                Instant.ofEpochMilli(session.getLastHeartbeatAt()).atOffset(ZoneOffset.UTC));
+    }
+}

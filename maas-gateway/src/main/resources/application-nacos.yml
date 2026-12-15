@@ -1,0 +1,132 @@
+# Nacos 服务发现 profile：路由改用 lb://（需 Nacos 注册中心）
+# 启用：SPRING_PROFILES_ACTIVE=nacos（或 --spring.profiles.active=nacos）
+spring:
+  cloud:
+    nacos:
+      discovery:
+        enabled: true
+    gateway:
+      # WebSocket 单帧上限（浏览器/终端文件分块需 > 64KB 默认值）
+      httpclient:
+        websocket:
+          max-frame-payload-length: 4194304
+      routes:
+        - id: base-model-rest
+          uri: lb://model-service
+          predicates:
+            - Path=/api/v1/base-models/**,/api/v1/model-pull-tasks/**,/api/v1/pull-estimates/**,/api/v1/model-asset-variants/**,/api/v1/model-asset-scan-tasks/**,/api/v1/model-assets/**,/api/v1/events/**,/api/v1/runtime/**
+        - id: base-model-ws
+          uri: lb:ws://model-service
+          predicates:
+            - Path=/ws/runtime
+        - id: training-ws
+          uri: lb:ws://training-service
+          predicates:
+            - Path=/ws/training
+        - id: file-service
+          # file-service 未接入 Nacos 注册，使用静态服务名（Compose/Helm DNS）
+          uri: ${MAAS_GATEWAY_FILE_URI:http://file-service:8094}
+          predicates:
+            - Path=/api/v1/files/**
+        - id: dataset-rest
+          uri: lb://dataset-service
+          predicates:
+            - Path=/api/v1/datasets/**,/api/v1/dataset-imports/**,/api/v1/dataset-import-estimates/**,/api/v1/dataset-runtime/**,/api/v1/stats/**
+        - id: dataset-ws
+          uri: lb:ws://dataset-service
+          predicates:
+            - Path=/ws/dataset
+        - id: training-rest
+          uri: lb://training-service
+          predicates:
+            - Path=/api/v1/training-jobs/**,/api/v1/training-runtime/**,/api/v1/engine-jobs/**,/api/v1/pipeline-runs/**
+        # 文生图任务走 serving-service；必须排在 image-rest 之前（更具体路径）
+        - id: imagegen-rest
+          uri: lb://serving-service
+          predicates:
+            - Path=/api/v1/imagegen/**
+          order: -10
+        - id: pipeline-rest
+          uri: lb://pipeline-service
+          predicates:
+            - Path=/api/v1/pipeline/runs/**,/api/v1/pipeline/templates/**,/api/v1/pipeline/cost-centers/**,/api/v1/pipeline/budgets/**,/api/v1/pipeline/approval-rules/**,/api/v1/pipeline/triggers/**
+        - id: image-rest
+          uri: lb://image-service
+          predicates:
+            - Path=/api/v1/images/**
+        - id: artifact-rest
+          uri: lb://artifact-service
+          predicates:
+            - Path=/api/v1/artifacts/**
+        - id: serving-rest
+          uri: lb://serving-service
+          predicates:
+            - Path=/api/v1/inference-instances/**,/api/v1/inference-endpoints/**,/api/v1/inference-routes/**,/api/v1/inference-capabilities,/api/v1/inference/**,/api/v1/model-services/**,/api/v1/serving-runtime/**
+        - id: speech-rest
+          uri: lb://speech-service
+          predicates:
+            - Path=/api/v1/speech/**
+        - id: translation-rest
+          uri: ${MAAS_GATEWAY_TRANSLATION_URI:http://localhost:8010}
+          predicates:
+            - Path=/api/v1/translation/**
+          metadata:
+            response-timeout: 90000
+            connect-timeout: 5000
+        - id: serving-ws
+          uri: lb:ws://serving-service
+          predicates:
+            - Path=/ws/serving
+        - id: eval-rest
+          uri: lb://eval-service
+          predicates:
+            - Path=/api/v1/eval-sets/**,/api/v1/eval-tasks/**
+        - id: compress-quality-internal
+          uri: ${MAAS_GATEWAY_COMPRESS_URI:http://localhost:8087}
+          predicates:
+            - Path=/internal/compress-quality/**
+        - id: compress-rest
+          uri: lb://compress-service
+          predicates:
+            - Path=/api/v1/compress-jobs/**,/api/v1/compress-runtime/**,/api/v1/compress-quality/**,/api/v1/compression-plans/**,/api/v1/compression-plan-templates/**,/api/v1/compression-storage/**
+        - id: compress-ws
+          uri: lb:ws://compress-service
+          predicates:
+            - Path=/ws/compress
+        - id: scheduler-rest
+          uri: lb://scheduler-service
+          predicates:
+            - Path=/api/v1/gpu-policies/**,/api/v1/gpus/**,/api/v1/gpu-usage/**,/api/v1/gpu-devices/**,/api/v1/gpu-leases/**,/api/v1/gpu-break-glass/**,/api/v1/gpu-allocations/**,/api/v1/gpu-events/**,/api/v1/gpu-alert-rules/**,/api/v1/gpu-alert-events/**,/api/v1/gpu-observability/**,/api/v1/gpu/kill-process
+        - id: gpu-governor-internal
+          uri: lb://scheduler-service
+          predicates:
+            - Path=/internal/gpu/**
+        - id: gpu-ws
+          uri: lb:ws://scheduler-service
+          predicates:
+            - Path=/ws/gpu
+
+        - id: node-rest
+          uri: lb://node-service
+          predicates:
+            - Path=/api/v1/nodes/**,/api/v1/components/**
+        - id: node-agent-ws
+          uri: lb:ws://node-service
+          predicates:
+            - Path=/ws/node-agent
+        - id: container-exec-ws
+          uri: lb:ws://node-service
+          predicates:
+            - Path=/ws/containers/**
+        - id: assistant-rest
+          uri: lb://assistant-service
+          predicates:
+            - Path=/api/v1/assistant/**
+        - id: chat-rest
+          uri: lb://chat-service
+          predicates:
+            - Path=/api/v1/chat/**
+        - id: admin-rest
+          uri: lb://admin-service
+          predicates:
+            - Path=/api/v1/admin/**,/api/v1/notifications/**

@@ -1,0 +1,205 @@
+# =============================================================
+# 资源治理覆盖层（P0.1）
+#
+# 用法（维护窗口内）：
+#   docker compose \
+#     -f docker-compose.yml \
+#     -f docker-compose.resource-governance.yml \
+#     up -d --no-deps <service...>
+#
+# 前置条件：
+#   1. 已安装 deploy/systemd/maas-*.slice 并 systemctl daemon-reload；
+#   2. 已确认 cgroup v2 + systemd cgroup driver；
+#   3. 已备份并准备好回滚（见 p0-rollback-runbook.md）。
+#
+# 说明：
+#   - 本覆盖层只做管理面/在线/后台的低风险分层，不限制批任务；
+#   - 批任务硬限制与单 GPU 槽位在 P0.2 接入；
+#   - cgroup_parent 使用 systemd slice 名称；若发行版不支持，先只应用
+#     cpu_shares / oom_score_adj，保持 cgroup_parent 不启用。
+# =============================================================
+
+x-java-image: &java-image
+  mem_limit: 4g
+  memswap_limit: 4g
+x-java-heavy: &java-heavy
+  mem_limit: 3g
+  memswap_limit: 3g
+x-java-medium: &java-medium
+  mem_limit: 2g
+  memswap_limit: 2g
+x-java-light: &java-light
+  mem_limit: 1g
+  memswap_limit: 1g
+
+services:
+
+  # ---------- critical：管理面与调度关键路径 ----------
+  nacos:
+    cgroup_parent: maas-critical.slice
+    cpu_shares: 1024
+    oom_score_adj: -500
+  redis:
+    cgroup_parent: maas-critical.slice
+    cpu_shares: 1024
+    oom_score_adj: -500
+  postgres:
+    cgroup_parent: maas-critical.slice
+    cpu_shares: 1024
+    oom_score_adj: -500
+  minio:
+    cgroup_parent: maas-critical.slice
+    cpu_shares: 1024
+    oom_score_adj: -500
+  model-service:
+    <<: *java-heavy
+    cgroup_parent: maas-critical.slice
+    cpu_shares: 1024
+    oom_score_adj: -400
+  dataset-service:
+    <<: *java-medium
+    mem_limit: 4g
+    memswap_limit: 4g
+    cgroup_parent: maas-critical.slice
+    cpu_shares: 1024
+    oom_score_adj: -400
+  training-service:
+    <<: *java-heavy
+    mem_limit: 4g
+    memswap_limit: 4g
+    cgroup_parent: maas-critical.slice
+    cpu_shares: 1024
+    oom_score_adj: -400
+  image-service:
+    <<: *java-image
+    cgroup_parent: maas-critical.slice
+    cpu_shares: 1024
+    oom_score_adj: -400
+  artifact-service:
+    <<: *java-medium
+    cgroup_parent: maas-critical.slice
+    cpu_shares: 1024
+    oom_score_adj: -400
+  file-service:
+    <<: *java-light
+    cgroup_parent: maas-critical.slice
+    cpu_shares: 1024
+    oom_score_adj: -400
+  serving-service:
+    <<: *java-heavy
+    mem_limit: 5g
+    memswap_limit: 5g
+    cgroup_parent: maas-critical.slice
+    cpu_shares: 1024
+    oom_score_adj: -400
+  eval-service:
+    <<: *java-light
+    cgroup_parent: maas-critical.slice
+    cpu_shares: 1024
+    oom_score_adj: -400
+  compress-service:
+    <<: *java-medium
+    cgroup_parent: maas-critical.slice
+    cpu_shares: 1024
+    oom_score_adj: -400
+  scheduler-service:
+    <<: *java-medium
+    cgroup_parent: maas-critical.slice
+    cpu_shares: 1024
+    oom_score_adj: -400
+  assistant-service:
+    <<: *java-light
+    cgroup_parent: maas-critical.slice
+    cpu_shares: 1024
+    oom_score_adj: -400
+  admin-service:
+    <<: *java-medium
+    cgroup_parent: maas-critical.slice
+    cpu_shares: 1024
+    oom_score_adj: -400
+  node-service:
+    <<: *java-heavy
+    cgroup_parent: maas-critical.slice
+    cpu_shares: 1024
+    oom_score_adj: -400
+  maas-gateway:
+    <<: *java-medium
+    cgroup_parent: maas-critical.slice
+    cpu_shares: 1024
+    oom_score_adj: -500
+  node-agent:
+    cgroup_parent: maas-critical.slice
+    cpu_shares: 1024
+    oom_score_adj: -800
+  model-trainer:
+    cgroup_parent: maas-critical.slice
+    cpu_shares: 1024
+    oom_score_adj: -400
+  zot:
+    cgroup_parent: maas-critical.slice
+    cpu_shares: 1024
+    oom_score_adj: -400
+  registry:
+    cgroup_parent: maas-critical.slice
+    cpu_shares: 1024
+    oom_score_adj: -400
+
+  # ---------- online：在线推理与服务 API ----------
+  ollama:
+    cgroup_parent: maas-online.slice
+    cpu_shares: 768
+    oom_score_adj: -200
+  model-ollama-worker:
+    cgroup_parent: maas-online.slice
+    cpu_shares: 768
+    oom_score_adj: -200
+  model-inference-worker:
+    cgroup_parent: maas-online.slice
+    cpu_shares: 768
+    oom_score_adj: -200
+  maas-web:
+    cgroup_parent: maas-online.slice
+    cpu_shares: 512
+    oom_score_adj: -100
+
+  # ---------- batch：后台数据/模型处理 ----------
+  model-puller:
+    cgroup_parent: maas-batch.slice
+    cpu_shares: 256
+    oom_score_adj: 300
+  model-scanner:
+    cgroup_parent: maas-batch.slice
+    cpu_shares: 256
+    oom_score_adj: 300
+  model-provenance:
+    cgroup_parent: maas-batch.slice
+    cpu_shares: 256
+    oom_score_adj: 300
+  security-clamd:
+    cgroup_parent: maas-batch.slice
+    cpu_shares: 256
+    oom_score_adj: 300
+  dataset-importer:
+    cgroup_parent: maas-batch.slice
+    cpu_shares: 256
+    oom_score_adj: 300
+  dataset-scanner:
+    cgroup_parent: maas-batch.slice
+    cpu_shares: 256
+    oom_score_adj: 300
+  dataset-transformer:
+    cgroup_parent: maas-batch.slice
+    cpu_shares: 256
+    oom_score_adj: 300
+  dataset-indexer:
+    cgroup_parent: maas-batch.slice
+    cpu_shares: 256
+    oom_score_adj: 300
+  model-compressor:
+    cgroup_parent: maas-batch.slice
+    cpu_shares: 256
+    oom_score_adj: 300
+  image-scanner:
+    cgroup_parent: maas-batch.slice
+    cpu_shares: 256
+    oom_score_adj: 300

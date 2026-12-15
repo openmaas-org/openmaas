@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>com.maas</groupId>
+    <artifactId>maas-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+  </parent>
+
+  <artifactId>maas-common</artifactId>
+  <packaging>pom</packaging>
+  <name>maas-common</name>
+  <description>MaaS 共享基座（无业务语义）</description>
+
+  <modules>
+    <module>common-core</module>
+    <module>common-gpu-client</module>
+    <module>common-task-lifecycle</module>
+    <module>common-ddd</module>
+    <module>common-web</module>
+    <module>common-mybatis</module>
+    <module>common-mq</module>
+    <module>common-redis</module>
+    <module>common-minio</module>
+    <module>common-runtime-ws</module>
+  </modules>
+</project>

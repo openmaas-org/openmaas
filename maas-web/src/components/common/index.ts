@@ -1,0 +1,62 @@
+/*
+ * AI-MaaS - AI Model as a Service Platform
+ * Copyright (c) 2026 清如许 <solomonxu@163.com>
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/**
+ * 通用组件统一导出 —— 对照规划文档 §8 组件清单
+ *
+ * 用法：import { DataTable, StatusTag } from '@/components/common'
+ */
+export { default as PageHeader } from './PageHeader.vue'
+export { default as DataTable } from './DataTable.vue'
+export { default as StatusTag } from './StatusTag.vue'
+export { default as StatusChip } from './StatusChip.vue'
+export type { ChipTone } from './StatusChip.vue'
+export { default as StatusHint } from './StatusHint.vue'
+export { default as JsonTable } from './JsonTable.vue'
+export { default as EmptyState } from './EmptyState.vue'
+export { default as ErrorState } from './ErrorState.vue'
+export { default as SkeletonBlock } from './SkeletonBlock.vue'
+export { default as ConfirmDialog } from './ConfirmDialog.vue'
+export { default as Modal } from './Modal.vue'
+export { default as FormSection } from './FormSection.vue'
+export { default as FloatingPanel } from './FloatingPanel.vue'
+export { default as PaginationBar } from './PaginationBar.vue'
+export { default as ToastHost } from './ToastHost.vue'
+export { default as SearchInput } from './SearchInput.vue'
+export { default as FilterDropdown } from './FilterDropdown.vue'
+export { default as ProgressBar } from './ProgressBar.vue'
+export { default as PullProgress } from './PullProgress.vue'
+export { default as StatCard } from './StatCard.vue'
+export { default as Timeline } from './Timeline.vue'
+export { default as ScanTimeline } from './ScanTimeline.vue'
+export { default as DetailCard } from './DetailCard.vue'
+export { default as DetailTabs } from './DetailTabs.vue'
+export type { DetailTab } from './DetailTabs.vue'
+export { default as DropdownMenu } from './DropdownMenu.vue'
+export { default as AppFooter } from './AppFooter.vue'
+export { default as FilePreviewDialog } from './FilePreviewDialog.vue'
+export { default as FormDialog } from './FormDialog.vue'
+export { default as FileBrowser } from './FileBrowser.vue'
+export { default as InfoHint } from './InfoHint.vue'
+export { default as LogPanel } from './LogPanel.vue'
+export { default as CopyButton } from './CopyButton.vue'
+export { default as CodeViewer } from './CodeViewer.vue'
+export { default as StateFlowDiagram } from './StateFlowDiagram.vue'
+export { default as RegistryProbeBadge } from './RegistryProbeBadge.vue'
+export { default as ResourceDetailLayout } from './ResourceDetailLayout.vue'
+export { default as OverviewMeta } from './OverviewMeta.vue'
+export { default as RegistryPathsCard } from './RegistryPathsCard.vue'
+export { default as SecurityTable } from './SecurityTable.vue'
+export type { VulnItem } from './SecurityTable.vue'
+
+export type { FlowState, FlowTransition } from './StateFlowDiagram.vue'
+export { default as ImagePullStatus } from './ImagePullStatus.vue'
+export { default as RecordNav } from './RecordNav.vue'
+export { default as RefreshControl } from './RefreshControl.vue'
+export { default as TrainingChart } from './TrainingChart.vue'
+export { default as LineChart } from './LineChart.vue'
+export type { LineSeries, LineRefLine } from './LineChart.vue'
+export type { TimelineItem, ScanEvent } from '@/types/ui'

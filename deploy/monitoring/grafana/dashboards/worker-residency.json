@@ -1,0 +1,70 @@
+{
+  "title": "AI-MaaS Worker Residency (Phase 0)",
+  "uid": "maas-worker-residency",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": { "from": "now-30m", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Worker model state",
+      "type": "state-timeline",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "maas-prom" },
+      "targets": [ { "expr": "maas_worker_model_state", "legendFormat": "{{node_id}} / {{worker_id}}", "refId": "A" } ]
+    },
+    {
+      "id": 2,
+      "title": "In-flight requests",
+      "type": "timeseries",
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "maas-prom" },
+      "fieldConfig": { "defaults": { "custom": { "drawStyle": "line", "fillOpacity": 10 } }, "overrides": [] },
+      "targets": [ { "expr": "maas_worker_inflight_requests", "legendFormat": "{{node_id}} / {{worker_id}}", "refId": "A" } ]
+    },
+    {
+      "id": 3,
+      "title": "Idle seconds",
+      "type": "timeseries",
+      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "maas-prom" },
+      "fieldConfig": { "defaults": { "custom": { "drawStyle": "line", "fillOpacity": 10 } }, "overrides": [] },
+      "targets": [ { "expr": "maas_worker_idle_seconds", "legendFormat": "{{node_id}} / {{worker_id}}", "refId": "A" } ]
+    },
+    {
+      "id": 4,
+      "title": "Node GPU used / free / total",
+      "type": "timeseries",
+      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "maas-prom" },
+      "fieldConfig": { "defaults": { "unit": "bytes", "custom": { "drawStyle": "line", "fillOpacity": 10 } }, "overrides": [] },
+      "targets": [
+        { "expr": "maas_node_gpu_memory_used_bytes", "legendFormat": "used", "refId": "A" },
+        { "expr": "maas_node_gpu_memory_free_bytes", "legendFormat": "free", "refId": "B" },
+        { "expr": "maas_node_gpu_memory_total_bytes", "legendFormat": "total", "refId": "C" }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Node GTT used / total",
+      "type": "timeseries",
+      "gridPos": { "x": 0, "y": 16, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "maas-prom" },
+      "fieldConfig": { "defaults": { "unit": "bytes", "custom": { "drawStyle": "line", "fillOpacity": 10 } }, "overrides": [] },
+      "targets": [
+        { "expr": "maas_node_gtt_used_bytes", "legendFormat": "used", "refId": "A" },
+        { "expr": "maas_node_gtt_total_bytes", "legendFormat": "total", "refId": "B" }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Load duration",
+      "type": "timeseries",
+      "gridPos": { "x": 12, "y": 16, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "maas-prom" },
+      "fieldConfig": { "defaults": { "unit": "s", "custom": { "drawStyle": "line", "fillOpacity": 10 } }, "overrides": [] },
+      "targets": [ { "expr": "rate(maas_worker_model_load_seconds_sum[5m]) / rate(maas_worker_model_load_seconds_count[5m])", "legendFormat": "{{worker_id}} / {{model_family}}", "refId": "A" } ]
+    }
+  ]
+}

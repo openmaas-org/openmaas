@@ -1,0 +1,22 @@
+# MAAS：休眠/挂起恢复后自动修复 Docker 容器出网（host 上运行）
+#
+# 安装（host，需 root）：
+#   sudo cp deploy/scripts/fix-docker-network.sh /usr/local/bin/maas-fix-docker-network.sh
+#   sudo chmod +x /usr/local/bin/maas-fix-docker-network.sh
+#   sudo cp deploy/scripts/maas-docker-resume.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable maas-docker-resume.service
+#
+# 说明：本机是控制面时也可启用（避免休眠后容器网络异常）。
+[Unit]
+Description=MAAS: fix Docker networking after suspend/hibernate
+After=suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash -c 'sleep 5; /usr/local/bin/maas-fix-docker-network.sh'
+RemainAfterExit=true
+
+[Install]
+WantedBy=suspend.target hibernate.target hybrid-sleep.target suspend-then-hibernate.target

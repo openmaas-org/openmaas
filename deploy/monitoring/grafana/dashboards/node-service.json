@@ -1,0 +1,56 @@
+{
+  "title": "AI-MaaS Node Service",
+  "uid": "maas-node",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": { "from": "now-6h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "title": "在线节点",
+      "type": "stat",
+      "gridPos": { "x": 0, "y": 0, "w": 4, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "maas-prom" },
+      "targets": [ { "expr": "nodes_online", "refId": "A" } ]
+    },
+    {
+      "id": 2,
+      "title": "组件总数",
+      "type": "stat",
+      "gridPos": { "x": 4, "y": 0, "w": 4, "h": 4 },
+      "datasource": { "type": "prometheus", "uid": "maas-prom" },
+      "targets": [ { "expr": "components_total", "refId": "A" } ]
+    },
+    {
+      "id": 3,
+      "title": "组件状态分布",
+      "type": "timeseries",
+      "gridPos": { "x": 8, "y": 0, "w": 16, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "maas-prom" },
+      "fieldConfig": { "defaults": { "custom": { "drawStyle": "line", "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [ { "expr": "component_status_count", "legendFormat": "{{status}}", "refId": "A" } ]
+    },
+    {
+      "id": 4,
+      "title": "组件操作计数（按动作）",
+      "type": "timeseries",
+      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "maas-prom" },
+      "fieldConfig": { "defaults": { "custom": { "drawStyle": "line", "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [ { "expr": "increase(component_action_total[5m])", "legendFormat": "{{action}}", "refId": "A" } ]
+    },
+    {
+      "id": 5,
+      "title": "容器执行结果",
+      "type": "timeseries",
+      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "maas-prom" },
+      "fieldConfig": { "defaults": { "custom": { "drawStyle": "line", "fillOpacity": 10 } }, "overrides": [] },
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [ { "expr": "increase(component_exec_total[5m])", "legendFormat": "{{result}}", "refId": "A" } ]
+    }
+  ]
+}

@@ -1,0 +1,1298 @@
+{
+  "services": [
+    {
+      "serviceId": "speech:tts-zh",
+      "language": "zh-CN",
+      "displayName": "语音合成",
+      "description": "中文文本播报（Kokoro）",
+      "status": "ready",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "zf_001",
+          "gender": "female",
+          "sampleRate": 24000,
+          "engine": "kokoro-82m-zh",
+          "engineVersion": "kokoro-0.9.4",
+          "modelRevision": "hexgrad/Kokoro-82M-v1.1-zh",
+          "quality": "medium",
+          "status": "active",
+          "license": "Apache-2.0",
+          "defaultForLanguage": true,
+          "commercialUse": true
+        },
+        {
+          "voiceId": "zm_010",
+          "gender": "male",
+          "sampleRate": 24000,
+          "engine": "kokoro-82m-zh",
+          "engineVersion": "kokoro-0.9.4",
+          "modelRevision": "hexgrad/Kokoro-82M-v1.1-zh",
+          "quality": "medium",
+          "status": "active",
+          "license": "Apache-2.0",
+          "defaultForLanguage": false,
+          "commercialUse": true
+        }
+      ],
+      "revisionId": "kokoro-82m-zh/kokoro-0.9.4",
+      "group": "common",
+      "order": 0
+    },
+    {
+      "serviceId": "speech:tts-en",
+      "language": "en",
+      "displayName": "English Speech",
+      "description": "英语文本播报（Piper CPU）",
+      "status": "ready",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "en_US-lessac-medium",
+          "gender": "male",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "active",
+          "license": "MIT",
+          "defaultForLanguage": true,
+          "commercialUse": true
+        },
+        {
+          "voiceId": "en_US-amy-medium",
+          "gender": "female",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "active",
+          "license": "MIT",
+          "defaultForLanguage": false,
+          "commercialUse": true
+        },
+        {
+          "voiceId": "en_GB-alba-medium",
+          "gender": "female",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "active",
+          "license": "MIT",
+          "defaultForLanguage": false,
+          "commercialUse": true
+        },
+        {
+          "voiceId": "en_US-ryan-medium",
+          "gender": "male",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "active",
+          "license": "MIT",
+          "defaultForLanguage": false,
+          "commercialUse": true
+        }
+      ],
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "group": "common",
+      "order": 1
+    },
+    {
+      "serviceId": "speech:tts-fr",
+      "language": "fr",
+      "displayName": "Français Speech",
+      "description": "法语文本播报（Piper CPU）",
+      "status": "ready",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "fr_FR-siwis-medium",
+          "gender": "female",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "active",
+          "license": "MIT",
+          "defaultForLanguage": true,
+          "commercialUse": true
+        }
+      ],
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "group": "european",
+      "order": 0
+    },
+    {
+      "serviceId": "speech:tts-ru",
+      "language": "ru",
+      "displayName": "Русская речь",
+      "description": "俄语文本播报（Piper CPU）",
+      "status": "ready",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "ru_RU-irina-medium",
+          "gender": "female",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "active",
+          "license": "MIT",
+          "defaultForLanguage": true,
+          "commercialUse": true
+        }
+      ],
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "group": "european",
+      "order": 3
+    },
+    {
+      "serviceId": "speech:tts-pt",
+      "language": "pt-BR",
+      "displayName": "Português Speech",
+      "description": "葡萄牙语文本播报（Piper CPU）",
+      "status": "ready",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "pt_BR-faber-medium",
+          "gender": "male",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "active",
+          "license": "MIT",
+          "defaultForLanguage": true,
+          "commercialUse": true
+        }
+      ],
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "group": "european",
+      "order": 4
+    },
+    {
+      "serviceId": "speech:tts-ar",
+      "language": "ar",
+      "displayName": "العربية Speech",
+      "description": "阿拉伯语文本播报（Piper CPU）",
+      "status": "ready",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "ar_JO-kareem-medium",
+          "gender": "male",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "active",
+          "license": "MIT",
+          "defaultForLanguage": true,
+          "commercialUse": true
+        }
+      ],
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "group": "middle_east",
+      "order": 0
+    },
+    {
+      "serviceId": "speech:tts-de",
+      "language": "de",
+      "displayName": "Deutsch Speech",
+      "description": "德语文本播报（Piper CPU）",
+      "status": "ready",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "de_DE-thorsten-medium",
+          "gender": "male",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "active",
+          "license": "MIT",
+          "defaultForLanguage": true,
+          "commercialUse": true
+        }
+      ],
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "group": "european",
+      "order": 1
+    },
+    {
+      "serviceId": "speech:tts-es",
+      "language": "es",
+      "displayName": "Español Speech",
+      "description": "西班牙语文本播报（Piper CPU）",
+      "status": "ready",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "es_ES-sharvard-medium",
+          "gender": "female",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "active",
+          "license": "MIT",
+          "defaultForLanguage": true,
+          "commercialUse": true
+        }
+      ],
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "group": "european",
+      "order": 2
+    },
+    {
+      "serviceId": "speech:tts-ja",
+      "language": "ja",
+      "displayName": "日本語 Speech",
+      "description": "日语文本播报（Piper CPU）",
+      "status": "ready",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "ja_JP-hi_fi_captain-medium",
+          "gender": "female",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "active",
+          "license": "MIT",
+          "defaultForLanguage": true,
+          "commercialUse": true
+        }
+      ],
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "group": "asian",
+      "order": 0
+    },
+    {
+      "serviceId": "speech:tts-ko",
+      "language": "ko",
+      "displayName": "한국어 Speech",
+      "description": "韩语文本播报（Piper CPU）",
+      "status": "ready",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "ko_KR-kss-medium",
+          "gender": "female",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "active",
+          "license": "MIT",
+          "defaultForLanguage": true,
+          "commercialUse": true
+        }
+      ],
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "group": "asian",
+      "order": 1
+    },
+    {
+      "serviceId": "speech:tts-it",
+      "language": "it",
+      "displayName": "Italiano Speech",
+      "description": "意大利语文本播报（Piper CPU）",
+      "status": "degraded",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "it_IT-serena-medium",
+          "gender": "female",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "candidate",
+          "license": "MIT",
+          "defaultForLanguage": true,
+          "commercialUse": true
+        }
+      ],
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "group": "european",
+      "order": 5
+    },
+    {
+      "serviceId": "speech:tts-nl",
+      "language": "nl",
+      "displayName": "Nederlands Speech",
+      "description": "荷兰语文本播报（Piper CPU）",
+      "status": "degraded",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "nl_NL-alex-medium",
+          "gender": "male",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "candidate",
+          "license": "MIT",
+          "defaultForLanguage": true,
+          "commercialUse": true
+        }
+      ],
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "group": "european",
+      "order": 6
+    },
+    {
+      "serviceId": "speech:tts-pl",
+      "language": "pl",
+      "displayName": "Polski Speech",
+      "description": "波兰语文本播报（Piper CPU）",
+      "status": "degraded",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "pl_PL-gosia-medium",
+          "gender": "female",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "candidate",
+          "license": "MIT",
+          "defaultForLanguage": true,
+          "commercialUse": true
+        }
+      ],
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "group": "european",
+      "order": 7
+    },
+    {
+      "serviceId": "speech:tts-tr",
+      "language": "tr",
+      "displayName": "Türkçe Speech",
+      "description": "土耳其语文本播报（Piper CPU）",
+      "status": "degraded",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "tr_TR-dfki-medium",
+          "gender": "male",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "candidate",
+          "license": "MIT",
+          "defaultForLanguage": true,
+          "commercialUse": true
+        }
+      ],
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "group": "middle_east",
+      "order": 1
+    },
+    {
+      "serviceId": "speech:tts-vi",
+      "language": "vi",
+      "displayName": "Tiếng Việt Speech",
+      "description": "越南语文本播报（Piper CPU）",
+      "status": "degraded",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "vi_VN-vais1000-medium",
+          "gender": "female",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "candidate",
+          "license": "MIT",
+          "defaultForLanguage": true,
+          "commercialUse": true
+        }
+      ],
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "group": "southeast_asian",
+      "order": 0
+    },
+    {
+      "serviceId": "speech:tts-cs",
+      "language": "cs",
+      "displayName": "Čeština Speech",
+      "description": "捷克语文本播报（Piper CPU）",
+      "status": "degraded",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "cs_CZ-jirka-medium",
+          "gender": "male",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "candidate",
+          "license": "MIT",
+          "defaultForLanguage": true,
+          "commercialUse": true
+        }
+      ],
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "group": "european",
+      "order": 8
+    },
+    {
+      "serviceId": "speech:tts-sv",
+      "language": "sv",
+      "displayName": "Svenska Speech",
+      "description": "瑞典语文本播报（Piper CPU）",
+      "status": "degraded",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "sv_SE-alma-medium",
+          "gender": "female",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "candidate",
+          "license": "MIT",
+          "defaultForLanguage": true,
+          "commercialUse": true
+        }
+      ],
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "group": "european",
+      "order": 9
+    },
+    {
+      "serviceId": "speech:tts-da",
+      "language": "da",
+      "displayName": "Dansk Speech",
+      "description": "丹麦语文本播报（Piper CPU）",
+      "status": "degraded",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "da_DK-talesyntese-medium",
+          "gender": "female",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "candidate",
+          "license": "MIT",
+          "defaultForLanguage": true,
+          "commercialUse": true
+        }
+      ],
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "group": "european",
+      "order": 10
+    },
+    {
+      "serviceId": "speech:tts-nb",
+      "language": "nb",
+      "displayName": "Norsk Speech",
+      "description": "挪威语文本播报（Piper CPU）",
+      "status": "degraded",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "no_NO-talesyntese-medium",
+          "gender": "female",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "candidate",
+          "license": "MIT",
+          "defaultForLanguage": true,
+          "commercialUse": true
+        }
+      ],
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "group": "european",
+      "order": 11
+    },
+    {
+      "serviceId": "speech:tts-fa",
+      "language": "fa",
+      "displayName": "فارسی Speech",
+      "description": "波斯语文本播报（Piper CPU）",
+      "group": "middle_east",
+      "order": 2,
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "status": "degraded",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "fa_IR-amir-medium",
+          "gender": "male",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "candidate",
+          "license": "CC0",
+          "defaultForLanguage": true,
+          "commercialUse": true
+        }
+      ]
+    },
+    {
+      "serviceId": "speech:tts-uk",
+      "language": "uk",
+      "displayName": "Українська Speech",
+      "description": "乌克兰语文本播报（Piper CPU）",
+      "group": "european",
+      "order": 12,
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "status": "degraded",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "uk_UA-tetiana-high",
+          "gender": "female",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "high",
+          "status": "candidate",
+          "license": "Apache-2.0",
+          "defaultForLanguage": true,
+          "commercialUse": true
+        }
+      ]
+    },
+    {
+      "serviceId": "speech:tts-el",
+      "language": "el",
+      "displayName": "Ελληνικά Speech",
+      "description": "希腊语文本播报（Piper CPU）",
+      "group": "european",
+      "order": 13,
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "status": "degraded",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "el_GR-rapunzelina-medium",
+          "gender": "female",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "candidate",
+          "license": "CC0",
+          "defaultForLanguage": true,
+          "commercialUse": true
+        }
+      ]
+    },
+    {
+      "serviceId": "speech:tts-bg",
+      "language": "bg",
+      "displayName": "Български Speech",
+      "description": "保加利亚语文本播报（Piper CPU）",
+      "group": "european",
+      "order": 14,
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "status": "degraded",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "bg_BG-dimitar-medium",
+          "gender": "male",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "candidate",
+          "license": "CC0",
+          "defaultForLanguage": true,
+          "commercialUse": true
+        }
+      ]
+    },
+    {
+      "serviceId": "speech:tts-bn",
+      "language": "bn",
+      "displayName": "বাংলা Speech",
+      "description": "文本播报（Piper CPU）",
+      "group": "south_asian",
+      "order": 0,
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "status": "degraded",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "bn_BD-google-medium",
+          "gender": "female",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "candidate",
+          "license": "CC BY-SA 4.0 + CMU",
+          "commercialUse": true,
+          "defaultForLanguage": true
+        }
+      ]
+    },
+    {
+      "serviceId": "speech:tts-ca",
+      "language": "ca",
+      "displayName": "Català Speech",
+      "description": "文本播报（Piper CPU）",
+      "group": "european",
+      "order": 15,
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "status": "degraded",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "ca_ES-upc_ona-medium",
+          "gender": "female",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "candidate",
+          "license": "CC BY-SA 3.0 ES",
+          "commercialUse": true,
+          "defaultForLanguage": true
+        }
+      ]
+    },
+    {
+      "serviceId": "speech:tts-fi",
+      "language": "fi",
+      "displayName": "Suomi Speech",
+      "description": "文本播报（Piper CPU）",
+      "group": "european",
+      "order": 16,
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "status": "degraded",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "fi_FI-harri-medium",
+          "gender": "male",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "candidate",
+          "license": "CC0",
+          "commercialUse": true,
+          "defaultForLanguage": true
+        }
+      ]
+    },
+    {
+      "serviceId": "speech:tts-hu",
+      "language": "hu",
+      "displayName": "Magyar Speech",
+      "description": "文本播报（Piper CPU）",
+      "group": "european",
+      "order": 17,
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "status": "degraded",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "hu_HU-anna-medium",
+          "gender": "female",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "candidate",
+          "license": "CC0",
+          "commercialUse": true,
+          "defaultForLanguage": true
+        }
+      ]
+    },
+    {
+      "serviceId": "speech:tts-ro",
+      "language": "ro",
+      "displayName": "Română Speech",
+      "description": "文本播报（Piper CPU）",
+      "group": "european",
+      "order": 18,
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "status": "degraded",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "ro_RO-mihai-medium",
+          "gender": "male",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "candidate",
+          "license": "CC0",
+          "commercialUse": true,
+          "defaultForLanguage": true
+        }
+      ]
+    },
+    {
+      "serviceId": "speech:tts-sk",
+      "language": "sk",
+      "displayName": "Slovenčina Speech",
+      "description": "文本播报（Piper CPU）",
+      "group": "european",
+      "order": 19,
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "status": "degraded",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "sk_SK-lili-medium",
+          "gender": "female",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "candidate",
+          "license": "CC0",
+          "commercialUse": true,
+          "defaultForLanguage": true
+        }
+      ]
+    },
+    {
+      "serviceId": "speech:tts-sl",
+      "language": "sl",
+      "displayName": "Slovenščina Speech",
+      "description": "文本播报（Piper CPU）",
+      "group": "european",
+      "order": 20,
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "status": "degraded",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "sl_SI-artur-medium",
+          "gender": "male",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "candidate",
+          "license": "CC BY 4.0",
+          "commercialUse": true,
+          "defaultForLanguage": true
+        }
+      ]
+    },
+    {
+      "serviceId": "speech:tts-sq",
+      "language": "sq",
+      "displayName": "Shqip Speech",
+      "description": "文本播报（Piper CPU）",
+      "group": "european",
+      "order": 21,
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "status": "degraded",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "sq_AL-edon-medium",
+          "gender": "male",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "candidate",
+          "license": "CC0",
+          "commercialUse": true,
+          "defaultForLanguage": true
+        }
+      ]
+    },
+    {
+      "serviceId": "speech:tts-ur",
+      "language": "ur",
+      "displayName": "اردو Speech",
+      "description": "文本播报（Piper CPU）",
+      "group": "south_asian",
+      "order": 5,
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "status": "degraded",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "ur_PK-aegis_female-medium",
+          "gender": "female",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "candidate",
+          "license": "MIT",
+          "commercialUse": true,
+          "defaultForLanguage": true
+        }
+      ]
+    },
+    {
+      "serviceId": "speech:tts-ne",
+      "language": "ne",
+      "displayName": "नेपाली Speech",
+      "description": "文本播报（Piper CPU）",
+      "group": "south_asian",
+      "order": 3,
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "status": "degraded",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "ne_NP-chitwan-medium",
+          "gender": "female",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "candidate",
+          "license": "CC0",
+          "commercialUse": true,
+          "defaultForLanguage": true
+        }
+      ]
+    },
+    {
+      "serviceId": "speech:tts-mr",
+      "language": "mr",
+      "displayName": "मराठी Speech",
+      "description": "文本播报（Piper CPU）",
+      "group": "south_asian",
+      "order": 2,
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "status": "degraded",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "mr_IN-google-medium",
+          "gender": "female",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "candidate",
+          "license": "CC BY-SA 4.0",
+          "commercialUse": true,
+          "defaultForLanguage": true
+        }
+      ]
+    },
+    {
+      "serviceId": "speech:tts-te",
+      "language": "te",
+      "displayName": "తెలుగు Speech",
+      "description": "文本播报（Piper CPU）",
+      "group": "south_asian",
+      "order": 4,
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "status": "degraded",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "te_IN-padmavathi-medium",
+          "gender": "female",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "candidate",
+          "license": "CC BY 4.0",
+          "commercialUse": true,
+          "defaultForLanguage": true
+        }
+      ]
+    },
+    {
+      "serviceId": "speech:tts-he",
+      "language": "he",
+      "displayName": "עברית Speech",
+      "description": "文本播报（Piper CPU，非商用）",
+      "group": "middle_east",
+      "order": 3,
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "status": "degraded",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "he_IL-saspeech-medium",
+          "gender": "female",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "candidate",
+          "license": "Custom non-commercial",
+          "commercialUse": false,
+          "defaultForLanguage": true
+        }
+      ]
+    },
+    {
+      "serviceId": "speech:tts-hi",
+      "language": "hi",
+      "displayName": "हिन्दी Speech",
+      "description": "文本播报（Piper CPU，非商用）",
+      "group": "south_asian",
+      "order": 1,
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "status": "degraded",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "hi_IN-priyamvada-medium",
+          "gender": "female",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "candidate",
+          "license": "CC BY-NC-SA 4.0",
+          "commercialUse": false,
+          "defaultForLanguage": true
+        }
+      ]
+    },
+    {
+      "serviceId": "speech:tts-th",
+      "language": "th",
+      "displayName": "ไทย Speech",
+      "description": "文本播报（Piper CPU，非商用）",
+      "group": "southeast_asian",
+      "order": 1,
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "status": "degraded",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "th_TH-tsync2-medium",
+          "gender": "female",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "candidate",
+          "license": "CC BY-NC-SA 3.0",
+          "commercialUse": false,
+          "defaultForLanguage": true
+        }
+      ]
+    },
+    {
+      "serviceId": "speech:tts-ku",
+      "language": "ku",
+      "displayName": "Kurdî Speech",
+      "description": "文本播报（Piper CPU，非商用）",
+      "group": "middle_east",
+      "order": 4,
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "status": "degraded",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "ku_TR-berfin_renas-medium",
+          "gender": "female",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "candidate",
+          "license": "CC BY-NC 4.0",
+          "commercialUse": false,
+          "defaultForLanguage": true
+        }
+      ]
+    },
+    {
+      "serviceId": "speech:tts-lb",
+      "language": "lb",
+      "displayName": "Lëtzebuergesch Speech",
+      "description": "文本播报（Piper CPU，非商用）",
+      "group": "european",
+      "order": 22,
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "status": "degraded",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "lb_LU-marylux-medium",
+          "gender": "female",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "candidate",
+          "license": "CC BY-NC-SA 4.0",
+          "commercialUse": false,
+          "defaultForLanguage": true
+        }
+      ]
+    },
+    {
+      "serviceId": "speech:tts-sr",
+      "language": "sr",
+      "displayName": "Српски Speech",
+      "description": "文本播报（Piper CPU，非商用）",
+      "group": "european",
+      "order": 23,
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "status": "degraded",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "sr_RS-serbski_institut-medium",
+          "gender": "male",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "candidate",
+          "license": "CC BY-NC-SA 4.0",
+          "commercialUse": false,
+          "defaultForLanguage": true
+        }
+      ]
+    },
+    {
+      "serviceId": "speech:tts-cy",
+      "language": "cy",
+      "displayName": "Cymraeg Speech",
+      "description": "文本播报（Piper CPU）",
+      "group": "european",
+      "order": 24,
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "status": "degraded",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "cy_GB-bu_tts-medium",
+          "gender": "female",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "candidate",
+          "license": "CC-BY",
+          "commercialUse": true,
+          "defaultForLanguage": true
+        }
+      ]
+    },
+    {
+      "serviceId": "speech:tts-et",
+      "language": "et",
+      "displayName": "Eesti Speech",
+      "description": "文本播报（Piper CPU）",
+      "group": "european",
+      "order": 25,
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "status": "degraded",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "et_EE-news-medium",
+          "gender": "female",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "candidate",
+          "license": "CC-BY",
+          "commercialUse": true,
+          "defaultForLanguage": true
+        }
+      ]
+    },
+    {
+      "serviceId": "speech:tts-eu",
+      "language": "eu",
+      "displayName": "Euskara Speech",
+      "description": "文本播报（Piper CPU）",
+      "group": "european",
+      "order": 26,
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "status": "degraded",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "eu_ES-maider-medium",
+          "gender": "female",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "candidate",
+          "license": "CC BY 4.0",
+          "commercialUse": true,
+          "defaultForLanguage": true
+        }
+      ]
+    },
+    {
+      "serviceId": "speech:tts-kk",
+      "language": "kk",
+      "displayName": "Қазақша Speech",
+      "description": "文本播报（Piper CPU）",
+      "group": "asian",
+      "order": 2,
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "status": "degraded",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "kk_KZ-issai-high",
+          "gender": "male",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "high",
+          "status": "candidate",
+          "license": "CC-BY-4.0",
+          "commercialUse": true,
+          "defaultForLanguage": true
+        }
+      ]
+    },
+    {
+      "serviceId": "speech:tts-lv",
+      "language": "lv",
+      "displayName": "Latviešu Speech",
+      "description": "文本播报（Piper CPU）",
+      "group": "european",
+      "order": 27,
+      "revisionId": "piper-1.8.0/piper-voices-5041a7a",
+      "status": "degraded",
+      "maxChars": 200,
+      "maxAudioSeconds": 120,
+      "voices": [
+        {
+          "voiceId": "lv_LV-aivars-medium",
+          "gender": "female",
+          "sampleRate": 22050,
+          "engine": "piper",
+          "engineVersion": "piper-tts-1.8.0",
+          "modelRevision": "rhasspy/piper-voices@5041a7a",
+          "quality": "medium",
+          "status": "candidate",
+          "license": "CC0",
+          "commercialUse": true,
+          "defaultForLanguage": true
+        }
+      ]
+    }
+  ]
+}

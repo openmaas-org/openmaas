@@ -1,0 +1,957 @@
+# =============================================================
+# 管理面（management）—— 中间件 + 7 个 Java 业务服务 + 网关
+#   - 由根级 docker-compose.yml（单机聚合）或 management/docker-compose.yml（分离部署）include
+#   - 宿主机端口统一 +10000：Nacos 18848/19849、Redis 16379、PostgreSQL 15432、MinIO 19000/19001
+#   - Java 微服务仅集群内暴露（8081-8087），不映射到宿主机
+#   - 数据持久化：${MAAS_DATA_DIR:-../docker_data}/<svc>（相对本文件所在目录 compose/）
+# =============================================================
+
+# ---- Java 服务统一基线：低初始堆 + G1 周期回收；堆上限随容器 mem_limit ----
+# 1G/2G 服务用 50%，3G/4G/5G 重服务用 60%，避免小容器非堆空间不足。
+x-java-opts: &java-opts "-XX:InitialRAMPercentage=5 -XX:MaxRAMPercentage=50 -XX:MaxHeapFreeRatio=40 -XX:MinHeapFreeRatio=10 -XX:+UseG1GC -XX:MaxGCPauseMillis=200 -XX:G1PeriodicGCInterval=300000 -XX:+G1PeriodicGCInvokesConcurrent -XX:+ExitOnOutOfMemoryError"
+x-java-opts-60: &java-opts-60 "-XX:InitialRAMPercentage=5 -XX:MaxRAMPercentage=60 -XX:MaxHeapFreeRatio=40 -XX:MinHeapFreeRatio=10 -XX:+UseG1GC -XX:MaxGCPauseMillis=200 -XX:G1PeriodicGCInterval=300000 -XX:+G1PeriodicGCInvokesConcurrent -XX:+ExitOnOutOfMemoryError"
+x-java-opts-image: &java-opts-image "-XX:InitialRAMPercentage=5 -XX:MaxRAMPercentage=60 -XX:MaxHeapFreeRatio=40 -XX:MinHeapFreeRatio=10 -XX:+UseG1GC -XX:MaxGCPauseMillis=200 -XX:G1PeriodicGCInterval=300000 -XX:+G1PeriodicGCInvokesConcurrent -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/var/dumps -XX:+ExitOnOutOfMemoryError"
+
+x-nacos-env: &nacos-env
+  NACOS_ENABLED: "true"
+  NACOS_ADDR: nacos:8848
+  TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}          # 时区（默认上海；可用 TZ 覆盖，影响日志时间）
+  MAAS_TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}     # API 序列化时区
+  JAVA_TOOL_OPTIONS: *java-opts
+  # ---- 统一暴露 JVM/Hikari/Prometheus 指标（仅集群内访问） ----
+  MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: "health,info,prometheus"
+  MANAGEMENT_HEALTH_MAIL_ENABLED: "false"   # SMTP 未配置时避免 actuator health 变 DOWN
+  # ---- Hikari 连接预算：全局 6/2，image-service 单独覆盖为 8 ----
+  SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "6"
+  SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: "2"
+  SPRING_DATASOURCE_HIKARI_CONNECTION_TIMEOUT: "10000"
+  SPRING_DATASOURCE_HIKARI_VALIDATION_TIMEOUT: "3000"
+  SPRING_DATASOURCE_HIKARI_IDLE_TIMEOUT: "600000"
+  SPRING_DATASOURCE_HIKARI_MAX_LIFETIME: "1200000"
+  SPRING_DATASOURCE_HIKARI_KEEPALIVE_TIME: "300000"
+
+services:
+
+  # ---------- 服务发现（Nacos） ----------
+  nacos:
+    restart: unless-stopped
+    image: nacos/nacos-server:v2.3.2
+    container_name: maas-nacos
+    environment:
+      MODE: standalone
+      NACOS_AUTH_ENABLE: "false"
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}                             # 时区（默认上海；可用 TZ 覆盖）
+    ports:
+      - "18848:8848"                       # 控制台/OpenAPI（原 8848）
+      - "19849:9848"                       # gRPC（原 9848）
+    volumes:
+      - ${MAAS_DATA_DIR:-../docker_data}/nacos:/home/nacos/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8848/nacos"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  # ---------- 限流缓存（Redis） ----------
+  redis:
+    restart: unless-stopped
+    image: redis:7-alpine
+    container_name: maas-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    environment:
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}
+    ports:
+      - "16379:6379"                       # 原 6379
+    volumes:
+      - ${MAAS_DATA_DIR:-../docker_data}/redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # ---------- 数据库（PostgreSQL，每服务独立库） ----------
+  postgres:
+    restart: unless-stopped
+    image: postgres:15
+    container_name: maas-postgres
+    command: ["postgres", "-c", "max_connections=300"]   # 多 Java 服务连接池合计较大
+    environment:
+      POSTGRES_USER: ${DB_USER:-maas}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-maas}
+      POSTGRES_DB: maas
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}
+      PGTZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}                           # 客户端/日志时区
+    ports:
+      - "15432:5432"                       # 原 5432（跨主机调试如需可关闭）
+    volumes:
+      - ${MAAS_DATA_DIR:-../docker_data}/postgres:/var/lib/postgresql/data
+      - ../initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-maas} -d maas"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # ---------- 对象存储（模型桶由 puller 启动时自动创建） ----------
+  minio:
+    restart: unless-stopped
+    image: ${MINIO_IMAGE:-minio/minio:RELEASE.2025-09-07T16-13-09Z}
+    container_name: maas-minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-minioadmin}
+      MINIO_PROMETHEUS_AUTH_TYPE: public                     # 允许匿名抓取指标（供磁盘用量统计）
+      MINIO_SERVER_URL: ${MINIO_SERVER_URL:-http://minio.example.com:19000}  # S3 API 对外地址
+      MINIO_BROWSER_REDIRECT_URL: ${MINIO_BROWSER_REDIRECT_URL:-http://minio.example.com:19001}  # 控制台地址，避免跳转到其他 MinIO
+      MINIO_API_CORS_ALLOW_ORIGIN: ${MINIO_API_CORS_ALLOW_ORIGIN:-*}  # 允许浏览器直传（预签名）
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}
+    ports:
+      - "19000:9000"                       # S3 API（原 9000）
+      - "19001:9001"                       # 控制台（原 9001）
+    volumes:
+      - ${MAAS_DATA_DIR:-../docker_data}/minio:/data
+      - /usr/share/zoneinfo:/usr/share/zoneinfo:ro     # 镜像无 tzdata 时使用宿主时区库
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # ---------- 基模管理服务（含 WebSocket hub-lite） ----------
+  model-service:
+    restart: unless-stopped
+    build:
+      context: ../../..
+      dockerfile: maas-services/base-model-service/Dockerfile
+      args:
+        MAVEN_DEPS_IMAGE: ${MAVEN_DEPS_IMAGE:-maas/maven-deps:latest}
+    image: maas/model-service:${MAAS_SERVICE_TAG:-0.1.0}
+    container_name: maas-model-service
+    extra_hosts:
+      - "minio.example.com:host-gateway"   # 容器内解析公共 MinIO 域名（仅用于签名/连通性）
+    mem_limit: 3g
+    memswap_limit: 3g
+    environment:
+      <<: *nacos-env
+      JAVA_TOOL_OPTIONS: *java-opts-60
+      DB_URL: jdbc:postgresql://postgres:5432/maas?currentSchema=base_model&stringtype=unspecified
+      DB_USER: ${DB_USER:-maas}
+      DB_PASSWORD: ${DB_PASSWORD:-maas}
+      MAAS_BOOTSTRAP_TOKEN: ${MAAS_BOOTSTRAP_TOKEN:-dev-bootstrap-token}
+      MINIO_ENDPOINT: http://minio:9000                   # 模型文件清单/内容预览
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
+      MINIO_BUCKET: ${MINIO_BUCKET:-maas-models}
+      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:-http://${MAAS_HOST_IP:-192.0.2.10}:19000}  # 浏览器直读预签名
+      REDIS_HOST: ${REDIS_HOST:-redis}                    # 事件总线（SSE 推送）
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      LOGGING_LEVEL_COM_MAAS: ${LOGGING_LEVEL_COM_MAAS:-INFO}   # 排障：设为 DEBUG 查看业务链路日志
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8081/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+
+  # ---------- 数据集管理服务（含导入 hub-lite） ----------
+  dataset-service:
+    restart: unless-stopped
+    build:
+      context: ../../..
+      dockerfile: maas-services/dataset-service/Dockerfile
+      args:
+        MAVEN_DEPS_IMAGE: ${MAVEN_DEPS_IMAGE:-maas/maven-deps:latest}
+    image: maas/dataset-service:${MAAS_SERVICE_TAG:-0.1.0}
+    container_name: maas-dataset-service
+    extra_hosts:
+      - "minio.example.com:host-gateway"   # 容器内解析公共 MinIO 域名（仅用于签名/连通性）
+    mem_limit: 4g
+    memswap_limit: 4g
+    environment:
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      <<: *nacos-env
+      # dataset-service 轻量编排：4GiB 上限 + 低初始堆，空闲时由 G1 周期回收
+      JAVA_TOOL_OPTIONS: *java-opts-60
+      DB_URL: jdbc:postgresql://postgres:5432/maas?currentSchema=dataset&stringtype=unspecified
+      DB_USER: ${DB_USER:-maas}
+      DB_PASSWORD: ${DB_PASSWORD:-maas}
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
+      MINIO_BUCKET_DATASET: ${MINIO_BUCKET_DATASET:-maas-datasets}
+      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:-http://${MAAS_HOST_IP:-192.0.2.10}:19000}  # 浏览器直传预签名
+      MAAS_BOOTSTRAP_TOKEN: ${MAAS_BOOTSTRAP_TOKEN:-dev-bootstrap-token}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8082/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+
+  # ---------- 训练编排服务（含 runtime-hub） ----------
+  training-service:
+    restart: unless-stopped
+    build:
+      context: ../../..
+      dockerfile: maas-services/training-orchestration/Dockerfile
+      args:
+        MAVEN_DEPS_IMAGE: ${MAVEN_DEPS_IMAGE:-maas/maven-deps:latest}
+    image: maas/training-service:${MAAS_TRAINING_SERVICE_TAG:-${MAAS_SERVICE_TAG:-0.1.0}}
+    container_name: maas-training-service
+    mem_limit: 4g
+    memswap_limit: 4g
+    ports:
+      - "18083:8083"                       # 作业事件上报（内部接口，节点直连；原 8083）
+    environment:
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      <<: *nacos-env
+      # training-service 编排为主：4GiB 上限 + 低初始堆，空闲时由 G1 周期回收
+      JAVA_TOOL_OPTIONS: *java-opts-60
+      DB_URL: jdbc:postgresql://postgres:5432/maas?currentSchema=training&stringtype=unspecified
+      DB_USER: ${DB_USER:-maas}
+      DB_PASSWORD: ${DB_PASSWORD:-maas}
+      MAAS_TRAINING_PAUSE_MODE: ${MAAS_TRAINING_PAUSE_MODE:-checkpoint}   # checkpoint|freeze
+      BASE_MODEL_URI: http://model-service:8081
+      DATASET_URI: http://dataset-service:8082
+      ARTIFACT_URI: http://artifact-service:8084
+      IMAGE_SERVICE_URI: http://image-service:8092
+      MAAS_TRAINING_REGISTRY_URL: ${MAAS_TRAINING_REGISTRY_URL:-http://zot:5000}   # 镜像 registry 可达性探测
+      MAAS_TRAINING_OUTPUT_GC_ENABLED: ${MAAS_TRAINING_OUTPUT_GC_ENABLED:-true}   # 失败/取消 partial 输出回收
+      MAAS_TRAINING_OUTPUT_RETENTION_DAYS: ${MAAS_TRAINING_OUTPUT_RETENTION_DAYS:-7}
+      MAAS_TRAINING_ADMISSION_CONTROL_CPU: ${MAAS_TRAINING_ADMISSION_CONTROL_CPU:-8}
+      MAAS_TRAINING_ADMISSION_CONTROL_MEMORY_MIB: ${MAAS_TRAINING_ADMISSION_CONTROL_MEMORY_MIB:-16384}
+      MAAS_TRAINING_ADMISSION_DISK_MIN_FREE_MIB: ${MAAS_TRAINING_ADMISSION_DISK_MIN_FREE_MIB:-51200}
+      MAAS_TRAINING_STALE_ENABLED: ${MAAS_TRAINING_STALE_ENABLED:-true}
+      MAAS_TRAINING_STALE_QUEUED_TTL_HOURS: ${MAAS_TRAINING_STALE_QUEUED_TTL_HOURS:-24}
+      MAAS_TRAINING_STALE_PAUSED_TTL_HOURS: ${MAAS_TRAINING_STALE_PAUSED_TTL_HOURS:-24}
+      MAAS_BOOTSTRAP_TOKEN: ${MAAS_BOOTSTRAP_TOKEN:-dev-bootstrap-token}
+      MAAS_TRAINING_CONTAINERIZED: ${MAAS_TRAINING_CONTAINERIZED:-false}   # 容器化作业下发（P3-3c）
+      MAAS_NODE_SERVICE_URL: ${MAAS_NODE_SERVICE_URL:-http://node-service:8091}
+      MAAS_TRAINING_JOB_IMAGE: ${MAAS_TRAINING_JOB_IMAGE:-maas/flavor/cpu:latest}
+      MAAS_TRAIN_QOS_ENABLED: ${MAAS_TRAINER_QOS_ENABLED:-true}
+      MAAS_TRAIN_QOS_PREEMPT_ENABLED: ${MAAS_TRAINER_QOS_PREEMPT_ENABLED:-false}
+      MAAS_QOS_URI: ${MAAS_QOS_URI:-${MAAS_GPU_GOVERNOR_URI:-http://maas-gateway:8080}}
+      MAAS_QOS_ADMISSION_MAX_WAIT_S: ${MAAS_QOS_ADMISSION_MAX_WAIT_S:-300}
+      MAAS_QOS_PRIORITY: ${MAAS_QOS_PRIORITY:-40}
+      MAAS_QOS_TTL_S: ${MAAS_QOS_TTL_S:-600}
+      MAAS_QOS_HEARTBEAT_S: ${MAAS_QOS_HEARTBEAT_S:-60}
+      MAAS_QOS_PREEMPT_MIN_DEMAND_S: ${MAAS_QOS_PREEMPT_MIN_DEMAND_S:-15}
+      MAAS_TRAINING_NODE_ID: ${MAAS_TRAINING_NODE_ID:-}        # 指定容器化作业目标节点
+      MAAS_TRAINING_TRAINER_BACKEND: ${MAAS_TRAINING_TRAINER_BACKEND:-amd}
+      MAAS_TRAINING_ARCH_FALLBACK: ${MAAS_TRAINING_ARCH_FALLBACK:-off}   # off|arm64-amd64：arm64 回退 amd64（qemu；默认关）
+      MAAS_TRAIN_MAX_SAMPLES: ${MAAS_TRAIN_MAX_SAMPLES:-0}
+      MAAS_TRAIN_NPROC_PER_NODE: ${MAAS_TRAIN_NPROC_PER_NODE:-0}
+      MAAS_TRAIN_RETRY_MAX: ${MAAS_TRAIN_RETRY_MAX:-3}
+      MAAS_TRAIN_RETRY_BASE_SECONDS: ${MAAS_TRAIN_RETRY_BASE_SECONDS:-30}
+      MAAS_TRAIN_RETRY_MAX_SECONDS: ${MAAS_TRAIN_RETRY_MAX_SECONDS:-600}
+      MAAS_TRAINERS_MANIFEST: /app/trainers/trainers.yaml
+      MAAS_TRAINING_WIZARD_ENABLED: ${MAAS_TRAINING_WIZARD_ENABLED:-false}   # 训练向导严格校验开关（ADR-0014，默认关）
+      MAAS_TRAINING_LEAKAGE_BLOCK: ${MAAS_TRAINING_LEAKAGE_BLOCK:-false}     # 跨 split 泄漏阻断训练创建
+      MAAS_TRAINING_HYPERPARAMS_STRICT: ${MAAS_TRAINING_HYPERPARAMS_STRICT:-true}
+      MAAS_TRAINING_JOB_MINIO_ENDPOINT: ${MAAS_TRAINING_JOB_MINIO_ENDPOINT:-}
+      MAAS_INTERNAL_TOKEN: ${MAAS_INTERNAL_TOKEN:-}            # 内部接口令牌（F1）
+      MINIO_ENDPOINT: http://minio:9000                   # 读取产物训练指标
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
+      ARTIFACT_BUCKET: ${ARTIFACT_BUCKET:-maas-artifacts}
+    volumes:
+      - ../../trainers:/app/trainers:ro                  # 训练配方清单（P3）
+    depends_on:
+      postgres:
+        condition: service_healthy
+      model-service:
+        condition: service_healthy
+      dataset-service:
+        condition: service_healthy
+      artifact-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8083/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+
+  # ---------- AI 训推流水线服务（ADR-0027） ----------
+  pipeline-service:
+    restart: unless-stopped
+    build:
+      context: ../../..
+      dockerfile: maas-services/pipeline-service/Dockerfile
+      args:
+        MAVEN_DEPS_IMAGE: ${MAVEN_DEPS_IMAGE:-maas/maven-deps:latest}
+    image: maas/pipeline-service:${MAAS_PIPELINE_SERVICE_TAG:-${MAAS_SERVICE_TAG:-0.1.0}}
+    container_name: maas-pipeline-service
+    mem_limit: 3g
+    memswap_limit: 3g
+    ports:
+      - "18095:8095"                       # 流水线服务（内部/调试入口）
+    environment:
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      <<: *nacos-env
+      JAVA_TOOL_OPTIONS: *java-opts
+      DB_URL: jdbc:postgresql://postgres:5432/maas?currentSchema=pipeline&stringtype=unspecified
+      DB_USER: ${DB_USER:-maas}
+      DB_PASSWORD: ${DB_PASSWORD:-maas}
+      BASE_MODEL_URI: http://model-service:8081
+      DATASET_URI: http://dataset-service:8082
+      TRAINING_URI: http://training-service:8083
+      ARTIFACT_URI: http://artifact-service:8084
+      SERVING_URI: http://serving-service:8085
+      NODE_URI: http://node-service:8091
+      SCHEDULER_URI: http://scheduler-service:8088
+      EVAL_URI: http://eval-service:8086
+      ADMIN_URI: http://admin-service:8090
+      MAAS_INTERNAL_TOKEN: ${MAAS_INTERNAL_TOKEN:-}
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
+      MAAS_PIPELINE_GPU_HOURLY_CNY: ${MAAS_PIPELINE_GPU_HOURLY_CNY:-0}
+      MAAS_PIPELINE_EXECUTOR_ENABLED: ${MAAS_PIPELINE_EXECUTOR_ENABLED:-true}
+      MAAS_PIPELINE_APPROVAL_ENABLED: ${MAAS_PIPELINE_APPROVAL_ENABLED:-false}
+      MAAS_PIPELINE_LEASE_SECONDS: ${MAAS_PIPELINE_LEASE_SECONDS:-60}
+      MAAS_PIPELINE_HEARTBEAT_SECONDS: ${MAAS_PIPELINE_HEARTBEAT_SECONDS:-20}
+      MAAS_PIPELINE_MAX_LEASE_ATTEMPTS: ${MAAS_PIPELINE_MAX_LEASE_ATTEMPTS:-10}
+      MAAS_PIPELINE_POLL_INTERVAL_MS: ${MAAS_PIPELINE_POLL_INTERVAL_MS:-5000}
+      MAAS_PIPELINE_EXECUTOR_MAX_CONCURRENT: ${MAAS_PIPELINE_EXECUTOR_MAX_CONCURRENT:-1}
+      MAAS_PIPELINE_LOG_BUCKET: ${MAAS_PIPELINE_LOG_BUCKET:-maas-artifacts}
+      MAAS_PIPELINE_LOG_PREFIX: ${MAAS_PIPELINE_LOG_PREFIX:-pipeline-runs}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8095/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+
+  # ---------- 镜像服务（ADR-0010） ----------
+  image-service:
+    restart: unless-stopped
+    build:
+      context: ../../..
+      dockerfile: maas-services/image-service/Dockerfile
+      args:
+        MAVEN_DEPS_IMAGE: ${MAVEN_DEPS_IMAGE:-maas/maven-deps:latest}
+    image: maas/image-service:${MAAS_SERVICE_TAG:-0.1.0}
+    container_name: maas-image-service
+    mem_limit: 4g
+    memswap_limit: 4g
+    hostname: maas-image-service
+    ports:
+      - "18092:8092"                       # 内部接口（builder 直连）
+    environment:
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}                             # 时区（默认上海；可用 TZ 覆盖）
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      <<: *nacos-env
+      # image-service 构建/事件脉冲较高：60% 堆 + OOM 堆转储
+      JAVA_TOOL_OPTIONS: *java-opts-image
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "8"
+      DB_URL: jdbc:postgresql://postgres:5432/maas?currentSchema=image&stringtype=unspecified
+      DB_USER: ${DB_USER:-maas}
+      DB_PASSWORD: ${DB_PASSWORD:-maas}
+      MAAS_INTERNAL_TOKEN: ${MAAS_INTERNAL_TOKEN:-}
+      MAAS_IMAGE_BASE_MANIFEST: /app/images/base-images.yaml
+      MAAS_MINIO_ENDPOINT: ${MAAS_MINIO_ENDPOINT:-http://minio:9000}
+      MAAS_MINIO_ACCESS_KEY: ${MAAS_MINIO_ACCESS_KEY:-minioadmin}
+      MAAS_MINIO_SECRET_KEY: ${MAAS_MINIO_SECRET_KEY:-minioadmin}
+      MAAS_IMAGE_INDEX_BUCKET: ${MAAS_IMAGE_INDEX_BUCKET:-maas-images}
+      MAAS_REGISTRY_URL: ${MAAS_REGISTRY_URL:-http://zot:5000}
+      MAAS_REGISTRY_PUBLIC_URL: ${MAAS_REGISTRY_PUBLIC_URL:-${MAAS_HOST_IP}:15000}
+      MAAS_IMAGE_MIRROR_PREFIX: ${MAAS_IMAGE_MIRROR_PREFIX:-public/base}
+      MAAS_IMAGE_PULL_CONCURRENCY: ${MAAS_IMAGE_PULL_CONCURRENCY:-2}
+      MAAS_IMAGE_PULL_PLATFORMS: ${MAAS_IMAGE_PULL_PLATFORMS:-linux/amd64,linux/arm64/v8}
+      MAAS_IMAGE_PULL_STARTER_ON_BOOT: ${MAAS_IMAGE_PULL_STARTER_ON_BOOT:-false}
+      MAAS_IMAGE_PULL_STORAGE_PATH: ${MAAS_IMAGE_PULL_STORAGE_PATH:-/mnt/zot}
+      MAAS_IMAGE_PULL_MIN_FREE_BYTES: ${MAAS_IMAGE_PULL_MIN_FREE_BYTES:-5000000000}
+      MAAS_IMAGE_PULL_MIN_FREE_PERCENT: ${MAAS_IMAGE_PULL_MIN_FREE_PERCENT:-10}
+      MAAS_IMAGE_PULL_MAX_ATTEMPTS: ${MAAS_IMAGE_PULL_MAX_ATTEMPTS:-2}
+      MAAS_IMAGE_VERIFY_MODE: ${MAAS_IMAGE_VERIFY_MODE:-off}
+      MAAS_IMAGE_SCAN_FAIL_ON: ${MAAS_IMAGE_SCAN_FAIL_ON:-off}
+      MAAS_IMAGE_NOTIFY_WEBHOOK: ${MAAS_IMAGE_NOTIFY_WEBHOOK:-}
+      MAAS_IMAGE_SOURCES_DOCKER_IO: ${MAAS_IMAGE_SOURCES_DOCKER_IO:-}
+      MAAS_INSTANCE_ID: ${MAAS_INSTANCE_ID:-maas-image-service}
+      MAAS_INSTANCE_HOST: ${MAAS_INSTANCE_HOST:-${MAAS_NODE_NAME:-${HOSTNAME:-${MAAS_HOST_IP:-}}}}
+      MAAS_IMAGE_UPLOAD_SESSION_DIR: ${MAAS_IMAGE_UPLOAD_SESSION_DIR:-/app/uploads}
+    volumes:
+      - ${MAAS_DATA_DIR:-../docker_data}/heapdumps:/var/dumps
+      - ../../images:/app/images:ro
+      - ${MAAS_DATA_DIR:-../docker_data}/zot:/mnt/zot:ro
+      - ${MAAS_DATA_DIR:-../docker_data}/image-upload:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8092/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+
+  # ---------- 制品管理服务 ----------
+  artifact-service:
+    restart: unless-stopped
+    build:
+      context: ../../..
+      dockerfile: maas-services/artifact-service/Dockerfile
+      args:
+        MAVEN_DEPS_IMAGE: ${MAVEN_DEPS_IMAGE:-maas/maven-deps:latest}
+    image: maas/artifact-service:${MAAS_SERVICE_TAG:-0.1.0}
+    container_name: maas-artifact-service
+    extra_hosts:
+      - "minio.example.com:host-gateway"   # 容器内解析公共 MinIO 域名（仅用于签名/连通性）
+    mem_limit: 2g
+    memswap_limit: 2g
+    environment:
+      <<: *nacos-env
+      DB_URL: jdbc:postgresql://postgres:5432/maas?currentSchema=artifact&stringtype=unspecified
+      DB_USER: ${DB_USER:-maas}
+      DB_PASSWORD: ${DB_PASSWORD:-maas}
+      MAAS_ARTIFACT_AUTO_PROMOTE: ${MAAS_ARTIFACT_AUTO_PROMOTE:-false}   # 登记即晋极为 available（默认关闭，人工晋级）
+      MAAS_ARTIFACT_RETENTION_ENABLED: ${MAAS_ARTIFACT_RETENTION_ENABLED:-true}
+      MAAS_ARTIFACT_RETENTION_DAYS: ${MAAS_ARTIFACT_RETENTION_DAYS:-30}
+      ADMIN_URI: http://admin-service:8090               # 清理结果站内通知
+      MINIO_ENDPOINT: http://minio:9000                   # 制品文件内容预览
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
+      ARTIFACT_BUCKET: ${ARTIFACT_BUCKET:-maas-artifacts}
+      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:-http://${MAAS_HOST_IP:-192.0.2.10}:19000}  # 浏览器直读预签名
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}                             # 时区（默认上海；可用 TZ 覆盖）
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8084/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+
+  # ---------- 文件内容服务（前端直连，不经网关；承接压缩包/Parquet/预览/导出清单） ----------
+  file-service:
+    restart: unless-stopped
+    build:
+      context: ../../..
+      dockerfile: maas-services/file-service/Dockerfile
+      args:
+        MAVEN_DEPS_IMAGE: ${MAVEN_DEPS_IMAGE:-maas/maven-deps:latest}
+    image: maas/file-service:${MAAS_SERVICE_TAG:-0.1.0}
+    container_name: maas-file-service
+    extra_hosts:
+      - "minio.example.com:host-gateway"   # 容器内解析公共 MinIO 域名（仅用于签名/连通性）
+    mem_limit: 1g
+    memswap_limit: 1g
+    environment:
+      <<: *nacos-env
+      DB_URL: jdbc:postgresql://postgres:5432/maas?stringtype=unspecified
+      DB_USER: ${DB_USER:-maas}
+      DB_PASSWORD: ${DB_PASSWORD:-maas}
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
+      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:-http://${MAAS_HOST_IP:-192.0.2.10}:19000}
+      GATEWAY_JWT_SECRET: ${GATEWAY_JWT_SECRET:-maas-gateway-secret-please-change-32bytes}
+      MAAS_FILE_CORS_ORIGINS: ${MAAS_FILE_CORS_ORIGINS:-*}
+      ADMIN_URI: http://admin-service:8090
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}
+    ports:
+      - "18094:8094"                       # 前端直连（不经网关）
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8094/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+
+  # ---------- 推理编排服务（含 runtime-hub） ----------
+  serving-service:
+    restart: unless-stopped
+    build:
+      context: ../../..
+      dockerfile: maas-services/serving-service/Dockerfile
+      args:
+        MAVEN_DEPS_IMAGE: ${MAVEN_DEPS_IMAGE:-maas/maven-deps:latest}
+    image: maas/serving-service:${MAAS_SERVICE_TAG:-0.1.0}
+    container_name: maas-serving-service
+    mem_limit: 5g
+    memswap_limit: 5g
+    environment:
+      REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: ${REDIS_PORT:-6379}
+      <<: *nacos-env
+      JAVA_TOOL_OPTIONS: *java-opts-60
+      DB_URL: jdbc:postgresql://postgres:5432/maas?currentSchema=serving&stringtype=unspecified
+      DB_USER: ${DB_USER:-maas}
+      DB_PASSWORD: ${DB_PASSWORD:-maas}
+      ARTIFACT_URI: http://artifact-service:8084
+      BASE_MODEL_URI: http://model-service:8081
+      SPEECH_URI: http://speech-service:8093
+      ADMIN_URI: http://admin-service:8090
+      MAAS_MINIO_ENDPOINT: ${MAAS_MINIO_ENDPOINT:-http://minio:9000}
+      MAAS_MINIO_ACCESS_KEY: ${MAAS_MINIO_ACCESS_KEY:-minioadmin}
+      MAAS_MINIO_SECRET_KEY: ${MAAS_MINIO_SECRET_KEY:-minioadmin}
+      MAAS_MINIO_SECURE: "false"
+      SERVING_ADVERTISE_HOST: ${SERVING_ADVERTISE_HOST:-${MAAS_HOST_IP:-model-ollama-worker}}   # 分离部署改为算力节点 IP
+      MAAS_SERVING_WORKER_NODE_ID: ${MAAS_SERVING_WORKER_NODE_ID:-}   # M0a 指定 inference-worker 节点；空=自动优先 inference-worker
+      MAAS_SERVING_HEALTH_ENABLED: ${MAAS_SERVING_HEALTH_ENABLED:-true}
+      MAAS_SERVING_HEALTH_FAILURE_THRESHOLD: ${MAAS_SERVING_HEALTH_FAILURE_THRESHOLD:-3}
+      MAAS_SERVING_HEALTH_TIMEOUT_SECONDS: ${MAAS_SERVING_HEALTH_TIMEOUT_SECONDS:-3}
+      MAAS_SERVING_STOP_TIMEOUT_SECONDS: ${MAAS_SERVING_STOP_TIMEOUT_SECONDS:-60}
+      MAAS_SERVING_CONSOLE_DAILY_LIMIT: ${MAAS_SERVING_CONSOLE_DAILY_LIMIT:-500}   # 平台体验入口每用户每日请求上限；0=关闭
+      MAAS_SERVING_CONSOLE_DAILY_IMAGES: ${MAAS_SERVING_CONSOLE_DAILY_IMAGES:-100} # 每日图片张数上限；0=关闭
+      MAAS_SERVING_CONSOLE_DAILY_TOKENS: ${MAAS_SERVING_CONSOLE_DAILY_TOKENS:-2000000} # 每日 Token 上限；0=关闭
+      MAAS_SERVING_CONSOLE_DAILY_GPU_SECONDS: ${MAAS_SERVING_CONSOLE_DAILY_GPU_SECONDS:-36000} # 每日 GPU 秒上限；0=关闭
+      MAAS_SERVING_CONSOLE_PIPELINE_USER_IDS: ${MAAS_SERVING_CONSOLE_PIPELINE_USER_IDS:-}
+      MAAS_SERVING_CONSOLE_PIPELINE_DAILY_LIMIT: ${MAAS_SERVING_CONSOLE_PIPELINE_DAILY_LIMIT:-1000}
+      MAAS_SERVING_CONSOLE_PIPELINE_DAILY_IMAGES: ${MAAS_SERVING_CONSOLE_PIPELINE_DAILY_IMAGES:-200}
+      MAAS_SERVING_CONSOLE_PIPELINE_DAILY_TOKENS: ${MAAS_SERVING_CONSOLE_PIPELINE_DAILY_TOKENS:-4000000}
+      MAAS_SERVING_CONSOLE_PIPELINE_DAILY_GPU_SECONDS: ${MAAS_SERVING_CONSOLE_PIPELINE_DAILY_GPU_SECONDS:-240000}
+      MAAS_SERVING_CHAT_TIMEOUT_MS: ${MAAS_SERVING_CHAT_TIMEOUT_MS:-60000}
+      MAAS_SERVING_CHAT_MAX_TOKENS: ${MAAS_SERVING_CHAT_MAX_TOKENS:-8192}
+      MAAS_SERVING_CHAT_MAX_INPUT_CHARS: ${MAAS_SERVING_CHAT_MAX_INPUT_CHARS:-200000}
+      MAAS_SERVING_ROUTE_ROLLBACK_ENABLED: ${MAAS_SERVING_ROUTE_ROLLBACK_ENABLED:-true}
+      MAAS_SERVING_ROUTE_JUDGE_URI: ${MAAS_SERVING_ROUTE_JUDGE_URI:-}
+      MAAS_SERVING_ROUTE_JUDGE_MODEL: ${MAAS_SERVING_ROUTE_JUDGE_MODEL:-}
+      MAAS_SERVING_ROUTE_JUDGE_API_KEY: ${MAAS_SERVING_ROUTE_JUDGE_API_KEY:-}
+      MAAS_SERVING_ROUTE_JUDGE_SAMPLE_RATE: ${MAAS_SERVING_ROUTE_JUDGE_SAMPLE_RATE:-0.01}
+      MAAS_SERVING_ROUTE_JUDGE_TIMEOUT_MS: ${MAAS_SERVING_ROUTE_JUDGE_TIMEOUT_MS:-5000}
+      MAAS_SERVING_ROUTE_ALERT_WEBHOOK: ${MAAS_SERVING_ROUTE_ALERT_WEBHOOK:-}
+      MAAS_SERVING_ROUTE_ALERT_WEBHOOK_SECRET: ${MAAS_SERVING_ROUTE_ALERT_WEBHOOK_SECRET:-}
+      MAAS_SERVING_ROUTE_ALERT_WEBHOOK_ATTEMPTS: ${MAAS_SERVING_ROUTE_ALERT_WEBHOOK_ATTEMPTS:-3}
+      MAAS_SERVING_ROUTE_ALERT_WEBHOOK_BACKOFF_MS: ${MAAS_SERVING_ROUTE_ALERT_WEBHOOK_BACKOFF_MS:-1000}
+      MAAS_SERVING_ROUTE_ALERT_EMAIL: ${MAAS_SERVING_ROUTE_ALERT_EMAIL:-${MAAS_ALERT_MAIL_FROM:-}}
+      MAAS_SERVING_ROUTE_ALERT_TIMEOUT_MS: ${MAAS_SERVING_ROUTE_ALERT_TIMEOUT_MS:-3000}
+      SPRING_MAIL_HOST: ${MAAS_ALERT_SMTP_HOST:-}
+      SPRING_MAIL_PORT: ${MAAS_ALERT_SMTP_PORT:-587}
+      SPRING_MAIL_USERNAME: ${MAAS_ALERT_SMTP_USER:-}
+      SPRING_MAIL_PASSWORD: ${MAAS_ALERT_SMTP_PASS:-}
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH: "true"
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE: ${MAAS_ALERT_SMTP_STARTTLS:-true}
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_SSL_ENABLE: ${MAAS_ALERT_SMTP_SSL:-false}
+      MAAS_IMAGEGEN_QUEUE_MAX_LEN: ${MAAS_IMAGEGEN_QUEUE_MAX_LEN:-50}
+      MAAS_IMAGEGEN_QUEUE_LEASE_SECONDS: ${MAAS_IMAGEGEN_QUEUE_LEASE_SECONDS:-600}
+      MAAS_IMAGEGEN_QUEUE_MAX_ATTEMPTS: ${MAAS_IMAGEGEN_QUEUE_MAX_ATTEMPTS:-2}
+      MAAS_IMAGEGEN_QUEUE_MAX_WAIT_SECONDS: ${MAAS_IMAGEGEN_QUEUE_MAX_WAIT_SECONDS:-0}
+      MAAS_IMAGEGEN_RECOVERY_MAX_COUNT: ${MAAS_IMAGEGEN_RECOVERY_MAX_COUNT:-3}
+      MAAS_IMAGEGEN_RECOVERY_PRIORITY: ${MAAS_IMAGEGEN_RECOVERY_PRIORITY:-100}
+      MAAS_IMAGEGEN_REAPER_ENABLED: ${MAAS_IMAGEGEN_REAPER_ENABLED:-true}
+      MAAS_IMAGEGEN_REAPER_INTERVAL_MS: ${MAAS_IMAGEGEN_REAPER_INTERVAL_MS:-15000}
+      MAAS_IMAGEGEN_REAPER_BATCH: ${MAAS_IMAGEGEN_REAPER_BATCH:-50}
+      MAAS_IMAGEGEN_DISPATCH_ENABLED: ${MAAS_IMAGEGEN_DISPATCH_ENABLED:-true}
+      MAAS_IMAGEGEN_DISPATCH_INTERVAL_MS: ${MAAS_IMAGEGEN_DISPATCH_INTERVAL_MS:-1000}
+      MAAS_IMAGEGEN_DISPATCH_INITIAL_MS: ${MAAS_IMAGEGEN_DISPATCH_INITIAL_MS:-1000}
+      MAAS_IMAGEGEN_SLOT_RESERVATION_SECONDS: ${MAAS_IMAGEGEN_SLOT_RESERVATION_SECONDS:-600}
+      MAAS_IMAGEGEN_TASK_TIMEOUT_SECONDS: ${MAAS_IMAGEGEN_TASK_TIMEOUT_SECONDS:-300}
+      MAAS_IMAGEGEN_GENERATION_REFERENCE_ENABLED: ${MAAS_IMAGEGEN_GENERATION_REFERENCE_ENABLED:-true}
+      MAAS_IMAGEGEN_GENERATION_REFERENCE_MODELS: ${MAAS_IMAGEGEN_GENERATION_REFERENCE_MODELS:-Qwen/Qwen-Image-2.1,Qwen/Qwen-Image-2.1-Turbo}
+      MAAS_IMAGEGEN_OUTPUT_BUCKET: ${IMAGEGEN_OUTPUT_BUCKET:-maas-app}
+      MAAS_IMAGEGEN_POSTPROCESS_WATERMARK: ${MAAS_IMAGEGEN_POSTPROCESS_WATERMARK:-false}
+      MAAS_IMAGEGEN_POSTPROCESS_NSFW: ${MAAS_IMAGEGEN_POSTPROCESS_NSFW:-false}
+      MAAS_BOOTSTRAP_TOKEN: ${MAAS_BOOTSTRAP_TOKEN:-dev-bootstrap-token}
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}                             # 时区（默认上海；可用 TZ 覆盖）
+    depends_on:
+      postgres:
+        condition: service_healthy
+      artifact-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8085/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+
+  # ---------- 评测服务 ----------
+  eval-service:
+    restart: unless-stopped
+    build:
+      context: ../../..
+      dockerfile: maas-services/eval-service/Dockerfile
+      args:
+        MAVEN_DEPS_IMAGE: ${MAVEN_DEPS_IMAGE:-maas/maven-deps:latest}
+    image: maas/eval-service:${MAAS_SERVICE_TAG:-0.1.0}
+    container_name: maas-eval-service
+    mem_limit: 1g
+    memswap_limit: 1g
+    environment:
+      <<: *nacos-env
+      DB_URL: jdbc:postgresql://postgres:5432/maas?currentSchema=eval&stringtype=unspecified
+      DB_USER: ${DB_USER:-maas}
+      DB_PASSWORD: ${DB_PASSWORD:-maas}
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
+      MINIO_BUCKET_EVAL: ${MINIO_BUCKET_EVAL:-maas-evals}
+      SERVING_URI: http://serving-service:8085
+      ARTIFACT_URI: http://artifact-service:8084
+      DATASET_URI: http://dataset-service:8082             # 金标集按 dataset_id 解析平台数据
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}                             # 时区（默认上海；可用 TZ 覆盖）
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      serving-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8086/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+
+  # ---------- 模型压缩服务（含 runtime-hub） ----------
+  compress-service:
+    restart: unless-stopped
+    build:
+      context: ../../..
+      dockerfile: maas-services/compress-service/Dockerfile
+      args:
+        MAVEN_DEPS_IMAGE: ${MAVEN_DEPS_IMAGE:-maas/maven-deps:latest}
+    image: maas/compress-service:${MAAS_SERVICE_TAG:-0.1.0}
+    container_name: maas-compress-service
+    mem_limit: 2g
+    memswap_limit: 2g
+    environment:
+      <<: *nacos-env
+      MAAS_INTERNAL_TOKEN: ${MAAS_INTERNAL_TOKEN:-dev-internal-token}
+      MAAS_COMPRESSION_PLAN_ENABLED: ${MAAS_COMPRESSION_PLAN_ENABLED:-true}
+      MAAS_COMPRESSION_PLAN_EXECUTOR_ENABLED: ${MAAS_COMPRESSION_PLAN_EXECUTOR_ENABLED:-false}
+      MAAS_COMPRESSION_PLAN_MAX_PARALLEL: ${MAAS_COMPRESSION_PLAN_MAX_PARALLEL:-1}
+      MAAS_RUNTIME_HEARTBEAT_TIMEOUT_SECONDS: ${MAAS_RUNTIME_HEARTBEAT_TIMEOUT_SECONDS:-1800}
+      DB_URL: jdbc:postgresql://postgres:5432/maas?currentSchema=compress&stringtype=unspecified
+      DB_USER: ${DB_USER:-maas}
+      DB_PASSWORD: ${DB_PASSWORD:-maas}
+      ARTIFACT_URI: http://artifact-service:8084
+      BASE_MODEL_URI: http://model-service:8081
+      DATASET_URI: http://dataset-service:8082
+      EVAL_URI: http://eval-service:8086
+      SERVING_URI: http://serving-service:8085
+      NODE_URI: http://node-service:8091
+      ADMIN_URI: http://admin-service:8090
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
+      ARTIFACT_BUCKET: ${ARTIFACT_BUCKET:-maas-artifacts}
+      MAAS_BOOTSTRAP_TOKEN: ${MAAS_BOOTSTRAP_TOKEN:-dev-bootstrap-token}
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}                             # 时区（默认上海；可用 TZ 覆盖）
+    depends_on:
+      postgres:
+        condition: service_healthy
+      model-service:
+        condition: service_healthy
+      dataset-service:
+        condition: service_healthy
+      artifact-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8087/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+
+  # ---------- GPU 资源管理服务（scheduler，schema=gpu，M1 只读可见性） ----------
+  scheduler-service:
+    restart: unless-stopped
+    build:
+      context: ../../..
+      dockerfile: maas-services/scheduler-service/Dockerfile
+      args:
+        MAVEN_DEPS_IMAGE: ${MAVEN_DEPS_IMAGE:-maas/maven-deps:latest}
+    image: maas/scheduler-service:${MAAS_SCHEDULER_SERVICE_TAG:-${MAAS_SERVICE_TAG:-0.1.0}}
+    container_name: maas-scheduler-service
+    mem_limit: 2g
+    memswap_limit: 2g
+    environment:
+      <<: *nacos-env
+      DB_URL: jdbc:postgresql://postgres:5432/maas?currentSchema=gpu&stringtype=unspecified
+      DB_USER: ${DB_USER:-maas}
+      DB_PASSWORD: ${DB_PASSWORD:-maas}
+      MAAS_BOOTSTRAP_TOKEN: ${MAAS_BOOTSTRAP_TOKEN:-dev-bootstrap-token}
+      MAAS_ALERT_SMTP_HOST: ${MAAS_ALERT_SMTP_HOST:-}
+      MAAS_ALERT_SMTP_PORT: ${MAAS_ALERT_SMTP_PORT:-587}
+      MAAS_ALERT_SMTP_USER: ${MAAS_ALERT_SMTP_USER:-}
+      MAAS_ALERT_SMTP_PASS: ${MAAS_ALERT_SMTP_PASS:-}
+      MAAS_ALERT_SMTP_STARTTLS: ${MAAS_ALERT_SMTP_STARTTLS:-true}
+      MAAS_ALERT_SMTP_SSL: ${MAAS_ALERT_SMTP_SSL:-false}
+      MAAS_ALERT_MAIL_FROM: ${MAAS_ALERT_MAIL_FROM:-}
+      MAAS_ALERT_WECOM: ${MAAS_ALERT_WECOM:-}
+      MAAS_WEB_BASE_URL: ${MAAS_WEB_BASE_URL:-}
+      MAAS_GPU_RUNBOOK_URL: ${MAAS_GPU_RUNBOOK_URL:-}
+      MAAS_ENV_LABEL: ${MAAS_ENV_LABEL:-}
+      TRAINING_URI: http://training-service:8083                 # 训练编排（暂停转发）
+      GPU_EVICTION_ENABLED: ${GPU_EVICTION_ENABLED:-true}       # 准入不足时撤销 translation 空闲模型
+      GPU_GOVERNOR_HEADROOM_MB: ${GPU_GOVERNOR_HEADROOM_MB:-4096} # 准入显存安全余量
+      GPU_KNOWN_RESIDENT_CHECK_INTERVAL_MS: ${GPU_KNOWN_RESIDENT_CHECK_INTERVAL_MS:-60000}
+      GPU_ORPHAN_SUPERSEDE_ENABLED: ${GPU_ORPHAN_SUPERSEDE_ENABLED:-true}
+      GPU_ORPHAN_SUPERSEDE_INTERVAL_MS: ${GPU_ORPHAN_SUPERSEDE_INTERVAL_MS:-60000}
+      GPU_ORPHAN_AUTO_ACK_ENABLED: ${GPU_ORPHAN_AUTO_ACK_ENABLED:-false}
+      GPU_ORPHAN_AUTO_ACK_GRACE_SECONDS: ${GPU_ORPHAN_AUTO_ACK_GRACE_SECONDS:-1800}
+      GPU_ORPHAN_AUTO_ACK_INTERVAL_MS: ${GPU_ORPHAN_AUTO_ACK_INTERVAL_MS:-300000}
+      GPU_AUDIT_REPORT_ENABLED: ${GPU_AUDIT_REPORT_ENABLED:-false}
+      GPU_AUDIT_REPORT_CRON: ${GPU_AUDIT_REPORT_CRON:-0 5 8 * * *}
+      GPU_AUDIT_REPORT_CHANNEL: ${GPU_AUDIT_REPORT_CHANNEL:-wecom}
+      GPU_AUDIT_REPORT_TARGET: ${GPU_AUDIT_REPORT_TARGET:-}
+      TRANSLATION_LLM_URI: ${TRANSLATION_LLM_URI:-http://translation-llm-worker:8000}
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}                             # 时区（默认上海；可用 TZ 覆盖）
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8088/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+
+  # ---------- 智伴在线助手（会话 + SSE 流式对话 + 模型配置） ----------
+  assistant-service:
+    restart: unless-stopped
+    build:
+      context: ../../..
+      dockerfile: maas-services/assistant-service/Dockerfile
+      args:
+        MAVEN_DEPS_IMAGE: ${MAVEN_DEPS_IMAGE:-maas/maven-deps:latest}
+    image: maas/assistant-service:${MAAS_SERVICE_TAG:-0.1.0}
+    container_name: maas-assistant-service
+    mem_limit: 1g
+    memswap_limit: 1g
+    environment:
+      <<: *nacos-env
+      DB_URL: jdbc:postgresql://postgres:5432/maas?currentSchema=assistant&stringtype=unspecified
+      DB_USER: ${DB_USER:-maas}
+      DB_PASSWORD: ${DB_PASSWORD:-maas}
+      MAAS_SECRET_KEY: ${MAAS_SECRET_KEY:-${MAAS_ASSISTANT_SECRET:-dev-maas-secret-change-me}}   # 统一密钥（回退旧名；生产务必覆盖）
+      ASSISTANT_DEFAULT_PROVIDER: ${ASSISTANT_DEFAULT_PROVIDER:-openai}
+      ASSISTANT_DEFAULT_BASE_URL: ${ASSISTANT_DEFAULT_BASE_URL:-https://api.deepseek.com/v1}
+      ASSISTANT_DEFAULT_MODEL: ${ASSISTANT_DEFAULT_MODEL:-deepseek-chat}
+      ASSISTANT_RETENTION_DAYS: ${ASSISTANT_RETENTION_DAYS:-90}
+      ASSISTANT_MAX_CONTEXT_MESSAGES: ${ASSISTANT_MAX_CONTEXT_MESSAGES:-20}
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}                             # 时区（默认上海；可用 TZ 覆盖）
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8089/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+
+  # ---------- 平台管理面（用户/角色/审计） ----------
+  admin-service:
+    restart: unless-stopped
+    build:
+      context: ../../..
+      dockerfile: maas-services/admin-service/Dockerfile
+      args:
+        MAVEN_DEPS_IMAGE: ${MAVEN_DEPS_IMAGE:-maas/maven-deps:latest}
+    image: maas/admin-service:${MAAS_SERVICE_TAG:-0.1.0}
+    container_name: maas-admin-service
+    mem_limit: 2g
+    memswap_limit: 2g
+    environment:
+      <<: *nacos-env
+      DB_URL: jdbc:postgresql://postgres:5432/maas?currentSchema=admin&stringtype=unspecified
+      DB_USER: ${DB_USER:-maas}
+      DB_PASSWORD: ${DB_PASSWORD:-maas}
+      ADMIN_INITIAL_PASSWORD: ${ADMIN_INITIAL_PASSWORD:-}
+      MAAS_GATEWAY_INTERNAL_URI: ${MAAS_GATEWAY_INTERNAL_URI:-http://maas-gateway:8080}
+      MAAS_INTERNAL_TOKEN: ${MAAS_INTERNAL_TOKEN:-}
+      MAAS_SECRET_KEY: ${MAAS_SECRET_KEY:-${MAAS_ADMIN_SECRET:-${MAAS_ASSISTANT_SECRET:-dev-maas-secret-change-me}}}   # 统一密钥
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}                             # 时区（默认上海；可用 TZ 覆盖）
+    ports:
+      - "18090:8090"                       # 平台设置内部接口（组件运行时读取；不经网关）
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8090/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+
+  # ---------- API 网关（统一入口：REST + WebSocket） ----------
+  # ---------- 节点代理编排服务（M3：节点注册/组件/日志） ----------
+  node-service:
+    restart: unless-stopped
+    build:
+      context: ../../..
+      dockerfile: maas-services/node-service/Dockerfile
+      args:
+        MAVEN_DEPS_IMAGE: ${MAVEN_DEPS_IMAGE:-maas/maven-deps:latest}
+    image: maas/node-service:${MAAS_SERVICE_TAG:-0.1.0}
+    container_name: maas-node-service
+    mem_limit: 3g
+    memswap_limit: 3g
+    environment:
+      <<: *nacos-env
+      DB_URL: jdbc:postgresql://postgres:5432/maas?currentSchema=node&stringtype=unspecified
+      DB_USER: ${DB_USER:-maas}
+      DB_PASSWORD: ${DB_PASSWORD:-maas}
+      MAAS_BOOTSTRAP_TOKEN: ${MAAS_BOOTSTRAP_TOKEN:-dev-bootstrap-token}
+      MAAS_PUBLIC_HOST: ${MAAS_PUBLIC_HOST:-${MAAS_HOST_IP}:18080}     # 控制面对外地址（默认由 MAAS_HOST_IP 派生）
+      MAAS_INSTALL_SCRIPT_BASE: ${MAAS_INSTALL_SCRIPT_BASE:-}          # 留空=控制面托管 install-script
+      MAAS_REGISTRY_HOST: ${MAAS_REGISTRY_HOST:-${MAAS_HOST_IP}:15000}  # 组件镜像 registry（默认由 MAAS_HOST_IP 派生）
+      MAAS_REGISTRY_SCHEME: ${MAAS_REGISTRY_SCHEME:-http}              # registry 协议：http（默认）/https（TLS）
+      MAAS_INTERNAL_TOKEN: ${MAAS_INTERNAL_TOKEN:-}                    # 内部接口令牌（F1）
+      MAAS_NODE_INTERNAL_TOKEN: ${MAAS_INTERNAL_TOKEN:-}              # 组件 env 注入（ComponentEnvResolver）
+      MAAS_SECRET_KEY: ${MAAS_SECRET_KEY:-${MAAS_ASSISTANT_SECRET:-dev-maas-secret-change-me}}   # 统一密钥（node join 等）
+      MAAS_TRAINING_URL: http://training-service:8083            # P4：节点离线通知 training
+      MAAS_BASE_MODEL_URI: http://model-service:8081             # 直连基座服务取模型元数据
+      MAAS_REGISTRY_CA_FILE: ${MAAS_REGISTRY_CA_FILE:-/app/certs/ca.crt}  # TLS 时供节点下载的 CA
+      MAAS_CONTAINER_EXEC_ENABLED: ${MAAS_CONTAINER_EXEC_ENABLED:-true}
+      MAAS_CONTAINER_EXEC_MAX_SESSIONS: ${MAAS_CONTAINER_EXEC_MAX_SESSIONS:-5}       # 并发终端会话上限
+      MAAS_CONTAINER_EXEC_IDLE_TIMEOUT: ${MAAS_CONTAINER_EXEC_IDLE_TIMEOUT:-600}     # 空闲自动断开（秒）
+      MAAS_CONTAINER_FILE_ENABLED: ${MAAS_CONTAINER_FILE_ENABLED:-true}              # 容器文件传输开关
+      MAAS_CONTAINER_FILE_MAX_BYTES: ${MAAS_CONTAINER_FILE_MAX_BYTES:-536870912}     # 单文件上限（字节）
+      MAAS_AGENT_IMAGE: ${MAAS_AGENT_IMAGE:-}                          # 期望的 node-agent 镜像（用于更新判定）
+      MAAS_NODE_AUTO_UPDATE_AGENT: ${MAAS_NODE_AUTO_UPDATE_AGENT:-false}
+      MAAS_NODE_RECOVER_COOLDOWN_SECONDS: ${MAAS_NODE_RECOVER_COOLDOWN_SECONDS:-300}
+      MAAS_PUBLIC_REGISTRY_MIRROR: ${MAAS_PUBLIC_REGISTRY_MIRROR:-}   # 公网基础镜像代理：注入 image-builder（baseImageOrigin=public 时改写 docker.io）
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}                # 组件注入 MinIO 凭据
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
+      MAAS_COMPONENT_MINIO_ENDPOINT: ${MAAS_COMPONENT_MINIO_ENDPOINT:-${MAAS_TRAINING_JOB_MINIO_ENDPOINT:-}}  # 组件可达 MinIO 地址
+      MAAS_IMAGE_PUBLIC_URL: ${MAAS_IMAGE_PUBLIC_URL:-}
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}                             # 时区（默认上海；可用 TZ 覆盖）
+    volumes:
+      - ${MAAS_REGISTRY_CERTS_DIR:-../registry/certs}:/app/certs:ro
+      - ../../engines:/app/engines:ro                              # 引擎清单（P1）
+      - ../../images:/app/images:ro                                # 组件镜像目录（components.yaml）
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8091/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+
+  # ---------- 镜像仓库（默认 zot；--profile registry） ----------
+  zot:
+    image: ${MAAS_REGISTRY_IMAGE:-ghcr.io/project-zot/zot:v2.1.2}
+    container_name: maas-registry
+    profiles: ["registry"]
+    ports:
+      - "15000:5000"                       # 原 5000（宿主机 +10000）
+    volumes:
+      - ${MAAS_DATA_DIR:-../docker_data}/zot:/var/lib/zot
+      - ${MAAS_ZOT_CONFIG:-../registry/zot-config.json}:/etc/zot/config.json:ro
+      - ${MAAS_REGISTRY_CERTS_DIR:-../registry/certs}:/etc/zot/certs:ro
+      - /usr/share/zoneinfo:/usr/share/zoneinfo:ro     # 镜像无 tzdata 时使用宿主时区库
+    environment:
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}
+    command: ["serve", "/etc/zot/config.json"]
+    restart: unless-stopped
+
+  # ---------- 镜像仓库（distribution，可选回退；--profile registry-dist） ----------
+  registry:
+    image: ${MAAS_REGISTRY_DIST_IMAGE:-registry:3.1.2}
+    container_name: maas-registry-dist
+    profiles: ["registry-dist"]
+    environment:
+      REGISTRY_STORAGE_DELETE_ENABLED: "true"
+      REGISTRY_HTTP_SECRET: ${MAAS_REGISTRY_HTTP_SECRET:-maas-registry-secret-please-change}
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}
+    ports:
+      - "15000:5000"
+    volumes:
+      - ${MAAS_DATA_DIR:-../docker_data}/registry:/var/lib/registry
+      - /usr/share/zoneinfo:/usr/share/zoneinfo:ro     # 镜像无 tzdata 时使用宿主时区库
+    restart: unless-stopped
+
+  maas-gateway:
+    restart: unless-stopped
+    build:
+      context: ../../..
+      dockerfile: maas-gateway/Dockerfile
+      args:
+        MAVEN_DEPS_IMAGE: ${MAVEN_DEPS_IMAGE:-maas/maven-deps:latest}
+    image: maas/maas-gateway:${MAAS_SERVICE_TAG:-0.1.0}
+    container_name: maas-gateway
+    mem_limit: 2g
+    memswap_limit: 2g
+    environment:
+      <<: *nacos-env
+      MAAS_GATEWAY_BASE_MODEL_URI: http://model-service:8081
+      MAAS_GATEWAY_BASE_MODEL_WS_URI: ws://model-service:8081
+      MAAS_GATEWAY_DATASET_URI: http://dataset-service:8082
+      MAAS_GATEWAY_FILE_URI: http://file-service:8094
+      MAAS_GATEWAY_IMAGE_URI: http://image-service:8092
+      MAAS_GATEWAY_TRAINING_URI: http://training-service:8083
+      MAAS_GATEWAY_PIPELINE_URI: http://pipeline-service:8095
+      MAAS_GATEWAY_TRAINING_WS_URI: ws://training-service:8083
+      MAAS_GATEWAY_ARTIFACT_URI: http://artifact-service:8084
+      MAAS_GATEWAY_SERVING_URI: http://serving-service:8085
+      MAAS_GATEWAY_SPEECH_URI: http://speech-service:8093
+      MAAS_GATEWAY_TRANSLATION_URI: http://translation-service:8010
+      MAAS_GATEWAY_SERVING_WS_URI: ws://serving-service:8085
+      MAAS_GATEWAY_EVAL_URI: http://eval-service:8086
+      MAAS_GATEWAY_COMPRESS_URI: http://compress-service:8087
+      MAAS_GATEWAY_COMPRESS_WS_URI: ws://compress-service:8087
+      MAAS_GATEWAY_ASSISTANT_URI: http://assistant-service:8089
+      MAAS_GATEWAY_CHAT_URI: http://chat-service:8094
+      MAAS_GATEWAY_ADMIN_URI: http://admin-service:8090
+      GATEWAY_STATIC_ROLE: ${GATEWAY_STATIC_ROLE:-PLATFORM_ADMIN}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-nacos}
+      REDIS_HOST: redis
+      MAAS_INTERNAL_TOKEN: ${MAAS_INTERNAL_TOKEN:-}
+      GATEWAY_AUTH_ENABLED: ${GATEWAY_AUTH_ENABLED:-true}
+      GATEWAY_AUTH_ACCESS_TTL_SECONDS: ${GATEWAY_AUTH_ACCESS_TTL_SECONDS:-1800}
+      GATEWAY_AUTH_IDLE_SECONDS: ${GATEWAY_AUTH_IDLE_SECONDS:-1800}
+      GATEWAY_AUTH_ABSOLUTE_SECONDS: ${GATEWAY_AUTH_ABSOLUTE_SECONDS:-43200}
+      GATEWAY_AUTH_REMEMBER_SECONDS: ${GATEWAY_AUTH_REMEMBER_SECONDS:-604800}
+      GATEWAY_AUTH_COOKIE_SECURE: ${GATEWAY_AUTH_COOKIE_SECURE:-false}
+      GATEWAY_AUTH_COOKIE_SAME_SITE: ${GATEWAY_AUTH_COOKIE_SAME_SITE:-Lax}
+      GATEWAY_JWT_SECRET: ${GATEWAY_JWT_SECRET:-maas-gateway-secret-please-change-32bytes}
+      GATEWAY_USER: ${GATEWAY_USER:-admin}
+      GATEWAY_PASSWORD: ${GATEWAY_PASSWORD:-}
+      GATEWAY_RATELIMIT_ENABLED: ${GATEWAY_RATELIMIT_ENABLED:-true}
+      GATEWAY_RATELIMIT_EXCLUDE_PATHS: ${GATEWAY_RATELIMIT_EXCLUDE_PATHS:-/ws/,/actuator,/internal}
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}                             # 时区（默认上海；可用 TZ 覆盖）
+    ports:
+      - "18080:8080"                       # 统一入口（原 8080）
+    depends_on:
+      nacos:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      model-service:
+        condition: service_healthy
+      dataset-service:
+        condition: service_healthy
+      training-service:
+        condition: service_healthy
+      compress-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 20s

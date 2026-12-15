@@ -1,0 +1,84 @@
+# compress-service 配置（M0）
+server:
+  port: 8087                      # 服务端口；经网关统一入口访问
+
+spring:
+  application:
+    name: compress-service
+  cloud:
+    nacos:
+      discovery:
+        enabled: ${NACOS_ENABLED:false}       # 服务发现（默认关闭；部署开启）
+        server-addr: ${NACOS_ADDR:localhost:8848}
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/maas?currentSchema=compress&stringtype=unspecified}
+    username: ${DB_USER:maas}
+    password: ${DB_PASSWORD:maas}
+    driver-class-name: org.postgresql.Driver
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+    schemas: compress
+    default-schema: compress
+    create-schemas: true
+  jackson:
+    time-zone: ${MAAS_TZ:Asia/Shanghai}
+    default-property-inclusion: non_null
+
+mybatis-plus:
+  global-config:
+    banner: false
+    db-config:
+      id-type: assign_id
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+  configuration:
+    map-underscore-to-camel-case: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+# 端到端调试日志（压缩任务 hub-lite 链路）
+# 日志：默认 INFO（排障用 LOGGING_LEVEL_COM_MAAS=DEBUG）
+logging:
+  level:
+    com.maas: INFO
+
+maas:
+  internal-token: ${MAAS_INTERNAL_TOKEN:}
+  compression:
+    plan:
+      enabled: ${MAAS_COMPRESSION_PLAN_ENABLED:true}
+      executor:
+        enabled: ${MAAS_COMPRESSION_PLAN_EXECUTOR_ENABLED:false}
+        max-parallel: ${MAAS_COMPRESSION_PLAN_MAX_PARALLEL:1}
+  services:
+    admin-uri: ${ADMIN_URI:http://localhost:8090}             # 模板操作审计
+    artifact-uri: ${ARTIFACT_URI:http://localhost:8084}     # 读源制品 + 登记压缩产物
+    base-model-uri: ${BASE_MODEL_URI:http://localhost:8081} # 源基模引用校验
+    dataset-uri: ${DATASET_URI:http://localhost:8082}       # 校准集引用校验
+    eval-uri: ${EVAL_URI:http://localhost:8086}             # EVALUATE 步骤查询评测任务
+    serving-uri: ${SERVING_URI:http://localhost:8085}       # EVALUATE 预检推理实例
+  minio:
+    endpoint: ${MINIO_ENDPOINT:http://localhost:9000}     # 存储治理扫描
+    access-key: ${MINIO_ACCESS_KEY:minioadmin}
+    secret-key: ${MINIO_SECRET_KEY:minioadmin}
+    secure: false
+    bucket: ${ARTIFACT_BUCKET:maas-artifacts}
+  storage:
+    artifact-bucket: ${ARTIFACT_BUCKET:maas-artifacts}     # 压缩产物桶
+    artifact-prefix: compress                             # 压缩产物键前缀
+  runtime:
+    auth-token: ${MAAS_BOOTSTRAP_TOKEN:dev-bootstrap-token}
+    heartbeat-timeout-seconds: 90
+    heartbeat-interval-seconds: 30
+    auth-timeout-seconds: 10
+    default-timeout-seconds: 86400

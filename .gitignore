@@ -1,0 +1,73 @@
+# Java / Maven
+target/
+*.class
+*.jar
+*.war
+!.mvn/wrapper/*.jar
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+.env.local
+.env.*.local
+*.pem
+*.key
+credentials.json
+
+# 模型权重 / 训练产物
+*.bin
+*.safetensors
+*.gguf
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.h5
+models/
+checkpoints/
+
+# Docker 持久化数据（生产 bind 目录）
+deploy/docker-compose/docker_data/
+
+# 本地进程日志
+nohup.out
+*.log
+
+# 前端 / 构建产物
+node_modules/
+
+# 内置 registry TLS 证书（本地生成，勿提交）
+deploy/docker-compose/registry/certs/
+
+# 本地私有材料
+/private/
+
+# 临时产物
+/tmp/
+tmp/opencode/
+maas-web/tmp/
+
+# 离线发布包（本地生成，含大 tar）
+deploy/offline/release-*/
+
+# 公开发布暂存目录（含未脱敏副本，禁止提交）
+release/stage/

@@ -1,0 +1,920 @@
+# =============================================================
+# 运行时（runtime）—— Ollama 引擎 + 5 个 Python 运行时
+#   - 由根级 docker-compose.yml（单机聚合）或 runtime/docker-compose.yml（分离部署）include
+#   - 运行时为 WS 出站客户端，不依赖 Nacos/Redis；仅需可达管理面的网关(WS)与 MinIO(S3)
+#   - 单机模式：MANAGEMENT_HOST/MANAGEMENT_WS_PORT/MANAGEMENT_S3_PORT 用默认值（服务名）
+#   - 分离模式：在 runtime/.env 指向管理面宿主 IP 与宿主端口（18080 / 19000）
+#   - 仅 model-ollama-worker 暴露宿主机端口 18000（原 8000）
+#
+# 健康探针策略（简要；本文件仅 inference-worker 落地 healthcheck，其余为约定）：
+#   - inference-worker: liveness(/healthz/live) + readiness(/healthz/ready) + startup(/healthz/startup, 300s)
+#   - model-ollama-worker: liveness + readiness(/healthz)
+#   - model-puller:     仅 liveness（任务型，无常驻 HTTP 服务）
+#   - model-trainer:    liveness + startup(300s)
+#   - model-compressor: 仅 liveness（任务型）
+#   - dataset-importer: 仅 liveness（任务型）
+# =============================================================
+
+x-runtime-healthcheck: &runtime-healthcheck
+  test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8001/healthz/live',timeout=2).status==200 else 1)"]
+  interval: 15s
+  timeout: 3s
+  start_period: 30s
+  retries: 3
+
+x-server-healthcheck: &server-healthcheck
+  test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8001/healthz/live',timeout=2).status==200 else 1)"]
+  interval: 15s
+  timeout: 3s
+  start_period: 30s
+  retries: 3
+
+x-worker-healthcheck: &worker-healthcheck
+  test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz/live',timeout=2).status==200 else 1)"]
+  interval: 15s
+  timeout: 3s
+  start_period: 30s
+  retries: 3
+
+x-host-gateway: &host-gateway
+  - "host.docker.internal:host-gateway"
+
+services:
+
+  # ---------- Ollama 推理引擎（GPU 透传见 docker-compose.gpu.yml） ----------
+  ollama:
+    image: ${OLLAMA_IMAGE:-ollama/ollama:latest}
+    container_name: maas-ollama
+    environment:
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}
+      OLLAMA_MAX_LOADED_MODELS: "1"
+      OLLAMA_KEEP_ALIVE: "5m"
+    volumes:
+      - maas-ollama:/root/.ollama
+      - /usr/share/zoneinfo:/usr/share/zoneinfo:ro     # 镜像无 tzdata 时使用宿主时区库
+    networks:
+      - maas-ollama-net
+    restart: unless-stopped
+
+  # ---------- 模型拉取运行时（HF → MinIO，WS 上报进度） ----------
+  model-puller:
+    extra_hosts: *host-gateway
+    build:
+      context: ../../..
+      dockerfile: runtimes/model-puller/Dockerfile
+      args:
+        BASE_IMAGE: ${MAAS_BASE_IMAGE:-maas/flavor/cpu:latest}
+        INSTALL_MODELSCOPE: ${INSTALL_MODELSCOPE:-true}
+    image: ${MAAS_PULLER_IMAGE:-maas/model-puller:${MAAS_RELEASE_TAG:?未设置 MAAS_RELEASE_TAG}}
+    container_name: maas-model-puller
+    mem_limit: 2g
+    memswap_limit: 2g
+    labels:
+      maas.managed: "true"
+      maas.builtin: "true"
+      maas.role: "model-puller"
+      maas.component_id: "platform:model-puller"
+    environment:
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}      # 时区（默认上海；可用 TZ 覆盖）
+      MAAS_HUB_URL: ws://${MANAGEMENT_HOST:-${MAAS_HOST_IP:-maas-gateway}}:${MANAGEMENT_WS_PORT:-18080}/ws/runtime
+      MAAS_BOOTSTRAP_TOKEN: ${MAAS_BOOTSTRAP_TOKEN:-dev-bootstrap-token}
+      MAAS_NODE_ID: ${MAAS_NODE_ID:-model-puller-1}
+      MAAS_TENANT_ID: "0"
+      MAAS_ADMIN_URL: ${MAAS_ADMIN_URL:-http://${MANAGEMENT_HOST:-${MAAS_HOST_IP:-admin-service}}:8090}  # 平台设置来源
+      MAAS_MINIO_ENDPOINT: ${MANAGEMENT_HOST:-${MAAS_HOST_IP:-minio}}:${MANAGEMENT_S3_PORT:-19000}
+      MAAS_MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MAAS_MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
+      MAAS_MINIO_SECURE: "false"
+      MAAS_MINIO_BUCKET: ${MINIO_BUCKET:-maas-models}
+      MAAS_HF_ENDPOINT: ${HF_ENDPOINT:-https://hf-mirror.com}
+      MAAS_HF_TOKEN: ${HF_TOKEN:-}
+      MAAS_MODELSCOPE_ENDPOINT: ${MODELSCOPE_ENDPOINT:-https://modelscope.cn}  # ModelScope 端点
+      MAAS_MODELSCOPE_CACHE: ${MODELSCOPE_CACHE:-/data/modelscope}              # MS 缓存目录
+      MAAS_MODELSCOPE_OFFLINE: ${MODELSCOPE_OFFLINE:-false}                     # 离线模式
+      MAAS_MS_TOKEN: ${MODELSCOPE_TOKEN:-}                                      # 默认 MS token（可空）
+      MAAS_DRY_RUN: ${PULLER_DRY_RUN:-false}                                    # true=仅校验不下载
+      MAAS_STAGING_DIR: /data/staging
+      MAAS_MAX_PARALLEL_FILES: "4"
+    volumes:
+      - maas-puller-staging:/data/staging
+      - maas-modelscope-cache:/data/modelscope
+    restart: unless-stopped
+    healthcheck: *runtime-healthcheck
+
+  # ---------- 基模收尾扫描运行时（变体识别/校验/元数据 → 报告） ----------
+  model-scanner:
+    extra_hosts: *host-gateway
+    build:
+      context: ../../..
+      dockerfile: runtimes/model-scanner/Dockerfile
+      args:
+        BASE_IMAGE: ${MAAS_BASE_IMAGE:-maas/flavor/cpu:latest}
+    image: ${MAAS_MODEL_SCANNER_IMAGE:-maas/model-scanner:${MAAS_RELEASE_TAG:?未设置 MAAS_RELEASE_TAG}}
+    container_name: maas-model-scanner
+    labels:
+      maas.managed: "true"
+      maas.builtin: "true"
+      maas.role: "model-scanner"
+      maas.component_id: "platform:model-scanner"
+    environment:
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}      # 时区（默认上海；可用 TZ 覆盖）
+      MAAS_HUB_URL: ws://${MANAGEMENT_HOST:-${MAAS_HOST_IP:-maas-gateway}}:${MANAGEMENT_WS_PORT:-18080}/ws/runtime
+      MAAS_BOOTSTRAP_TOKEN: ${MAAS_BOOTSTRAP_TOKEN:-dev-bootstrap-token}
+      MAAS_NODE_ID: ${SCANNER_NODE_ID:-model-scanner-1}
+      MAAS_TENANT_ID: "0"
+      MAAS_MINIO_ENDPOINT: ${MANAGEMENT_HOST:-${MAAS_HOST_IP:-minio}}:${MANAGEMENT_S3_PORT:-19000}
+      MAAS_MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MAAS_MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
+      MAAS_MINIO_SECURE: "false"
+      MAAS_MINIO_BUCKET: ${MINIO_BUCKET:-maas-models}
+      MAAS_STAGING_DIR: /data/scanner
+      MAAS_HASH_MAX_BYTES: "67108864"
+      MAAS_CLAMAV_ENABLED: ${CLAMAV_ENABLED:-true}      # 默认启用 ClamAV 扫描（clamd 沙箱）
+      MAAS_CLAMAV_MODE: ${CLAMAV_MODE:-clamd}            # none/inprocess/clamd（clamd=沙箱）
+      MAAS_CLAMAV_SOCKET: /run/clamav/clamd.sock         # 连接 clamd 守护进程
+      MAAS_CLAMAV_CLAMDSCAN_BIN: clamdscan
+      MAAS_ONNX_CHECK_STRICT: ${ONNX_CHECK_STRICT:-false}  # true=算子/opset 未注册也判失败
+      MAAS_MALWARE_PROBE_MEM_MB: ${MALWARE_PROBE_MEM_MB:-0}                      # 外部恶意扫描子进程内存上限（MiB；0=按 容器内存-预留 自动）
+      MAAS_MALWARE_MEMORY_RESERVE_MB: ${MALWARE_MEMORY_RESERVE_MB:-512}          # 深度扫描阈值预留（MiB；阈值=容器内存-预留）
+      MAAS_PROVENANCE_KIT_ENABLED: ${PROVENANCE_ENABLED:-false}   # 是否调用 provenance sidecar
+      MAAS_PROVENANCE_URL: ${PROVENANCE_URL:-http://model-provenance:8097}
+      MAAS_PROVENANCE_MODE: ${PROVENANCE_MODE:-metadata}          # metadata/weights
+    volumes:
+      - maas-scanner-staging:/data/scanner
+      - maas-clamav-run:/run/clamav                      # 与 clamd sidecar 共享 socket
+    depends_on:
+      security-clamd:
+        condition: service_healthy
+    # 资源隔离：单次扫描（含 ONNX 深度校验子进程）不得拖垮宿主机
+    mem_limit: ${SCANNER_MEM_LIMIT:-8g}
+    memswap_limit: ${SCANNER_MEM_LIMIT:-8g}
+    cpus: ${SCANNER_CPUS:-2.0}
+    pids_limit: ${SCANNER_PIDS_LIMIT:-256}
+    restart: unless-stopped
+    healthcheck: *runtime-healthcheck
+
+  # ---------- provenance sidecar（血缘识别；默认不启动，profile=provenance） ----------
+  model-provenance:
+    extra_hosts: *host-gateway
+    build:
+      context: ../../..
+      dockerfile: runtimes/provenance/Dockerfile.fast
+      args:
+        BASE_IMAGE: ${PROVENANCE_BASE_IMAGE:-registry.example.com:15000/public/base/runtime/python-torch:3.12-2.4.0-cpu}
+        INSTALL_PROVENANCE: ${INSTALL_PROVENANCE:-true}
+    image: maas/model-provenance:${MAAS_RELEASE_TAG:?未设置 MAAS_RELEASE_TAG}
+    container_name: maas-model-provenance
+    profiles: ["provenance"]
+    environment:
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}
+      MAAS_PORT: "8097"
+      MAAS_DEFAULT_MODE: ${PROVENANCE_MODE:-metadata}
+      MAAS_MINIO_ENDPOINT: ${MANAGEMENT_HOST:-${MAAS_HOST_IP:-minio}}:${MANAGEMENT_S3_PORT:-19000}
+      MAAS_MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MAAS_MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
+      MAAS_MINIO_SECURE: "false"
+      MAAS_MINIO_BUCKET: ${MINIO_BUCKET:-maas-models}
+      MAAS_DB_ROOT: /data/provenance-db
+      MAAS_CACHE_DIR: /data/provenance-cache
+    volumes:
+      - maas-provenance-work:/data/provenance
+      - maas-provenance-cache:/data/provenance-cache
+      - maas-provenance-db:/data/provenance-db          # 离线 deep-signal 指纹
+    restart: unless-stopped
+
+  # ---------- ClamAV 隔离守护进程（沙箱；默认随栈启动） ----------
+  # 断网 + 只读根 + 去能力；镜像构建期已内置病毒库（离线）。
+  security-clamd:
+    build:
+      context: ../../..
+      dockerfile: deploy/clamav/Dockerfile
+    image: ${MAAS_CLAMAV_IMAGE:-maas/security-clamd:${MAAS_RELEASE_TAG:?未设置 MAAS_RELEASE_TAG}}
+    container_name: maas-security-clamd
+    entrypoint: []
+    command: ["clamd", "--foreground"]
+    user: "0:0"                     # 以 root 绑定共享卷 socket（容器内已断网/只读/去能力）
+    labels:
+      maas.managed: "true"
+      maas.builtin: "true"
+      maas.role: "security-clamd"
+      maas.component_id: "platform:security-clamd"
+    network_mode: "none"           # 断网沙箱
+    read_only: true
+    cap_drop: ["ALL"]
+    # 入口需 chown/降权（官方镜像以 root 启动后 gosu 到 clamav）
+    cap_add: ["CHOWN", "SETUID", "SETGID", "DAC_OVERRIDE"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp
+      - /run
+      - /var/lock
+      - /var/log/clamav
+    environment:
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}
+      CLAMAV_NO_FRESHCLAMD: "true"
+    volumes:
+      - maas-clamav-run:/run/clamav
+      - maas-clamav-db:/var/lib/clamav
+    healthcheck:
+      test: ["CMD-SHELL", "clamdcheck.sh || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    restart: unless-stopped
+
+  # ---------- 训练运行时（M0 dry-run；真实 GPU 训练待实现） ----------
+  model-trainer:
+    extra_hosts: *host-gateway
+    build:
+      context: ../../..
+      dockerfile: runtimes/model-trainer/Dockerfile
+      args:
+        BASE_IMAGE: ${TRAINER_BASE_IMAGE:-maas/flavor/cpu:latest}
+        INSTALL_TRAIN_DEPS: ${INSTALL_TRAIN_DEPS:-false}
+        TORCH_INDEX_URL: ${TORCH_INDEX_URL:-}
+    image: ${TRAINER_IMAGE:-maas/model-trainer:${MAAS_RELEASE_TAG:?未设置 MAAS_RELEASE_TAG}}
+    container_name: maas-model-trainer
+    labels:
+      maas.managed: "true"
+      maas.builtin: "true"
+      maas.role: "model-trainer"
+      maas.component_id: "platform:model-trainer"
+    environment:
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}      # 时区（默认上海；可用 TZ 覆盖）
+      MAAS_HUB_URL: ws://${MANAGEMENT_HOST:-${MAAS_HOST_IP:-maas-gateway}}:${MANAGEMENT_WS_PORT:-18080}/ws/training
+      MAAS_BOOTSTRAP_TOKEN: ${MAAS_BOOTSTRAP_TOKEN:-dev-bootstrap-token}
+      MAAS_INTERNAL_TOKEN: ${MAAS_INTERNAL_TOKEN:-dev-internal-token}
+      MAAS_GPU_LEASE_ENABLED: ${MAAS_TRAINER_GPU_LEASE_ENABLED:-true}
+      MAAS_GPU_GOVERNOR_URI: ${MAAS_GPU_GOVERNOR_URI:-http://maas-gateway:8080}
+      MAAS_GPU_LEASE_MAX_WAIT_MS: ${MAAS_GPU_LEASE_MAX_WAIT_MS:-300000}
+      MAAS_GPU_LEASE_POLL_MS: ${MAAS_GPU_LEASE_POLL_MS:-2000}
+      MAAS_GPU_LEASE_TTL_S: ${MAAS_GPU_LEASE_TTL_S:-600}
+      MAAS_GPU_LEASE_HEARTBEAT_S: ${MAAS_GPU_LEASE_HEARTBEAT_S:-60}
+      MAAS_GPU_BASE_MB: ${MAAS_TRAINER_GPU_BASE_MB:-512}
+      MAAS_GPU_PER_CARD_MB: ${MAAS_TRAINER_GPU_PER_CARD_MB:-0}
+      MAAS_QOS_ENABLED: ${MAAS_TRAINER_QOS_ENABLED:-true}
+      MAAS_QOS_URI: ${MAAS_QOS_URI:-${MAAS_GPU_GOVERNOR_URI:-http://maas-gateway:8080}}
+      MAAS_QOS_ADMISSION_MAX_WAIT_S: ${MAAS_QOS_ADMISSION_MAX_WAIT_S:-300}
+      MAAS_QOS_PRIORITY: ${MAAS_QOS_PRIORITY:-40}
+      MAAS_QOS_TTL_S: ${MAAS_QOS_TTL_S:-600}
+      MAAS_QOS_HEARTBEAT_S: ${MAAS_QOS_HEARTBEAT_S:-60}
+      MAAS_QOS_PREEMPT_ENABLED: ${MAAS_TRAINER_QOS_PREEMPT_ENABLED:-false}
+      MAAS_QOS_PREEMPT_MIN_DEMAND_S: ${MAAS_QOS_PREEMPT_MIN_DEMAND_S:-15}
+      MAAS_NODE_ID: ${MAAS_TRAINER_NODE_ID:-model-trainer-1}
+      MAAS_TENANT_ID: "0"
+      MAAS_ADMIN_URL: ${MAAS_ADMIN_URL:-http://${MANAGEMENT_HOST:-${MAAS_HOST_IP:-admin-service}}:8090}  # 平台设置来源
+      MAAS_MINIO_ENDPOINT: ${MANAGEMENT_HOST:-${MAAS_HOST_IP:-minio}}:${MANAGEMENT_S3_PORT:-19000}
+      MAAS_MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MAAS_MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
+      MAAS_MINIO_SECURE: "false"
+      MAAS_DRY_RUN: "true"
+      MAAS_DRY_RUN_STEPS: "5"
+      MAAS_DRY_RUN_STEP_SECONDS: "0.5"
+      MAAS_TRAIN_MAX_SAMPLES: ${TRAIN_MAX_SAMPLES:-0}   # 训练样本上限（0=全部；CPU 冒烟可设小值）
+      MAAS_TRAIN_CKPT_EVERY_STEPS: ${TRAIN_CKPT_EVERY_STEPS:-0}   # 每 N 步保存检查点（0=禁用）
+      MAAS_TRAIN_CKPT_EVERY_EPOCHS: ${TRAIN_CKPT_EVERY_EPOCHS:-0} # 每 M epoch 保存检查点
+      MAAS_TRAIN_CKPT_KEEP: ${TRAIN_CKPT_KEEP:-3}                 # 远程保留最近 K 个检查点
+    restart: unless-stopped
+    healthcheck: *runtime-healthcheck
+
+  # ---------- Ollama worker（WS 控制桥 + OpenAI 兼容 HTTP，后端 Ollama） ----------
+  # 运行时身份 model-ollama-worker。
+  model-ollama-worker:
+    extra_hosts: *host-gateway
+    build:
+      context: ../../..
+      dockerfile: runtimes/model-ollama-worker/Dockerfile
+      args:
+        BASE_IMAGE: ${SERVER_BASE_IMAGE:-maas/flavor/cpu:latest}
+        OLLAMA_IMAGE: ${OLLAMA_IMAGE:-ollama/ollama:latest}
+    image: ${MAAS_OLLAMA_WORKER_IMAGE:-maas/model-ollama-worker:${MAAS_RELEASE_TAG:?未设置 MAAS_RELEASE_TAG}}
+    container_name: maas-model-ollama-worker
+    mem_limit: 2g
+    memswap_limit: 2g
+    labels:
+      maas.managed: "true"
+      maas.builtin: "true"
+      maas.role: "model-ollama-worker"
+      maas.component_id: "platform:model-ollama-worker"
+    environment:
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}      # 时区（默认上海；可用 TZ 覆盖）
+      MAAS_HUB_URL: ws://${MANAGEMENT_HOST:-${MAAS_HOST_IP:-maas-gateway}}:${MANAGEMENT_WS_PORT:-18080}/ws/serving
+      MAAS_BOOTSTRAP_TOKEN: ${MAAS_BOOTSTRAP_TOKEN:-dev-bootstrap-token}
+      MAAS_INTERNAL_TOKEN: ${MAAS_INTERNAL_TOKEN:-dev-internal-token}
+      MAAS_GPU_LEASE_ENABLED: ${MAAS_OLLAMA_WORKER_GPU_LEASE_ENABLED:-true}
+      MAAS_GPU_NODE_ID: ${MAAS_GPU_NODE_ID:-}                # 目标 GPU 节点（空=自动）
+      MAAS_GPU_GOVERNOR_URI: ${MAAS_GPU_GOVERNOR_URI:-http://maas-gateway:8080}
+      MAAS_GPU_LEASE_MAX_WAIT_MS: ${MAAS_GPU_LEASE_MAX_WAIT_MS:-300000}
+      MAAS_GPU_ENDPOINT_MAX_WAIT_MS: ${MAAS_GPU_ENDPOINT_MAX_WAIT_MS:-0}
+      MAAS_GPU_LEASE_POLL_MS: ${MAAS_GPU_LEASE_POLL_MS:-2000}
+      MAAS_GPU_LEASE_TTL_S: ${MAAS_GPU_LEASE_TTL_S:-600}
+      MAAS_GPU_LEASE_HEARTBEAT_S: ${MAAS_GPU_LEASE_HEARTBEAT_S:-60}
+      MAAS_GPU_BASE_MB: ${MAAS_OLLAMA_WORKER_GPU_BASE_MB:-512}
+      MAAS_GPU_MODEL_MB: ${MAAS_OLLAMA_WORKER_GPU_MODEL_MB:-8192}
+      MAAS_NODE_ID: ${MAAS_OLLAMA_WORKER_NODE_ID:-model-ollama-worker-1}
+      MAAS_TENANT_ID: "0"
+      MAAS_MODE: ${MAAS_OLLAMA_WORKER_MODE:-real}
+      MAAS_OLLAMA_URL: http://ollama:11434
+      MAAS_OLLAMA_MODEL: ${MAAS_OLLAMA_MODEL:-qwen2.5:0.5b}
+      MAAS_OLLAMA_THINK: ${MAAS_OLLAMA_THINK:-false}
+      MAAS_OLLAMA_GUARD_ENABLED: ${MAAS_OLLAMA_GUARD_ENABLED:-true}
+      MAAS_OLLAMA_GUARD_INTERVAL_S: ${MAAS_OLLAMA_GUARD_INTERVAL_S:-30}
+      MAAS_OLLAMA_GUARD_GRACE_CHECKS: ${MAAS_OLLAMA_GUARD_GRACE_CHECKS:-2}
+      MAAS_OLLAMA_MAX_ACTIVE_ENDPOINTS: "1"
+      MAAS_OLLAMA_IDLE_TTL_S: ${MAAS_OLLAMA_IDLE_TTL_S:-300}
+      MAAS_GPU_TELEMETRY_ENABLED: ${MAAS_GPU_TELEMETRY_ENABLED:-true}
+      MAAS_GPU_STATS_INTERVAL_S: ${MAAS_GPU_STATS_INTERVAL_S:-60}
+      MAAS_MAX_NEW_TOKENS: "64"
+      MAAS_MODELS_CACHE: /data/models
+      MAAS_MODEL_CACHE_MAX_BYTES: ${MODEL_CACHE_MAX_BYTES:-214748364800}
+      MAAS_MODEL_CACHE_BASE_TTL_DAYS: ${MODEL_CACHE_BASE_TTL_DAYS:-30}
+      MAAS_MODEL_CACHE_ADAPTER_TTL_DAYS: ${MODEL_CACHE_ADAPTER_TTL_DAYS:-7}
+      MAAS_MODEL_CACHE_HIGH_WATERMARK: ${MODEL_CACHE_HIGH_WATERMARK:-85}
+      MAAS_MODEL_CACHE_LOW_WATERMARK: ${MODEL_CACHE_LOW_WATERMARK:-75}
+      MAAS_MODEL_CACHE_GC_INTERVAL_S: ${MODEL_CACHE_GC_INTERVAL_S:-21600}
+      MAAS_MODEL_CACHE_GC_ENABLED: ${MODEL_CACHE_GC_ENABLED:-true}
+      MAAS_MODEL_CACHE_LEASE_TTL_S: ${MODEL_CACHE_LEASE_TTL_S:-300}
+      MAAS_MODEL_CACHE_LEASE_HEARTBEAT_S: ${MODEL_CACHE_LEASE_HEARTBEAT_S:-60}
+      MAAS_MINIO_ENDPOINT: ${MANAGEMENT_HOST:-${MAAS_HOST_IP:-minio}}:${MANAGEMENT_S3_PORT:-19000}
+      MAAS_MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MAAS_MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
+      MAAS_MINIO_SECURE: "false"
+      MAAS_ADVERTISE_HOST: ${MAAS_ADVERTISE_HOST:-${MAAS_HOST_IP:-model-ollama-worker}}   # 分离部署改为算力节点 IP
+      MAAS_ADVERTISE_PORT: ${MAAS_ADVERTISE_PORT:-18000}   # 与宿主发布端口一致
+      MAAS_DEFAULT_PORT: "8000"
+    volumes:
+      - maas-model-cache:/data/models
+    ports:
+      - "18000:8000"                       # OpenAI 兼容 HTTP（原 8000）
+    networks:
+      - default
+      - maas-ollama-net
+    depends_on:
+      ollama:
+        condition: service_started
+    restart: unless-stopped
+    healthcheck: *server-healthcheck
+
+  # ---------- 推理运行时（vLLM / transformers+PEFT，OpenAI 兼容） ----------
+  model-inference-worker:
+    extra_hosts: *host-gateway
+    build:
+      context: ../../..
+      dockerfile: runtimes/inference-worker/Dockerfile
+      args:
+        BASE_IMAGE: ${INFER_BASE_IMAGE:-maas/flavor/cpu:latest}
+        INSTALL_INFER_DEPS: ${INSTALL_INFER_DEPS:-}
+    image: ${INFER_IMAGE:-maas/model-inference-worker:${MAAS_RELEASE_TAG:?未设置 MAAS_RELEASE_TAG}}
+    container_name: maas-model-inference-worker
+    labels:
+      maas.managed: "true"
+      maas.builtin: "true"
+      maas.role: "model-inference-worker"
+      maas.component_id: "platform:model-inference-worker"
+    environment:
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}      # 时区（默认上海；可用 TZ 覆盖）
+      MAAS_HUB_URL: ws://${MANAGEMENT_HOST:-${MAAS_HOST_IP:-maas-gateway}}:${MANAGEMENT_WS_PORT:-18080}/ws/serving
+      MAAS_BOOTSTRAP_TOKEN: ${MAAS_BOOTSTRAP_TOKEN:-dev-bootstrap-token}
+      MAAS_NODE_ID: ${MAAS_INFER_NODE_ID:-model-inference-worker-1}
+      MAAS_TENANT_ID: "0"
+      MAAS_BACKEND: ${INFER_BACKEND:-auto}
+      MAAS_DEVICE: ${INFER_DEVICE:-auto}
+      MAAS_PRECISION: ${INFER_PRECISION:-}
+      MAAS_DRY_RUN: ${INFER_DRY_RUN:-false}
+      MAAS_MAX_NEW_TOKENS: "256"
+      MAAS_MODELS_CACHE: /data/models
+      MAAS_MINIO_ENDPOINT: ${MANAGEMENT_HOST:-${MAAS_HOST_IP:-minio}}:${MANAGEMENT_S3_PORT:-19000}
+      MAAS_MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MAAS_MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
+      MAAS_MINIO_SECURE: "false"
+      MAAS_MODEL_CACHE_LEASE_TTL_S: ${MODEL_CACHE_LEASE_TTL_S:-300}
+      MAAS_MODEL_CACHE_LEASE_HEARTBEAT_S: ${MODEL_CACHE_LEASE_HEARTBEAT_S:-60}
+      MAAS_INTERNAL_TOKEN: ${MAAS_INTERNAL_TOKEN:-dev-internal-token}
+      MAAS_GPU_LEASE_ENABLED: ${MAAS_INFER_GPU_LEASE_ENABLED:-true}
+      MAAS_GPU_GOVERNOR_URI: ${MAAS_GPU_GOVERNOR_URI:-http://maas-gateway:8080}
+      MAAS_GPU_LEASE_MAX_WAIT_MS: ${MAAS_GPU_LEASE_MAX_WAIT_MS:-300000}
+      MAAS_GPU_LEASE_POLL_MS: ${MAAS_GPU_LEASE_POLL_MS:-2000}
+      MAAS_GPU_LEASE_TTL_S: ${MAAS_GPU_LEASE_TTL_S:-600}
+      MAAS_GPU_LEASE_HEARTBEAT_S: ${MAAS_GPU_LEASE_HEARTBEAT_S:-60}
+      MAAS_GPU_TELEMETRY_ENABLED: ${MAAS_GPU_TELEMETRY_ENABLED:-true}
+      MAAS_GPU_STATS_INTERVAL_S: ${MAAS_GPU_STATS_INTERVAL_S:-60}
+      MAAS_GPU_BASE_MB: ${MAAS_INFER_GPU_BASE_MB:-512}
+      MAAS_GPU_DEFAULT_MB: ${MAAS_INFER_GPU_DEFAULT_MB:-8192}
+      MAAS_GPU_QOS_ENABLED: ${MAAS_INFER_QOS_ENABLED:-true}
+      MAAS_GPU_QOS_URI: ${MAAS_GPU_QOS_URI:-${MAAS_GPU_GOVERNOR_URI:-http://maas-gateway:8080}}
+      MAAS_GPU_QOS_TTL_S: ${MAAS_GPU_QOS_TTL_S:-90}
+      MAAS_GPU_QOS_HEARTBEAT_S: ${MAAS_GPU_QOS_HEARTBEAT_S:-15}
+      MAAS_GPU_QOS_PRIORITY: ${MAAS_GPU_QOS_PRIORITY:-10}
+      MAAS_GPU_QOS_DEADLINE_MS: ${MAAS_GPU_QOS_DEADLINE_MS:-30000}
+      MAAS_ADVERTISE_HOST: ${MAAS_ADVERTISE_HOST:-${MAAS_HOST_IP:-model-inference-worker}}
+      MAAS_ADVERTISE_PORT: ${INFER_HTTP_PORT:-18010}   # 对外端口=宿主映射端口（容器内仍监听 8000）
+      MAAS_DEFAULT_PORT: "8000"
+    volumes:
+      - maas-model-cache:/data/models
+    ports:
+      - "${INFER_HTTP_PORT:-18010}:8000"   # OpenAI 兼容 HTTP（调试用）
+    logging:
+      driver: json-file
+      options:
+        max-size: "100m"
+        max-file: "5"
+    # 三层探活：liveness=/healthz/live；k8s 另配 readinessProbe=/healthz/ready、startupProbe=/healthz/startup
+    # start_period=300s 给基模下载留宽限，避免启动期被误杀
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz/live',timeout=2).status==200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 300s
+    restart: unless-stopped
+
+  # 可选第二推理 worker：同机不同端口，用于 2×AWQ 容量验证（profile inference2）
+  model-inference-worker-2:
+    extra_hosts: *host-gateway
+    profiles: ["inference2"]
+    build:
+      context: ../../..
+      dockerfile: runtimes/inference-worker/Dockerfile
+      args:
+        BASE_IMAGE: ${INFER_BASE_IMAGE:-maas/flavor/cpu:latest}
+        INSTALL_INFER_DEPS: ${INSTALL_INFER_DEPS:-}
+    image: ${INFER_IMAGE:-maas/model-inference-worker:${MAAS_RELEASE_TAG:?未设置 MAAS_RELEASE_TAG}}
+    container_name: maas-model-inference-worker-2
+    labels:
+      maas.managed: "true"
+      maas.builtin: "true"
+      maas.role: "model-inference-worker-2"
+      maas.component_id: "platform:model-inference-worker-2"
+    environment:
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}
+      MAAS_HUB_URL: ws://${MANAGEMENT_HOST:-${MAAS_HOST_IP:-maas-gateway}}:${MANAGEMENT_WS_PORT:-18080}/ws/serving
+      MAAS_BOOTSTRAP_TOKEN: ${MAAS_BOOTSTRAP_TOKEN:-dev-bootstrap-token}
+      MAAS_NODE_ID: ${MAAS_INFER2_NODE_ID:-model-inference-worker-2}
+      MAAS_TENANT_ID: "0"
+      MAAS_BACKEND: ${INFER_BACKEND:-auto}
+      MAAS_DEVICE: ${INFER_DEVICE:-auto}
+      MAAS_PRECISION: ${INFER_PRECISION:-}
+      MAAS_DRY_RUN: ${INFER_DRY_RUN:-false}
+      MAAS_MAX_NEW_TOKENS: "256"
+      MAAS_MODELS_CACHE: /data/models
+      MAAS_MINIO_ENDPOINT: ${MANAGEMENT_HOST:-${MAAS_HOST_IP:-minio}}:${MANAGEMENT_S3_PORT:-19000}
+      MAAS_MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MAAS_MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
+      MAAS_MINIO_SECURE: "false"
+      MAAS_MODEL_CACHE_LEASE_TTL_S: ${MODEL_CACHE_LEASE_TTL_S:-300}
+      MAAS_MODEL_CACHE_LEASE_HEARTBEAT_S: ${MODEL_CACHE_LEASE_HEARTBEAT_S:-60}
+      MAAS_INTERNAL_TOKEN: ${MAAS_INTERNAL_TOKEN:-dev-internal-token}
+      MAAS_GPU_LEASE_ENABLED: ${MAAS_INFER_GPU_LEASE_ENABLED:-true}
+      MAAS_GPU_GOVERNOR_URI: ${MAAS_GPU_GOVERNOR_URI:-http://maas-gateway:8080}
+      MAAS_GPU_LEASE_MAX_WAIT_MS: ${MAAS_GPU_LEASE_MAX_WAIT_MS:-300000}
+      MAAS_GPU_LEASE_POLL_MS: ${MAAS_GPU_LEASE_POLL_MS:-2000}
+      MAAS_GPU_LEASE_TTL_S: ${MAAS_GPU_LEASE_TTL_S:-600}
+      MAAS_GPU_LEASE_HEARTBEAT_S: ${MAAS_GPU_LEASE_HEARTBEAT_S:-60}
+      MAAS_GPU_TELEMETRY_ENABLED: ${MAAS_GPU_TELEMETRY_ENABLED:-true}
+      MAAS_GPU_STATS_INTERVAL_S: ${MAAS_GPU_STATS_INTERVAL_S:-60}
+      MAAS_GPU_BASE_MB: ${MAAS_INFER_GPU_BASE_MB:-512}
+      MAAS_GPU_DEFAULT_MB: ${MAAS_INFER_GPU_DEFAULT_MB:-8192}
+      MAAS_GPU_QOS_ENABLED: ${MAAS_INFER_QOS_ENABLED:-true}
+      MAAS_GPU_QOS_URI: ${MAAS_GPU_QOS_URI:-${MAAS_GPU_GOVERNOR_URI:-http://maas-gateway:8080}}
+      MAAS_GPU_QOS_TTL_S: ${MAAS_GPU_QOS_TTL_S:-90}
+      MAAS_GPU_QOS_HEARTBEAT_S: ${MAAS_GPU_QOS_HEARTBEAT_S:-15}
+      MAAS_GPU_QOS_PRIORITY: ${MAAS_GPU_QOS_PRIORITY:-10}
+      MAAS_GPU_QOS_DEADLINE_MS: ${MAAS_GPU_QOS_DEADLINE_MS:-30000}
+      MAAS_ADVERTISE_HOST: ${MAAS_ADVERTISE_HOST:-${MAAS_HOST_IP:-model-inference-worker-2}}
+      MAAS_ADVERTISE_PORT: ${INFER2_HTTP_PORT:-18011}
+      MAAS_DEFAULT_PORT: "8000"
+    volumes:
+      - maas-model-cache:/data/models
+    ports:
+      - "${INFER2_HTTP_PORT:-18011}:8000"
+    logging:
+      driver: json-file
+      options:
+        max-size: "100m"
+        max-file: "5"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz/live',timeout=2).status==200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 300s
+    restart: unless-stopped
+
+
+  # ---------- 文生图运行时（Diffusers SDXL；Step 2 骨架，默认不启动） ----------
+  imagegen-worker:
+    extra_hosts: *host-gateway
+    profiles: ["imagegen"]
+    build:
+      context: ../../..
+      dockerfile: runtimes/imagegen-worker/Dockerfile
+      args:
+        BASE_IMAGE: ${IMAGEGEN_BASE_IMAGE:-maas/flavor/cpu:latest}
+        INSTALL_IMAGEGEN_DEPS: ${INSTALL_IMAGEGEN_DEPS:-true}
+        INSTALL_TORCH: ${INSTALL_IMAGEGEN_TORCH:-true}
+    image: ${IMAGEGEN_IMAGE:-maas/imagegen-worker:${MAAS_RELEASE_TAG:?未设置 MAAS_RELEASE_TAG}}
+    container_name: maas-imagegen-worker
+    labels:
+      maas.managed: "true"
+      maas.builtin: "true"
+      maas.role: "imagegen-worker"
+      maas.component_id: "platform:imagegen-worker"
+    environment:
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}
+      MAAS_HUB_URL: ws://${MANAGEMENT_HOST:-${MAAS_HOST_IP:-maas-gateway}}:${MANAGEMENT_WS_PORT:-18080}/ws/serving
+      MAAS_BOOTSTRAP_TOKEN: ${MAAS_BOOTSTRAP_TOKEN:-dev-bootstrap-token}
+      MAAS_INTERNAL_TOKEN: ${MAAS_INTERNAL_TOKEN:-dev-internal-token}
+      MAAS_NODE_ID: ${MAAS_IMAGEGEN_NODE_ID:-imagegen-worker-1}
+      MAAS_TENANT_ID: "0"
+      MAAS_IMAGEGEN_BACKEND: ${IMAGEGEN_BACKEND:-diffusers}
+      MAAS_IMAGEGEN_DEVICE: ${IMAGEGEN_DEVICE:-auto}
+      MAAS_IMAGEGEN_DTYPE: ${IMAGEGEN_DTYPE:-auto}
+      MAAS_IMAGEGEN_MAX_RESOLUTION: ${IMAGEGEN_MAX_RESOLUTION:-1024}
+      MAAS_IMAGEGEN_LOCAL_FILES_ONLY: ${MAAS_IMAGEGEN_LOCAL_FILES_ONLY:-true}
+      MAAS_IMAGEGEN_IDLE_TTL_S: ${IMAGEGEN_IDLE_TTL_S:-180}
+      MAAS_IMAGEGEN_STAGED_QWEN: ${IMAGEGEN_STAGED_QWEN:-false}
+      MAAS_IMAGEGEN_STAGED_Z_IMAGE: ${IMAGEGEN_STAGED_Z_IMAGE:-false}
+      MAAS_IMAGEGEN_STAGED_Z_PEAK_MB: ${IMAGEGEN_STAGED_Z_PEAK_MB:-13312}
+      MAAS_IMAGEGEN_QWEN_CPU_OFFLOAD: ${IMAGEGEN_QWEN_CPU_OFFLOAD:-false}
+      MAAS_IMAGEGEN_STAGED_QWEN_PEAK_MB: ${IMAGEGEN_STAGED_QWEN_PEAK_MB:-40960}
+      MAAS_IMAGEGEN_STAGED_QWEN_LONG_PEAK_MB: ${IMAGEGEN_STAGED_QWEN_LONG_PEAK_MB:-45056}
+      MAAS_IMAGEGEN_GPU_HEADROOM_MB: ${IMAGEGEN_GPU_HEADROOM_MB:-4096}
+      MAAS_IMAGEGEN_LONG_PROMPT_TOKENS: ${IMAGEGEN_LONG_PROMPT_TOKENS:-1024}
+      MAAS_IMAGEGEN_LONG_RESOLUTION_PIXELS: ${IMAGEGEN_LONG_RESOLUTION_PIXELS:-262144}
+      MAAS_IMAGEGEN_LONG_STEPS: ${IMAGEGEN_LONG_STEPS:-4}
+      MAAS_IMAGEGEN_GPU_LEASE_ENABLED: ${IMAGEGEN_GPU_LEASE_ENABLED:-true}
+      GPU_LEASE_HTTP_TIMEOUT_S: ${GPU_LEASE_HTTP_TIMEOUT_S:-60}
+      MAAS_IMAGEGEN_GPU_GOVERNOR_URI: ${IMAGEGEN_GPU_GOVERNOR_URI:-http://maas-gateway:8080}
+      MAAS_IMAGEGEN_GPU_LEASE_MAX_WAIT_MS: ${IMAGEGEN_GPU_LEASE_MAX_WAIT_MS:-300000}
+      MAAS_IMAGEGEN_GPU_LEASE_POLL_MS: ${IMAGEGEN_GPU_LEASE_POLL_MS:-2000}
+      MAAS_IMAGEGEN_GPU_LEASE_TTL_S: ${IMAGEGEN_GPU_LEASE_TTL_S:-600}
+      MAAS_IMAGEGEN_GPU_LEASE_HEARTBEAT_S: ${IMAGEGEN_GPU_LEASE_HEARTBEAT_S:-60}
+      MAAS_IMAGEGEN_QOS_ENABLED: ${IMAGEGEN_QOS_ENABLED:-true}
+      MAAS_IMAGEGEN_QOS_URI: ${IMAGEGEN_QOS_URI:-http://maas-gateway:8080}
+      MAAS_IMAGEGEN_QOS_YIELD_MAX_S: ${IMAGEGEN_QOS_YIELD_MAX_S:-120}
+      MAAS_IMAGEGEN_QOS_YIELD_BUDGET_S: ${IMAGEGEN_QOS_YIELD_BUDGET_S:-180}
+      MAAS_IMAGEGEN_QOS_YIELD_WINDOW_S: ${IMAGEGEN_QOS_YIELD_WINDOW_S:-900}
+      MAAS_IMAGEGEN_QOS_YIELD_COOLDOWN_S: ${IMAGEGEN_QOS_YIELD_COOLDOWN_S:-60}
+      MAAS_IMAGEGEN_QOS_MIN_QUANTUM_STEPS: ${IMAGEGEN_QOS_MIN_QUANTUM_STEPS:-5}
+      MAAS_IMAGEGEN_QOS_POLL_S: ${IMAGEGEN_QOS_POLL_S:-0.5}
+      MAAS_GPU_TELEMETRY_ENABLED: ${MAAS_GPU_TELEMETRY_ENABLED:-true}
+      MAAS_GPU_STATS_INTERVAL_S: ${MAAS_GPU_STATS_INTERVAL_S:-60}
+      MAAS_IMAGEGEN_MEMORY_GUARD_ENABLED: ${IMAGEGEN_MEMORY_GUARD_ENABLED:-false}
+      MAAS_IMAGEGEN_HOST_MEMORY_FACTOR: ${IMAGEGEN_HOST_MEMORY_FACTOR:-1.15}
+      MAAS_IMAGEGEN_HOST_MEMORY_RESERVE_MB: ${IMAGEGEN_HOST_MEMORY_RESERVE_MB:-4096}
+      MAAS_IMAGEGEN_CGROUP_MEMORY_RESERVE_MB: ${IMAGEGEN_CGROUP_MEMORY_RESERVE_MB:-4096}
+      MAAS_MODELS_CACHE: /data/models
+      MAAS_MODEL_CACHE_MAX_BYTES: ${MODEL_CACHE_MAX_BYTES:-214748364800}
+      MAAS_MODEL_CACHE_BASE_TTL_DAYS: ${MODEL_CACHE_BASE_TTL_DAYS:-30}
+      MAAS_MODEL_CACHE_ADAPTER_TTL_DAYS: ${MODEL_CACHE_ADAPTER_TTL_DAYS:-7}
+      MAAS_MODEL_CACHE_HIGH_WATERMARK: ${MODEL_CACHE_HIGH_WATERMARK:-85}
+      MAAS_MODEL_CACHE_LOW_WATERMARK: ${MODEL_CACHE_LOW_WATERMARK:-75}
+      MAAS_MODEL_CACHE_GC_INTERVAL_S: ${MODEL_CACHE_GC_INTERVAL_S:-21600}
+      MAAS_MODEL_CACHE_LEASE_TTL_S: ${MODEL_CACHE_LEASE_TTL_S:-300}
+      MAAS_MODEL_CACHE_LEASE_HEARTBEAT_S: ${MODEL_CACHE_LEASE_HEARTBEAT_S:-60}
+      MAAS_MINIO_ENDPOINT: ${MANAGEMENT_HOST:-${MAAS_HOST_IP:-minio}}:${MANAGEMENT_S3_PORT:-19000}
+      MAAS_MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MAAS_MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
+      MAAS_MINIO_SECURE: "false"
+      MAAS_IMAGEGEN_OUTPUT_BUCKET: ${IMAGEGEN_OUTPUT_BUCKET:-maas-app}
+      MAAS_IMAGEGEN_NSFW: ${IMAGEGEN_NSFW:-false}
+      MAAS_IMAGEGEN_NSFW_MODEL_URI: ${IMAGEGEN_NSFW_MODEL_URI:-}
+      MAAS_IMAGEGEN_NSFW_MODEL_DIGEST: ${IMAGEGEN_NSFW_MODEL_DIGEST:-}
+      MAAS_IMAGEGEN_NSFW_THRESHOLD: ${IMAGEGEN_NSFW_THRESHOLD:-0.85}
+    volumes:
+      - maas-model-cache:/data/models
+    mem_limit: ${IMAGEGEN_MEM_LIMIT:-32g}
+    memswap_limit: ${IMAGEGEN_MEM_LIMIT:-32g}
+    restart: unless-stopped
+
+  # ---------- 节点代理（环境采集 + GPU + Docker 组件编排；M3） ----------
+  node-agent:
+    extra_hosts: *host-gateway
+    build:
+      context: ../../..
+      dockerfile: runtimes/node-agent/Dockerfile
+      args:
+        BASE_IMAGE: ${NODE_AGENT_BASE_IMAGE:-maas/flavor/cpu:latest}
+    image: ${MAAS_AGENT_IMAGE:?未设置 MAAS_AGENT_IMAGE（期望 node-agent 镜像）}
+    container_name: maas-node-agent
+    mem_limit: 512m
+    memswap_limit: 512m
+    profiles: ["node-agent"]              # 默认不启动；独立计算节点用 install-node-agent.sh 或 --profile node-agent
+    environment:
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}
+      MAAS_TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}       # 组件容器默认时区（组件 env.TZ 可覆盖）
+      MAAS_HUB_URL: ws://${MANAGEMENT_HOST:-${MAAS_HOST_IP:-maas-gateway}}:${MANAGEMENT_WS_PORT:-18080}/ws/node-agent
+      MAAS_BOOTSTRAP_TOKEN: ${MAAS_BOOTSTRAP_TOKEN:-dev-bootstrap-token}
+      MAAS_NODE_ID: ${MAAS_NODE_ID:-}
+      MAAS_NODE_NAME: ${MAAS_NODE_NAME:-}
+      MAAS_TENANT_ID: "0"
+      MAAS_VENDOR: ${NODE_AGENT_VENDOR:-}
+      MAAS_SYSFS_DRM_ROOT: ${NODE_AGENT_SYSFS_ROOT:-/host-sys/class/drm}   # 宿主 /sys 只读挂载
+      MAAS_IP_ADDRESS: ${NODE_AGENT_IP:-${MAAS_HOST_IP:-}}                                  # 宿主 IP（可选，空则探测容器出口）
+      MAAS_OS: ${NODE_AGENT_OS:-}                                          # 发行版覆盖（可选）
+      MAAS_LOG_DIR: /var/log/maas
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock   # 管理宿主 Docker（安全风险：等价 root，仅受信节点）
+      - /var/log/maas:/var/log/maas
+      - /sys:/host-sys:ro
+      - /etc/hostname:/host-etc/hostname:ro          # 取宿主 hostname 作为默认节点名
+    restart: unless-stopped
+
+  # ---------- 数据集导入运行时（HF 数据集 → MinIO，WS 上报进度） ----------
+  dataset-importer:
+    extra_hosts: *host-gateway
+    build:
+      context: ../../..
+      dockerfile: runtimes/dataset-importer/Dockerfile
+      args:
+        BASE_IMAGE: ${MAAS_BASE_IMAGE:-maas/flavor/cpu:latest}
+    image: ${MAAS_DATASET_IMPORTER_IMAGE:-maas/dataset-importer:${MAAS_RELEASE_TAG:?未设置 MAAS_RELEASE_TAG}}
+    container_name: maas-dataset-importer
+    mem_limit: 1g
+    memswap_limit: 1g
+    labels:
+      maas.managed: "true"
+      maas.builtin: "true"
+      maas.role: "dataset-importer"
+      maas.component_id: "platform:dataset-importer"
+    environment:
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}      # 时区（默认上海；可用 TZ 覆盖）
+      MAAS_HUB_URL: ws://${MANAGEMENT_HOST:-${MAAS_HOST_IP:-maas-gateway}}:${MANAGEMENT_WS_PORT:-18080}/ws/dataset
+      MAAS_BOOTSTRAP_TOKEN: ${MAAS_BOOTSTRAP_TOKEN:-dev-bootstrap-token}
+      MAAS_NODE_ID: ${MAAS_IMPORTER_NODE_ID:-dataset-importer-1}
+      MAAS_TENANT_ID: "0"
+      MAAS_ADMIN_URL: ${MAAS_ADMIN_URL:-http://${MANAGEMENT_HOST:-${MAAS_HOST_IP:-admin-service}}:8090}  # 平台设置来源
+      MAAS_MINIO_ENDPOINT: ${MANAGEMENT_HOST:-${MAAS_HOST_IP:-minio}}:${MANAGEMENT_S3_PORT:-19000}
+      MAAS_MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MAAS_MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
+      MAAS_MINIO_SECURE: "false"
+      MAAS_MINIO_BUCKET: ${MINIO_BUCKET_DATASET:-maas-datasets}
+      MAAS_HF_ENDPOINT: ${HF_ENDPOINT:-https://hf-mirror.com}
+      MAAS_HF_TOKEN: ${HF_TOKEN:-}
+      MAAS_MODELSCOPE_ENDPOINT: ${MODELSCOPE_ENDPOINT:-https://modelscope.cn}  # ModelScope 端点
+      MAAS_MODELSCOPE_TOKEN: ${MODELSCOPE_TOKEN:-}                            # ModelScope 令牌（公开可空）
+      MAAS_HTTP_TOKEN: ${MAAS_HTTP_TOKEN:-}                                   # HTTP 源 Bearer Token
+      MAAS_HTTP_AUTHORIZATION: ${MAAS_HTTP_AUTHORIZATION:-}                   # HTTP 源 Authorization 头（优先）
+      MAAS_HTTP_ALLOWED_HOSTS: ${MAAS_HTTP_ALLOWED_HOSTS:-}                   # 允许访问的主机（逗号分隔，空=仅公网）
+      MAAS_HTTP_HEAD_SIZE: ${MAAS_HTTP_HEAD_SIZE:-false}                      # 列文件时 HEAD 取大小
+      MAAS_LOCAL_ALLOWED_ROOTS: ${MAAS_LOCAL_ALLOWED_ROOTS:-}                 # 本地主机路径白名单（逗号分隔；空=禁用）
+      MAAS_SFTP_USER: ${MAAS_SFTP_USER:-}                                     # SFTP 默认用户
+      MAAS_SFTP_PASSWORD: ${MAAS_SFTP_PASSWORD:-}                             # SFTP 口令
+      MAAS_SFTP_KEY_PATH: ${MAAS_SFTP_KEY_PATH:-}                             # SFTP 私钥路径
+      MAAS_SFTP_KEY: ${MAAS_SFTP_KEY:-}                                       # SFTP 私钥内容(PEM)
+      MAAS_SFTP_ALLOWED_HOSTS: ${MAAS_SFTP_ALLOWED_HOSTS:-}                   # SFTP 允许主机（逗号分隔）
+      MAAS_SFTP_AUTO_ADD_HOST_KEY: ${MAAS_SFTP_AUTO_ADD_HOST_KEY:-true}       # 是否自动信任主机公钥
+      MAAS_DOWNLOAD_CONCURRENCY: ${MAAS_DOWNLOAD_CONCURRENCY:-8}   # 文件并发下载数（大仓库提速）
+      MAAS_MAX_REDIRECTS: ${MAAS_MAX_REDIRECTS:-16}                 # 单文件重定向最大跳数
+      MAAS_IMPORT_TIMEOUT_S: ${MAAS_IMPORT_TIMEOUT_S:-0}            # 导入总超时（秒）；0=不限制
+      MAAS_LARGE_FILE_THRESHOLD_BYTES: ${MAAS_LARGE_FILE_THRESHOLD_BYTES:-33554432}   # 大文件阈值 32MiB
+      MAAS_PART_SIZE_BYTES: ${MAAS_PART_SIZE_BYTES:-16777216}       # 分片大小 16MiB
+      MAAS_FILE_MAX_RETRIES: ${MAAS_FILE_MAX_RETRIES:-8}            # 单文件重试次数
+      MAAS_STAGING_DIR: /data/staging
+    volumes:
+      - maas-importer-staging:/data/staging
+    restart: unless-stopped
+
+  # ---------- dataset-scanner（数据集收尾分析；连接 dataset hub） ----------
+  dataset-scanner:
+    extra_hosts: *host-gateway
+    build:
+      context: ../../..
+      dockerfile: runtimes/dataset-scanner/Dockerfile
+      args:
+        BASE_IMAGE: ${MAAS_BASE_IMAGE:-maas/flavor/cpu:latest}
+        INSTALL_PARQUET: ${DATASET_SCANNER_PARQUET:-false}
+    image: ${MAAS_DATASET_SCANNER_IMAGE:-maas/dataset-scanner:${MAAS_RELEASE_TAG:?未设置 MAAS_RELEASE_TAG}}
+    container_name: maas-dataset-scanner
+    mem_limit: 1g
+    memswap_limit: 1g
+    labels:
+      maas.managed: "true"
+      maas.builtin: "true"
+      maas.role: "dataset-scanner"
+      maas.component_id: "platform:dataset-scanner"
+    environment:
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}
+      MAAS_HUB_URL: ws://${MANAGEMENT_HOST:-${MAAS_HOST_IP:-maas-gateway}}:${MANAGEMENT_WS_PORT:-18080}/ws/dataset
+      MAAS_BOOTSTRAP_TOKEN: ${MAAS_BOOTSTRAP_TOKEN:-dev-bootstrap-token}
+      MAAS_NODE_ID: ${MAAS_DATASET_SCANNER_NODE_ID:-dataset-scanner-1}
+      MAAS_TENANT_ID: "0"
+      MAAS_MINIO_ENDPOINT: ${MANAGEMENT_HOST:-${MAAS_HOST_IP:-minio}}:${MANAGEMENT_S3_PORT:-19000}
+      MAAS_MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MAAS_MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
+      MAAS_MINIO_SECURE: "false"
+      MAAS_MINIO_BUCKET: ${MINIO_BUCKET_DATASET:-maas-datasets}
+      MAAS_STAGING_DIR: /data/dataset-scanner
+    volumes:
+      - maas-dataset-scanner-staging:/data/dataset-scanner
+    restart: unless-stopped
+
+  # ---------- dataset-transformer（数据集派生处理；连接 dataset hub） ----------
+  dataset-transformer:
+    extra_hosts: *host-gateway
+    build:
+      context: ../../..
+      dockerfile: runtimes/dataset-transformer/Dockerfile
+      args:
+        BASE_IMAGE: ${MAAS_BASE_IMAGE:-maas/flavor/cpu:latest}
+        INSTALL_PARQUET: ${DATASET_TRANSFORMER_PARQUET:-true}
+    image: maas/dataset-transformer:${MAAS_RELEASE_TAG:?未设置 MAAS_RELEASE_TAG}
+    container_name: maas-dataset-transformer
+    mem_limit: 1g
+    memswap_limit: 1g
+    labels:
+      maas.managed: "true"
+      maas.builtin: "true"
+      maas.role: "dataset-transformer"
+      maas.component_id: "platform:dataset-transformer"
+    environment:
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}
+      MAAS_HUB_URL: ws://${MANAGEMENT_HOST:-${MAAS_HOST_IP:-maas-gateway}}:${MANAGEMENT_WS_PORT:-18080}/ws/dataset
+      MAAS_BOOTSTRAP_TOKEN: ${MAAS_BOOTSTRAP_TOKEN:-dev-bootstrap-token}
+      MAAS_NODE_ID: ${MAAS_DATASET_TRANSFORMER_NODE_ID:-dataset-transformer-1}
+      MAAS_TENANT_ID: "0"
+      MAAS_MINIO_ENDPOINT: ${MANAGEMENT_HOST:-${MAAS_HOST_IP:-minio}}:${MANAGEMENT_S3_PORT:-19000}
+      MAAS_MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MAAS_MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
+      MAAS_MINIO_SECURE: "false"
+      MAAS_MINIO_BUCKET: ${MINIO_BUCKET_DATASET:-maas-datasets}
+      MAAS_STAGING_DIR: /data/dataset-transformer
+    volumes:
+      - maas-dataset-transformer-staging:/data/dataset-transformer
+    restart: unless-stopped
+
+  # ---------- dataset-indexer（数据集检索索引；连接 dataset hub） ----------
+  dataset-indexer:
+    extra_hosts: *host-gateway
+    build:
+      context: ../../..
+      dockerfile: runtimes/dataset-indexer/Dockerfile
+      args:
+        BASE_IMAGE: ${MAAS_BASE_IMAGE:-maas/flavor/cpu:latest}
+    image: maas/dataset-indexer:${MAAS_RELEASE_TAG:?未设置 MAAS_RELEASE_TAG}
+    container_name: maas-dataset-indexer
+    mem_limit: 1g
+    memswap_limit: 1g
+    labels:
+      maas.managed: "true"
+      maas.builtin: "true"
+      maas.role: "dataset-indexer"
+      maas.component_id: "platform:dataset-indexer"
+    environment:
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}
+      MAAS_HUB_URL: ws://${MANAGEMENT_HOST:-${MAAS_HOST_IP:-maas-gateway}}:${MANAGEMENT_WS_PORT:-18080}/ws/dataset
+      MAAS_BOOTSTRAP_TOKEN: ${MAAS_BOOTSTRAP_TOKEN:-dev-bootstrap-token}
+      MAAS_NODE_ID: ${MAAS_DATASET_INDEXER_NODE_ID:-dataset-indexer-1}
+      MAAS_TENANT_ID: "0"
+      MAAS_MINIO_ENDPOINT: ${MANAGEMENT_HOST:-${MAAS_HOST_IP:-minio}}:${MANAGEMENT_S3_PORT:-19000}
+      MAAS_MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MAAS_MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
+      MAAS_MINIO_SECURE: "false"
+      MAAS_MINIO_BUCKET: ${MINIO_BUCKET_DATASET:-maas-datasets}
+      MAAS_STAGING_DIR: /data/dataset-indexer
+    volumes:
+      - maas-dataset-indexer-staging:/data/dataset-indexer
+    restart: unless-stopped
+    healthcheck: *runtime-healthcheck
+
+  # ---------- 模型压缩运行时（M0 dry-run；真实量化待实现） ----------
+  model-compressor:
+    extra_hosts: *host-gateway
+    build:
+      context: ../../..
+      dockerfile: runtimes/model-compressor/Dockerfile
+      args:
+        BASE_IMAGE: ${COMPRESSOR_BASE_IMAGE:-maas/flavor/cpu:latest}
+    image: ${MAAS_COMPRESSOR_IMAGE:-maas/model-compressor:${MAAS_RELEASE_TAG:?未设置 MAAS_RELEASE_TAG}}
+    container_name: maas-model-compressor
+    labels:
+      maas.managed: "true"
+      maas.builtin: "true"
+      maas.role: "model-compressor"
+      maas.component_id: "platform:model-compressor"
+    environment:
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}      # 时区（默认上海；可用 TZ 覆盖）
+      MAAS_HUB_URL: ws://${MANAGEMENT_HOST:-${MAAS_HOST_IP:-maas-gateway}}:${MANAGEMENT_WS_PORT:-18080}/ws/compress
+      MAAS_BOOTSTRAP_TOKEN: ${MAAS_BOOTSTRAP_TOKEN:-dev-bootstrap-token}
+      MAAS_INTERNAL_TOKEN: ${MAAS_INTERNAL_TOKEN:-dev-internal-token}
+      MAAS_GPU_LEASE_ENABLED: ${MAAS_COMPRESSOR_GPU_LEASE_ENABLED:-true}
+      MAAS_GPU_GOVERNOR_URI: ${MAAS_GPU_GOVERNOR_URI:-http://maas-gateway:8080}
+      MAAS_GPU_LEASE_MAX_WAIT_MS: ${MAAS_GPU_LEASE_MAX_WAIT_MS:-300000}
+      MAAS_GPU_LEASE_POLL_MS: ${MAAS_GPU_LEASE_POLL_MS:-2000}
+      MAAS_GPU_LEASE_TTL_S: ${MAAS_GPU_LEASE_TTL_S:-600}
+      MAAS_GPU_LEASE_HEARTBEAT_S: ${MAAS_GPU_LEASE_HEARTBEAT_S:-60}
+      MAAS_GPU_MODEL_MB: ${MAAS_COMPRESSOR_GPU_MODEL_MB:-8192}
+      MAAS_QOS_ENABLED: ${MAAS_COMPRESSOR_QOS_ENABLED:-true}
+      MAAS_QOS_URI: ${MAAS_QOS_URI:-${MAAS_GPU_GOVERNOR_URI:-http://maas-gateway:8080}}
+      MAAS_QOS_ADMISSION_MAX_WAIT_S: ${MAAS_QOS_ADMISSION_MAX_WAIT_S:-300}
+      MAAS_QOS_PRIORITY: ${MAAS_QOS_PRIORITY:-40}
+      MAAS_QOS_TTL_S: ${MAAS_QOS_TTL_S:-600}
+      MAAS_QOS_HEARTBEAT_S: ${MAAS_QOS_HEARTBEAT_S:-60}
+      MAAS_NODE_ID: ${MAAS_COMPRESSOR_NODE_ID:-model-compressor-1}
+      MAAS_COMPRESSOR_BACKENDS: ${MAAS_COMPRESSOR_BACKENDS:-gptq,awq,prune}
+      MAAS_COMPRESSOR_DEVICE_MAP: ${MAAS_COMPRESSOR_DEVICE_MAP:-auto}       # auto/cpu/balanced
+      MAAS_COMPRESSOR_LOW_CPU_MEM: ${MAAS_COMPRESSOR_LOW_CPU_MEM:-true}
+      MAAS_MEMORY_GUARD_ENABLED: ${MAAS_COMPRESSOR_MEMORY_GUARD_ENABLED:-true}
+      MAAS_HOST_MEMORY_FACTOR: ${MAAS_COMPRESSOR_HOST_MEMORY_FACTOR:-1.2}
+      MAAS_HOST_MEMORY_RESERVE_MB: ${MAAS_COMPRESSOR_HOST_MEMORY_RESERVE_MB:-4096}
+      MAAS_CGROUP_MEMORY_RESERVE_MB: ${MAAS_COMPRESSOR_CGROUP_MEMORY_RESERVE_MB:-2048}
+      MAAS_TENANT_ID: "0"
+      MAAS_ADMIN_URL: ${MAAS_ADMIN_URL:-http://${MANAGEMENT_HOST:-${MAAS_HOST_IP:-admin-service}}:8090}  # 平台设置来源
+      MAAS_MINIO_ENDPOINT: ${MANAGEMENT_HOST:-${MAAS_HOST_IP:-minio}}:${MANAGEMENT_S3_PORT:-19000}
+      MAAS_MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MAAS_MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
+      MAAS_MINIO_SECURE: "false"
+      MAAS_DRY_RUN: ${MAAS_COMPRESSOR_DRY_RUN:-true}
+      MAAS_KEEP_FAILED_WORK: ${MAAS_COMPRESSOR_KEEP_FAILED_WORK:-true}
+      MAAS_DRY_RUN_STEPS: "4"
+      MAAS_DRY_RUN_STEP_SECONDS: "0.5"
+    restart: unless-stopped
+    healthcheck: *runtime-healthcheck
+
+  # 可选 GGUF compressor：独立底座，不和 GPTQ/AWQ 共用 glibc 约束
+  model-compressor-gguf:
+    extra_hosts: *host-gateway
+    profiles: ["gguf"]
+    image: ${COMPRESSOR_GGUF_IMAGE:-registry.example.com:15000/maas/model-compressor:0.2.16-gguf-cap@sha256:ab8d997f2d9727968192cc3d8e380d768a7c410d70d6882ae0d4d78333957a76}
+    container_name: maas-model-compressor-gguf
+    mem_limit: 8g
+    labels:
+      maas.managed: "true"
+      maas.builtin: "true"
+      maas.role: "model-compressor-gguf"
+      maas.component_id: "platform:model-compressor-gguf"
+    environment:
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}
+      MAAS_HUB_URL: ws://${MANAGEMENT_HOST:-${MAAS_HOST_IP:-maas-gateway}}:${MANAGEMENT_WS_PORT:-18080}/ws/compress
+      MAAS_BOOTSTRAP_TOKEN: ${MAAS_BOOTSTRAP_TOKEN:-dev-bootstrap-token}
+      MAAS_INTERNAL_TOKEN: ${MAAS_INTERNAL_TOKEN:-dev-internal-token}
+      MAAS_NODE_ID: ${MAAS_COMPRESSOR_GGUF_NODE_ID:-model-compressor-gguf}
+      MAAS_TENANT_ID: "0"
+      MAAS_COMPRESSOR_BACKENDS: "gguf"
+      MAAS_MINIO_ENDPOINT: ${MANAGEMENT_HOST:-${MAAS_HOST_IP:-minio}}:${MANAGEMENT_S3_PORT:-19000}
+      MAAS_MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MAAS_MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
+      MAAS_MINIO_SECURE: "false"
+      MAAS_DRY_RUN: "false"
+      MAAS_KEEP_FAILED_WORK: ${MAAS_COMPRESSOR_KEEP_FAILED_WORK:-false}
+      MAAS_GPU_LEASE_ENABLED: "false"
+      MAAS_QOS_ENABLED: "false"
+    volumes:
+      - maas-model-cache:/data/models
+    restart: unless-stopped
+    healthcheck: *runtime-healthcheck
+
+
+  image-scanner:
+    extra_hosts: *host-gateway
+    image: ${MAAS_SCANNER_IMAGE:-${MAAS_REGISTRY_PUBLIC_URL:-registry.example.com:15000}/maas/image-scanner:${MAAS_RELEASE_TAG:-0.1.0}}
+    container_name: maas-image-scanner
+    labels:
+      maas.managed: "true"
+      maas.builtin: "true"
+      maas.role: "image-scanner"
+      maas.component_id: "platform:image-scanner"
+    environment:
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}      # 时区（默认上海；可用 TZ 覆盖）
+      MAAS_IMAGE_URL: http://image-service:8092
+      MAAS_REGISTRY_URL: ${MAAS_REGISTRY_PUBLIC_URL:-registry.example.com:15000}
+      TRIVY_DB_REPOSITORY: ${MAAS_REGISTRY_PUBLIC_URL:-registry.example.com:15000}/public/base/tool/trivy-db:2
+      TRIVY_JAVA_DB_REPOSITORY: ${MAAS_REGISTRY_PUBLIC_URL:-registry.example.com:15000}/public/base/tool/trivy-java-db:1
+      TRIVY_INSECURE: "true"
+      MAAS_INTERNAL_TOKEN: ${MAAS_INTERNAL_TOKEN:-dev-internal-token}
+      MAAS_SCANNER_NAME: image-scanner
+      MAAS_SCANNER_HOST: ${HOSTNAME:-image-scanner}
+      # 扫描并发（默认 1）：避免全量扫描叠加训练/推理把宿主打满
+      MAAS_MAX_CONCURRENCY: ${MAAS_SCANNER_MAX_CONCURRENCY:-1}
+      MAAS_VARIANT_CONCURRENCY: ${MAAS_SCANNER_VARIANT_CONCURRENCY:-1}
+      GOMAXPROCS: ${MAAS_SCANNER_GOMAXPROCS:-2}
+    # 资源上限：全量扫描（trivy/syft/ONNX）曾把宿主 CPU/内存打满（load >1000）
+    deploy:
+      resources:
+        limits:
+          cpus: "${MAAS_SCANNER_CPUS:-2}"
+          memory: ${MAAS_SCANNER_MEMORY:-4g}
+    restart: unless-stopped
+    healthcheck: *runtime-healthcheck
+
+volumes:
+  maas-puller-staging:   # puller 断点暂存
+  maas-modelscope-cache: # ModelScope 下载缓存
+  maas-importer-staging: # dataset-importer 断点暂存
+  maas-scanner-staging:  # model-scanner 临时目录
+  maas-dataset-scanner-staging: # dataset-scanner 临时目录
+  maas-dataset-transformer-staging: # dataset-transformer 临时目录
+  maas-dataset-indexer-staging: # dataset-indexer 临时目录
+  maas-clamav-run:       # clamd socket 共享目录
+  maas-clamav-db:        # clamd 离线病毒库
+  maas-provenance-work:  # provenance 临时工作目录
+  maas-provenance-cache: # provenancekit 特征缓存
+  maas-provenance-db:    # provenancekit 离线指纹
+  maas-ollama:           # Ollama 模型仓库
+  maas-model-cache:       # imagegen / vLLM / Ollama 共享模型缓存
+  maas-server-models:     # 旧 Ollama 缓存（保留备份，不挂载）
+  maas-inference-worker-models: # 旧 inference-worker 缓存（保留备份，不挂载）
+
+networks:
+  maas-ollama-net:                       # 只有 ollama 与 model-ollama-worker 加入；保留出站拉取能力

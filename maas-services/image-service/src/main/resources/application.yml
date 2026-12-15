@@ -1,0 +1,112 @@
+# image-service 配置（P1，ADR-0010）
+server:
+  port: 8092
+
+spring:
+  application:
+    name: image-service
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+  cloud:
+    nacos:
+      discovery:
+        enabled: ${NACOS_ENABLED:false}
+        server-addr: ${NACOS_ADDR:localhost:8848}
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/maas?currentSchema=image&stringtype=unspecified}
+    username: ${DB_USER:maas}
+    password: ${DB_PASSWORD:maas}
+    driver-class-name: org.postgresql.Driver
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+    schemas: image
+    default-schema: image
+    create-schemas: true
+  jackson:
+    time-zone: ${MAAS_TZ:Asia/Shanghai}
+    default-property-inclusion: non_null
+
+mybatis-plus:
+  global-config:
+    banner: false
+    db-config:
+      id-type: assign_id
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+  configuration:
+    map-underscore-to-camel-case: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+maas:
+  minio:
+    endpoint: ${MAAS_MINIO_ENDPOINT:http://minio:9000}
+    access-key: ${MAAS_MINIO_ACCESS_KEY:minioadmin}
+    secret-key: ${MAAS_MINIO_SECRET_KEY:minioadmin}
+    secure: ${MAAS_MINIO_SECURE:false}
+    bucket: ${MAAS_IMAGE_INDEX_BUCKET:maas-images}
+  events:
+    channel: ${MAAS_EVENTS_CHANNEL:maas:events}
+  instance:
+    id: ${MAAS_INSTANCE_ID:}
+    host: ${MAAS_INSTANCE_HOST:}
+  internal-token: ${MAAS_INTERNAL_TOKEN:}
+  image:
+    base-images-manifest: ${MAAS_IMAGE_BASE_MANIFEST:/app/images/catalog.yaml}       # 基础镜像目录（源）
+    base-images-lock: ${MAAS_IMAGE_BASE_LOCK:/app/images/catalog.lock.yaml}         # 目录 lock（含 digest）
+    registry-url: ${MAAS_REGISTRY_URL:http://localhost:15000}                     # Zot 仓库
+    registry-user: ${MAAS_REGISTRY_USER:}                                         # 仓库用户名（可选）
+    registry-password: ${MAAS_REGISTRY_PASSWORD:}                                 # 仓库密码（可选）
+    registry-public-url: ${MAAS_REGISTRY_PUBLIC_URL:}                             # 对外展示的仓库地址（可空）
+    builder-exclusive-min-nodes: ${MAAS_IMAGE_BUILDER_EXCLUSIVE_MIN_NODES:3}      # 独占阈值（P2 使用）
+    build:
+      allow-emulated: ${MAAS_IMAGE_BUILD_ALLOW_EMULATED:true}                      # 允许仿真兜底（原生不可用时；默认开，避免堵死构建）
+      emulated-min-weight: ${MAAS_IMAGE_BUILD_EMULATED_MIN_WEIGHT:0}               # 仿真兜底的最小节点算力权重（0=不限制）
+      node-catalog-url: ${MAAS_NODE_SERVICE_URL:http://node-service:8091}          # 节点目录（判定原生可用性/权重）
+    mirror:
+      repository-prefix: ${MAAS_IMAGE_MIRROR_PREFIX:public/base}                     # 基础镜像本地化仓库前缀
+    pull:
+      concurrency: ${MAAS_IMAGE_PULL_CONCURRENCY:2}                                # 拉取并发
+      starter-on-boot: ${MAAS_IMAGE_PULL_STARTER_ON_BOOT:true}                     # 首次启动预拉推荐入门集
+      platforms: ${MAAS_IMAGE_PULL_PLATFORMS:linux/amd64,linux/arm64/v8}           # 平台集（空=宿主架构）
+      storage-path: ${MAAS_IMAGE_PULL_STORAGE_PATH:}                               # 磁盘水位检查路径（可空）
+      min-free-bytes: ${MAAS_IMAGE_PULL_MIN_FREE_BYTES:5000000000}                 # 安全水位（字节）
+      min-free-percent: ${MAAS_IMAGE_PULL_MIN_FREE_PERCENT:10}                     # 安全水位（百分比）
+      max-attempts: ${MAAS_IMAGE_PULL_MAX_ATTEMPTS:2}                              # 最大尝试次数
+      backoff-base-seconds: ${MAAS_IMAGE_PULL_BACKOFF_BASE:10}                     # 退避基数（秒）
+      backoff-max-seconds: ${MAAS_IMAGE_PULL_BACKOFF_MAX:120}                      # 退避上限（秒）
+    verify:
+      mode: ${MAAS_IMAGE_VERIFY_MODE:off}                                          # off/warn/block
+      cosign-path: ${MAAS_IMAGE_COSIGN_PATH:}                                      # cosign 可执行路径
+    notify:
+      webhook: ${MAAS_IMAGE_NOTIFY_WEBHOOK:}                                       # 事件通知 Webhook（预留）
+    scan:
+      fail-on: ${MAAS_IMAGE_SCAN_FAIL_ON:off}                                      # off/critical/high/medium/low
+      deny-licenses: ${MAAS_IMAGE_SCAN_DENY_LICENSES:}                             # 许可证拒绝列表（逗号）
+    gc:                                                                            # M2-d 产物 GC
+      enabled: ${MAAS_IMAGE_GC_ENABLED:true}
+      retention-days: ${MAAS_IMAGE_GC_RETENTION_DAYS:30}
+      keep-last-per-repo: ${MAAS_IMAGE_GC_KEEP_LAST:3}                              # 每仓库保留最近 N 版（超期也不删）
+      interval-ms: ${MAAS_IMAGE_GC_INTERVAL_MS:86400000}
+    disposition:                                                                   # M2-a 处置策略（严重度 → allow/warn/block/quarantine）
+      critical: ${MAAS_IMAGE_DISPOSITION_CRITICAL:block}
+      high: ${MAAS_IMAGE_DISPOSITION_HIGH:warn}
+      medium: ${MAAS_IMAGE_DISPOSITION_MEDIUM:allow}
+      low: ${MAAS_IMAGE_DISPOSITION_LOW:allow}
+      license-deny: ${MAAS_IMAGE_DISPOSITION_LICENSE_DENY:block}
+    sources:                                                                        # 上游镜像前缀重写+凭据（可选）
+      # docker.io: docker.m.daocloud.io
+      # ghcr.io: ghcr.nju.edu.cn
+
+logging:
+  level:
+    com.maas: INFO

@@ -1,0 +1,105 @@
+{{- if .Values.infra.postgresql.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "maas.fullname" . }}-postgres-init
+  labels:
+    {{- include "maas.labels" . | nindent 4 }}
+data:
+  01-create-schemas.sql: |
+    CREATE SCHEMA IF NOT EXISTS base_model;
+    CREATE SCHEMA IF NOT EXISTS dataset;
+    CREATE SCHEMA IF NOT EXISTS training;
+    CREATE SCHEMA IF NOT EXISTS artifact;
+    CREATE SCHEMA IF NOT EXISTS serving;
+    CREATE SCHEMA IF NOT EXISTS eval;
+    CREATE SCHEMA IF NOT EXISTS compress;
+    CREATE SCHEMA IF NOT EXISTS gpu;
+    CREATE SCHEMA IF NOT EXISTS image;
+    CREATE SCHEMA IF NOT EXISTS node;
+    CREATE SCHEMA IF NOT EXISTS assistant;
+    CREATE SCHEMA IF NOT EXISTS admin;
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "maas.fullname" . }}-postgres
+  labels:
+    {{- include "maas.labels" . | nindent 4 }}
+spec:
+  clusterIP: None
+  selector:
+    {{- include "maas.selectorLabels" (dict "root" . "component" "postgres") | nindent 4 }}
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "maas.fullname" . }}-postgres
+  labels:
+    {{- include "maas.labels" . | nindent 4 }}
+spec:
+  serviceName: {{ include "maas.fullname" . }}-postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "maas.selectorLabels" (dict "root" . "component" "postgres") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "maas.selectorLabels" (dict "root" . "component" "postgres") | nindent 8 }}
+    spec:
+      containers:
+        - name: postgres
+          image: {{ .Values.infra.postgresql.image | quote }}
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          args: ["postgres", "-c", "max_connections=300"]
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              value: {{ .Values.global.dbUser | quote }}
+            - name: POSTGRES_DB
+              value: maas
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "maas.secretName" . }}
+                  key: DB_PASSWORD
+            - name: TZ
+              value: {{ .Values.global.timezone | quote }}
+            - name: PGTZ
+              value: {{ .Values.global.timezone | quote }}
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d
+              readOnly: true
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", {{ .Values.global.dbUser | quote }}, "-d", "maas"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          resources:
+            {{- toYaml .Values.infra.postgresql.resources | nindent 12 }}
+      volumes:
+        - name: init
+          configMap:
+            name: {{ include "maas.fullname" . }}-postgres-init
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        {{- if .Values.global.storageClass }}
+        storageClassName: {{ .Values.global.storageClass | quote }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.infra.postgresql.storage | quote }}
+{{- end }}

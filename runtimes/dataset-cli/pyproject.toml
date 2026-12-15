@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "maas-dataset-cli"
+version = "0.1.0"
+description = "AI-MaaS 数据集 CLI：把本地文件/目录分片直传（预签名 + 断点续传）到平台数据集"
+requires-python = ">=3.12"
+license = { text = "Apache-2.0" }
+dependencies = [
+    "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+test = [
+    "pytest>=8.0",
+]
+
+[project.scripts]
+maas-dataset = "maas_dataset_cli.main:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["maas_dataset_cli*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,76 @@
+# =============================================================
+# App Plane：chat-service（默认不启动）
+#
+# 启用：
+#   docker compose --profile chat up -d
+# 或：
+#   bash deploy/scripts/apps.sh enable chat
+#
+# 禁止把本文件服务并入 Core 的 management.yml 默认启动列表。
+# =============================================================
+
+x-chat-env: &chat-env
+  NACOS_ENABLED: "true"
+  NACOS_ADDR: nacos:8848
+  TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}
+  MAAS_TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}
+  JAVA_TOOL_OPTIONS: "-XX:InitialRAMPercentage=5 -XX:MaxRAMPercentage=50 -XX:MaxHeapFreeRatio=40 -XX:MinHeapFreeRatio=10 -XX:+UseG1GC -XX:MaxGCPauseMillis=200 -XX:G1PeriodicGCInterval=300000 -XX:+G1PeriodicGCInvokesConcurrent -XX:+ExitOnOutOfMemoryError"
+  MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: "health,info,prometheus"
+
+services:
+  chat-service:
+    profiles: ["chat"]
+    build:
+      context: ../../../..
+      dockerfile: maas-services/chat-service/Dockerfile
+      args:
+        MAVEN_DEPS_IMAGE: ${MAVEN_DEPS_IMAGE:-maas/maven-deps:latest}
+    image: maas/chat-service:${MAAS_SERVICE_TAG:-0.1.0}
+    container_name: maas-chat-service
+    environment:
+      <<: *chat-env
+      DB_URL: jdbc:postgresql://postgres:5432/maas?currentSchema=chat&stringtype=unspecified
+      DB_USER: ${DB_USER:-maas}
+      DB_PASSWORD: ${DB_PASSWORD:-maas}
+      MAAS_SECRET_KEY: ${MAAS_SECRET_KEY:-${MAAS_CHAT_SECRET:-}}
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:-http://minio.example.com:19000}
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
+      MAAS_APP_CHAT_ENABLED: "true"
+      MAAS_APP_CHAT_DEMO: ${MAAS_APP_CHAT_DEMO:-false}
+      MAAS_APP_SPEECH_ENABLED: ${MAAS_APP_SPEECH_ENABLED:-false}
+      MAAS_APP_IMAGEGEN_ENABLED: ${MAAS_APP_IMAGEGEN_ENABLED:-false}
+      MAAS_CHAT_LLM_PROVIDER: ${MAAS_CHAT_LLM_PROVIDER:-platform}
+      MAAS_CHAT_LLM_BASE_URL: ${MAAS_CHAT_LLM_BASE_URL:-https://api.deepseek.com/v1}
+      MAAS_CHAT_LLM_API_KEY: ${MAAS_CHAT_LLM_API_KEY:-}
+      MAAS_CHAT_LLM_MODEL: ${MAAS_CHAT_LLM_MODEL:-deepseek-chat}
+      MAAS_CHAT_IMAGEGEN_MODEL_ID: ${MAAS_CHAT_IMAGEGEN_MODEL_ID:-Qwen/Qwen-Image-2.1-Turbo}
+      MAAS_CHAT_IMAGEGEN_BASE_MODEL_ID: ${MAAS_CHAT_IMAGEGEN_BASE_MODEL_ID:-2113639447282003969}
+      MAAS_CHAT_IMAGEGEN_VARIANT_ID: ${MAAS_CHAT_IMAGEGEN_VARIANT_ID:-2113644944907251713}
+      MAAS_CHAT_IMAGEGEN_WIDTH: ${MAAS_CHAT_IMAGEGEN_WIDTH:-512}
+      MAAS_CHAT_IMAGEGEN_HEIGHT: ${MAAS_CHAT_IMAGEGEN_HEIGHT:-512}
+      MAAS_CHAT_IMAGEGEN_STEPS: ${MAAS_CHAT_IMAGEGEN_STEPS:-4}
+      SPEECH_URI: http://speech-service:8093
+      SPEECH_ASR_WORKER_URL: http://speech-asr-worker:8002
+      SPEECH_TTS_WORKER_URL: http://speech-tts-worker:8003
+      SERVING_URI: http://serving-service:8085
+      TRANSLATION_URI: http://translation-service:8010
+      MAAS_CHAT_DELEGATION_MODEL_PROFILE_ID: ${MAAS_CHAT_DELEGATION_MODEL_PROFILE_ID:-}
+      ADMIN_URI: http://admin-service:8090
+      APP_OUTPUT_BUCKET: ${APP_OUTPUT_BUCKET:-maas-app}
+      APP_STAGING_BUCKET: ${APP_STAGING_BUCKET:-maas-app}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
+    mem_limit: 1g
+    memswap_limit: 1g
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8094/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s

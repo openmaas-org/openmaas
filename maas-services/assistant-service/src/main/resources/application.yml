@@ -1,0 +1,60 @@
+# assistant-service 配置（P0：智伴在线助手）
+server:
+  port: 8089                      # 服务端口；经网关统一入口访问
+
+spring:
+  application:
+    name: assistant-service
+  cloud:
+    nacos:
+      discovery:
+        enabled: ${NACOS_ENABLED:false}
+        server-addr: ${NACOS_ADDR:localhost:8848}
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/maas?currentSchema=assistant&stringtype=unspecified}
+    username: ${DB_USER:maas}
+    password: ${DB_PASSWORD:maas}
+    driver-class-name: org.postgresql.Driver
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+    schemas: assistant
+    default-schema: assistant
+    create-schemas: true
+  jackson:
+    time-zone: ${MAAS_TZ:Asia/Shanghai}
+    default-property-inclusion: non_null
+
+mybatis-plus:
+  global-config:
+    banner: false
+    db-config:
+      id-type: assign_id
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+  configuration:
+    map-underscore-to-camel-case: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    com.maas: INFO
+
+maas:
+  assistant:
+    secret: ${MAAS_SECRET_KEY:${MAAS_ASSISTANT_SECRET:}}   # API Key 加密密钥（AES-GCM 派生）；留空则禁用保存密钥
+    default-provider: ${ASSISTANT_DEFAULT_PROVIDER:openai} # 默认提供方标识（OpenAI 兼容）
+    default-base-url: ${ASSISTANT_DEFAULT_BASE_URL:https://api.deepseek.com/v1}  # 默认 API Base URL（DeepSeek Flash）
+    default-model: ${ASSISTANT_DEFAULT_MODEL:deepseek-chat}  # 默认模型名（按部署方实际填写）
+    retention-days: ${ASSISTANT_RETENTION_DAYS:90}        # 会话保留天数（清理任务）
+    max-context-messages: ${ASSISTANT_MAX_CONTEXT_MESSAGES:20}  # 携带历史的最近消息条数上限

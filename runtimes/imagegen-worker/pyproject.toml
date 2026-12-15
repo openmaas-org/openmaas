@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "maas-imagegen-worker"
+version = "0.1.65"
+description = "MaaS 文生图运行时：Diffusers SDXL 单任务串行、LoRA 动态加载与 WS 任务上报"
+requires-python = ">=3.12"
+license = { text = "Apache-2.0" }
+dependencies = [
+    "pydantic>=2.6",
+    "pydantic-settings>=2.2",
+    "pillow>=10.0",
+]
+
+[project.optional-dependencies]
+diffusers = [
+    "torch>=2.2",
+    "diffusers==0.41.0",
+    "transformers==5.20.2",
+    "accelerate>=0.30",
+    "safetensors>=0.4",
+    "peft==0.21.2",
+]
+test = ["pytest>=8.0", "pytest-asyncio>=0.23"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["imagegen_worker*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"

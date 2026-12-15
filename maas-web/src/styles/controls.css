@@ -1,0 +1,108 @@
+/*
+ * 共享控件样式（对齐计算节点）：按钮/行内操作。
+ * 由 App.vue 全局引入；各视图不再重复定义 .btn。
+ */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--control-height);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn--primary {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-text-inverse);
+}
+.btn--danger {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+/* 业务页 scoped .btn 可能覆盖颜色；提高危险按钮优先级 */
+.btn.btn.btn--danger {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+.btn--success {
+  background: var(--color-success);
+  border-color: var(--color-success);
+  color: var(--color-text-inverse);
+}
+.btn--sm {
+  height: 24px;
+  padding: 0 var(--space-2);
+  font-size: var(--fs-small);
+}
+.btn--icon {
+  padding: 0 var(--space-2);
+}
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.btn:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* 行内文字链接/操作（无边框，避免落到浏览器默认按钮样式） */
+.link,
+.link-text {
+  display: inline;
+  border: none;
+  background: none;
+  padding: 0;
+  margin: 0;
+  color: var(--color-primary);
+  cursor: pointer;
+  font: inherit;
+  line-height: inherit;
+}
+.link:hover,
+.link-text:hover {
+  text-decoration: underline;
+}
+.link:disabled {
+  color: var(--text-tertiary);
+  cursor: not-allowed;
+  text-decoration: none;
+}
+.link--icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.link--danger {
+  color: var(--color-danger);
+}
+.link--muted {
+  color: var(--text-secondary);
+}
+.link--muted:hover {
+  color: var(--color-primary);
+}
+.link--primary {
+  font-weight: var(--fw-medium);
+}
+.link:focus-visible,
+.link-text:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+  border-radius: var(--radius-sm);
+}
+
+/* 列表主列：链接 + 次行说明（统一信息层级） */
+.cell-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.cell-main__link { text-align: start; padding: 0; }
+.cell-sub { font-size: var(--fs-small); color: var(--text-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -1,0 +1,25 @@
+# model-compressor GPTQ/AWQ 镜像：llm-compressor W4A16（ROCm PyTorch）+ 平台 WS 桥
+ARG BASE_IMAGE=rocm/pytorch:latest
+FROM ${BASE_IMAGE}
+
+ARG PIP_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/
+ENV PYTHONUNBUFFERED=1 \
+    PIP_INDEX_URL=${PIP_INDEX_URL} \
+    LLMCOMPRESSOR_DISABLE_GPTQ_TRITON=1 \
+    TOKENIZERS_PARALLELISM=false \
+    MAAS_MODELS_CACHE=/data/models \
+    MAAS_WORK_DIR=/data/compressor
+
+WORKDIR /app
+COPY runtimes/common /app/runtimes/common
+RUN pip install --force-reinstall /app/runtimes/common
+
+COPY runtimes/model-compressor /app/runtimes/model-compressor
+RUN pip install llmcompressor==0.14.0 \
+    && pip install /app/runtimes/model-compressor \
+    && python3 -c "import model_compressor, llmcompressor, torch; print('torch', torch.__version__)"
+
+WORKDIR /app/runtimes/model-compressor
+ENTRYPOINT []
+HEALTHCHECK --interval=15s --timeout=3s --start-period=30s --retries=3 CMD python3 -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8001/healthz/live',timeout=2).status==200 else 1)"
+CMD ["python3", "-m", "model_compressor.main"]

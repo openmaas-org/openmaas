@@ -1,0 +1,59 @@
+name: i18n E2E
+
+# 国际化端到端测试（手动触发，针对一个已运行的栈）。
+# 需要仓库 Secret: MAAS_PASS（管理员密码）；可选变量/输入覆盖地址与用户。
+on:
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: '网关 API 地址'
+        required: false
+        default: 'http://localhost:18080'
+      web_url:
+        description: '前端 Web 地址'
+        required: false
+        default: 'http://localhost:5173'
+      maas_user:
+        description: '管理员用户名'
+        required: false
+        default: 'admin'
+      run_db_fixture:
+        description: '插入通知 fixture（1=是，需可访问 docker/DB；0=跳过）'
+        required: false
+        default: '0'
+
+permissions:
+  contents: read
+
+jobs:
+  i18n-e2e:
+    name: i18n E2E
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install e2e deps
+        working-directory: e2e
+        run: npm install
+      - name: Install chromium
+        working-directory: e2e
+        run: npx --yes playwright@1.52.0 install --with-deps chromium
+      - name: Run i18n E2E
+        working-directory: e2e
+        env:
+          API_URL: ${{ inputs.api_url }}
+          WEB_URL: ${{ inputs.web_url }}
+          MAAS_USER: ${{ inputs.maas_user }}
+          MAAS_PASS: ${{ secrets.MAAS_PASS }}
+          I18N_E2E_DB: ${{ inputs.run_db_fixture }}
+          I18N_E2E_OUT: ${{ github.workspace }}/docs/test-reports/i18n-e2e-ci.json
+        run: node tests/i18n.mjs
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: i18n-e2e-report
+          path: docs/test-reports/i18n-e2e-ci.json
+          if-no-files-found: ignore

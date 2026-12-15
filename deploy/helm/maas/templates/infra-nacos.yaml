@@ -1,0 +1,87 @@
+{{- if .Values.infra.nacos.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "maas.fullname" . }}-nacos
+  labels:
+    {{- include "maas.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "maas.selectorLabels" (dict "root" . "component" "nacos") | nindent 4 }}
+  ports:
+    - name: http
+      port: 8848
+      targetPort: http
+    - name: grpc
+      port: 9848
+      targetPort: grpc
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "maas.fullname" . }}-nacos
+  labels:
+    {{- include "maas.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "maas.selectorLabels" (dict "root" . "component" "nacos") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "maas.selectorLabels" (dict "root" . "component" "nacos") | nindent 8 }}
+    spec:
+      containers:
+        - name: nacos
+          image: {{ .Values.infra.nacos.image | quote }}
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8848
+            - name: grpc
+              containerPort: 9848
+          env:
+            - name: MODE
+              value: standalone
+            - name: NACOS_AUTH_ENABLE
+              value: "false"
+            - name: TZ
+              value: {{ .Values.global.timezone | quote }}
+          volumeMounts:
+            - name: data
+              mountPath: /home/nacos/data
+          readinessProbe:
+            httpGet:
+              path: /nacos
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          resources:
+            {{- toYaml .Values.infra.nacos.resources | nindent 12 }}
+      volumes:
+        - name: data
+          {{- if .Values.infra.nacos.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "maas.fullname" . }}-nacos
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+{{- if .Values.infra.nacos.persistence.enabled }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "maas.fullname" . }}-nacos
+  labels:
+    {{- include "maas.labels" . | nindent 4 }}
+spec:
+  accessModes: ["ReadWriteOnce"]
+  {{- if .Values.global.storageClass }}
+  storageClassName: {{ .Values.global.storageClass | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.infra.nacos.storage | quote }}
+{{- end }}
+{{- end }}

@@ -1,0 +1,13 @@
+# =============================================================
+# 管理面部署入口（分离模式）—— 单一事实源为 ../compose/management.yml
+# 用法：
+#   cd deploy/docker-compose/management
+#   cp .env.example .env
+#   docker compose up -d --build
+# =============================================================
+name: ai-maas-management
+
+include:
+  - ../compose/management.yml
+  - ../compose/apps/chat-management.yml
+  - ../compose/apps/speech-management.yml

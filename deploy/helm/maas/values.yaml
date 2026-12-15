@@ -1,0 +1,722 @@
+# AI-MaaS Helm 骨架 values
+# 生产必须覆盖：secrets.*、global.imageRegistry/imageTag、global.hostIp、
+# global.publicHost/registryHost/minioPublicEndpoint、ingress.*、storageClass。
+
+nameOverride: ""
+fullnameOverride: ""
+
+global:
+  imageRegistry: "registry.example.com:15000"
+  imageTag: "0.1.0"
+  # Java 服务统一构建版本；由 deploy/scripts/bump-service-tag.sh 更新
+  serviceImageTag: "0.1.4"
+  imagePullPolicy: IfNotPresent
+  imagePullSecrets: []
+  # IANA 时区；海外部署可改为 UTC / America/Los_Angeles / Europe/London 等
+  # 渲染为通用 ConfigMap 的 TZ/MAAS_TZ 与 Postgres PGTZ
+  timezone: "Asia/Shanghai"
+  springProfilesActive: "nacos"
+  nacosNamespace: ""
+  nacosGroup: "DEFAULT_GROUP"
+  dbUser: "maas"
+  hostIp: "192.0.2.10"
+  publicHost: "maas.example.com:18080"
+  registryHost: "registry.example.com:15000"
+  minioPublicEndpoint: "http://minio.example.com:19000"
+  logLevel: "INFO"
+  storageClass: ""
+  # 外部基础设施（留空=使用 chart 内置 Service 名）
+  externalPostgresHost: ""
+  externalRedisHost: ""
+  externalMinioHost: ""
+  externalNacosHost: ""
+
+# 必填；推荐 existingSecret 由外部 Secret 管理。
+secrets:
+  existingSecret: ""
+  dbPassword: ""
+  minioAccessKey: "minioadmin"
+  minioSecretKey: ""
+  jwtSecret: ""
+  gatewayPassword: ""
+  maasSecretKey: ""
+  bootstrapToken: ""
+  adminInitialPassword: ""
+  internalToken: ""
+  registryHttpSecret: ""
+  servingAlertWebhookSecret: ""
+  chatLlmApiKey: ""
+
+infra:
+  postgresql:
+    enabled: true
+    image: "postgres:15"
+    storage: "20Gi"
+    resources:
+      requests: { cpu: "500m", memory: "1Gi" }
+      limits: { cpu: "2", memory: "4Gi" }
+  redis:
+    enabled: true
+    image: "redis:7-alpine"
+    storage: "2Gi"
+    resources:
+      requests: { cpu: "100m", memory: "128Mi" }
+      limits: { cpu: "1", memory: "1Gi" }
+  minio:
+    enabled: true
+    image: "minio/minio:RELEASE.2025-09-07T16-13-09Z"
+    storage: "50Gi"
+    resources:
+      requests: { cpu: "250m", memory: "512Mi" }
+      limits: { cpu: "2", memory: "2Gi" }
+  nacos:
+    enabled: true
+    image: "nacos/nacos-server:v2.3.2"
+    storage: "5Gi"
+    persistence:
+      enabled: true
+    resources:
+      requests: { cpu: "250m", memory: "512Mi" }
+      limits: { cpu: "2", memory: "2Gi" }
+
+controlPlane:
+  defaultResources:
+    requests: { cpu: "250m", memory: "512Mi" }
+    limits: { cpu: "2", memory: "2Gi" }
+  # Java 服务资源分档；JVM 堆上限随容器 limit（默认 MaxRAMPercentage=50）
+  # training/dataset 例外：4GiB + MaxRAMPercentage=60 + 低初始堆 + G1 周期回收
+  resourcesTiers:
+    image: &java-image-resources
+      requests: { cpu: "500m", memory: "1Gi" }
+      limits: { cpu: "2", memory: "4Gi" }
+    heavy: &java-heavy-resources
+      requests: { cpu: "500m", memory: "1Gi" }
+      limits: { cpu: "2", memory: "3Gi" }
+    medium: &java-medium-resources
+      requests: { cpu: "250m", memory: "512Mi" }
+      limits: { cpu: "2", memory: "2Gi" }
+    light: &java-light-resources
+      requests: { cpu: "250m", memory: "384Mi" }
+      limits: { cpu: "1", memory: "1Gi" }
+  services:
+    gateway:
+      enabled: true
+      image: { repository: "maas/maas-gateway", tag: "0.1.8-templates@sha256:04f67f5cb9e37912cc587294a5faa7316412ef0ee724f3a799a507495365f821" }
+      port: 8080
+      healthPath: "/actuator/health"
+      resources: *java-medium-resources
+      env:
+        MAAS_GATEWAY_BASE_MODEL_URI: "http://{{ include \"maas.fullname\" . }}-model-service:8081"
+        MAAS_GATEWAY_BASE_MODEL_WS_URI: "ws://{{ include \"maas.fullname\" . }}-model-service:8081"
+        MAAS_GATEWAY_DATASET_URI: "http://{{ include \"maas.fullname\" . }}-dataset-service:8082"
+        MAAS_GATEWAY_FILE_URI: "http://{{ include \"maas.fullname\" . }}-file-service:8094"
+        MAAS_GATEWAY_IMAGE_URI: "http://{{ include \"maas.fullname\" . }}-image-service:8092"
+        MAAS_GATEWAY_TRAINING_URI: "http://{{ include \"maas.fullname\" . }}-training-service:8083"
+        MAAS_GATEWAY_PIPELINE_URI: "http://{{ include \"maas.fullname\" . }}-pipeline-service:8095"
+        MAAS_GATEWAY_TRAINING_WS_URI: "ws://{{ include \"maas.fullname\" . }}-training-service:8083"
+        MAAS_GATEWAY_ARTIFACT_URI: "http://{{ include \"maas.fullname\" . }}-artifact-service:8084"
+        MAAS_GATEWAY_SERVING_URI: "http://{{ include \"maas.fullname\" . }}-serving-service:8085"
+        MAAS_GATEWAY_SPEECH_URI: "http://{{ include \"maas.fullname\" . }}-speech-service:8093"
+        MAAS_GATEWAY_TRANSLATION_URI: "http://{{ include \"maas.fullname\" . }}-translation-service:8010"
+        MAAS_GATEWAY_SERVING_WS_URI: "ws://{{ include \"maas.fullname\" . }}-serving-service:8085"
+        MAAS_GATEWAY_EVAL_URI: "http://{{ include \"maas.fullname\" . }}-eval-service:8086"
+        MAAS_GATEWAY_COMPRESS_URI: "http://{{ include \"maas.fullname\" . }}-compress-service:8087"
+        MAAS_GATEWAY_COMPRESS_WS_URI: "ws://{{ include \"maas.fullname\" . }}-compress-service:8087"
+        MAAS_GATEWAY_ASSISTANT_URI: "http://{{ include \"maas.fullname\" . }}-assistant-service:8089"
+        MAAS_GATEWAY_CHAT_URI: "http://{{ include \"maas.fullname\" . }}-chat-service:8094"
+        MAAS_GATEWAY_ADMIN_URI: "http://{{ include \"maas.fullname\" . }}-admin-service:8090"
+        GATEWAY_AUTH_ENABLED: "true"
+        GATEWAY_AUTH_ACCESS_TTL_SECONDS: "1800"
+        GATEWAY_AUTH_IDLE_SECONDS: "1800"
+        GATEWAY_AUTH_ABSOLUTE_SECONDS: "43200"
+        GATEWAY_AUTH_REMEMBER_SECONDS: "604800"
+        GATEWAY_AUTH_COOKIE_SECURE: "false"
+        GATEWAY_AUTH_COOKIE_SAME_SITE: "Lax"
+        GATEWAY_RATELIMIT_ENABLED: "true"
+        GATEWAY_RATELIMIT_EXCLUDE_PATHS: "/ws/,/actuator,/internal"
+        GATEWAY_STATIC_ROLE: "PLATFORM_ADMIN"
+    model-service:
+      enabled: true
+      image: { repository: "maas/model-service" }
+      port: 8081
+      resources: *java-heavy-resources
+      env:
+        JAVA_TOOL_OPTIONS: "-XX:InitialRAMPercentage=5 -XX:MaxRAMPercentage=60 -XX:MaxHeapFreeRatio=40 -XX:MinHeapFreeRatio=10 -XX:+UseG1GC -XX:MaxGCPauseMillis=200 -XX:G1PeriodicGCInterval=300000 -XX:+G1PeriodicGCInvokesConcurrent -XX:+ExitOnOutOfMemoryError"
+        DB_URL: "jdbc:postgresql://{{ include \"maas.postgresHost\" . }}:5432/maas?currentSchema=base_model&stringtype=unspecified"
+        MINIO_BUCKET: "maas-models"
+    dataset-service:
+      enabled: true
+      image: { repository: "maas/dataset-service" }
+      port: 8082
+      # 轻量编排：限制 4GiB，JVM 低初始堆 + G1 周期性回收
+      resources:
+        requests: { cpu: "250m", memory: "512Mi" }
+        limits: { cpu: "2", memory: "4Gi" }
+      env:
+        JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=60 -XX:InitialRAMPercentage=5 -XX:MaxHeapFreeRatio=40 -XX:MinHeapFreeRatio=10 -XX:+UseG1GC -XX:MaxGCPauseMillis=200 -XX:G1PeriodicGCInterval=300000 -XX:+G1PeriodicGCInvokesConcurrent -XX:+ExitOnOutOfMemoryError"
+        DB_URL: "jdbc:postgresql://{{ include \"maas.postgresHost\" . }}:5432/maas?currentSchema=dataset&stringtype=unspecified"
+        MINIO_BUCKET_DATASET: "maas-datasets"
+    training-service:
+      enabled: true
+      image: { repository: "maas/training-service", tag: "0.1.7@sha256:1ed675cb211fed7e5492097d793d2b1f60c9cde4b7d1735aef106cda148ba523" }
+      port: 8083
+      # 训练编排：限制 4GiB，JVM 低初始堆 + G1 周期性回收
+      resources:
+        requests: { cpu: "500m", memory: "1Gi" }
+        limits: { cpu: "2", memory: "4Gi" }
+      env:
+        JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=60 -XX:InitialRAMPercentage=5 -XX:MaxHeapFreeRatio=40 -XX:MinHeapFreeRatio=10 -XX:+UseG1GC -XX:MaxGCPauseMillis=200 -XX:G1PeriodicGCInterval=300000 -XX:+G1PeriodicGCInvokesConcurrent -XX:+ExitOnOutOfMemoryError"
+        DB_URL: "jdbc:postgresql://{{ include \"maas.postgresHost\" . }}:5432/maas?currentSchema=training&stringtype=unspecified"
+        BASE_MODEL_URI: "http://{{ include \"maas.fullname\" . }}-model-service:8081"
+        DATASET_URI: "http://{{ include \"maas.fullname\" . }}-dataset-service:8082"
+        ARTIFACT_URI: "http://{{ include \"maas.fullname\" . }}-artifact-service:8084"
+        IMAGE_SERVICE_URI: "http://{{ include \"maas.fullname\" . }}-image-service:8092"
+        MAAS_NODE_SERVICE_URL: "http://{{ include \"maas.fullname\" . }}-node-service:8091"
+        MAAS_TRAINING_CONTAINERIZED: "false"
+        MAAS_TRAINING_LEAKAGE_BLOCK: "false"
+        MAAS_TRAIN_QOS_ENABLED: "true"
+        MAAS_TRAIN_QOS_PREEMPT_ENABLED: "false"
+        MAAS_QOS_URI: 'http://{{ include "maas.fullname" . }}-gateway:8080'
+        MAAS_QOS_ADMISSION_MAX_WAIT_S: "300"
+        MAAS_QOS_PRIORITY: "40"
+        MAAS_QOS_TTL_S: "600"
+        MAAS_QOS_HEARTBEAT_S: "60"
+        MAAS_QOS_PREEMPT_MIN_DEMAND_S: "15"
+        MAAS_TRAINING_REGISTRY_URL: "http://{{ .Values.global.registryHost }}"
+    pipeline-service:
+      enabled: true
+      image: { repository: "maas/pipeline-service" }
+      port: 8095
+      resources:
+        requests: { cpu: "250m", memory: "512Mi" }
+        limits: { cpu: "2", memory: "3Gi" }
+      env:
+        JAVA_TOOL_OPTIONS: "-XX:InitialRAMPercentage=5 -XX:MaxRAMPercentage=50 -XX:MaxHeapFreeRatio=40 -XX:MinHeapFreeRatio=10 -XX:+UseG1GC -XX:MaxGCPauseMillis=200 -XX:G1PeriodicGCInterval=300000 -XX:+G1PeriodicGCInvokesConcurrent -XX:+ExitOnOutOfMemoryError"
+        DB_URL: "jdbc:postgresql://{{ include \"maas.postgresHost\" . }}:5432/maas?currentSchema=pipeline&stringtype=unspecified"
+        BASE_MODEL_URI: "http://{{ include \"maas.fullname\" . }}-model-service:8081"
+        DATASET_URI: "http://{{ include \"maas.fullname\" . }}-dataset-service:8082"
+        TRAINING_URI: "http://{{ include \"maas.fullname\" . }}-training-service:8083"
+        ARTIFACT_URI: "http://{{ include \"maas.fullname\" . }}-artifact-service:8084"
+        SERVING_URI: "http://{{ include \"maas.fullname\" . }}-serving-service:8085"
+        NODE_URI: "http://{{ include \"maas.fullname\" . }}-node-service:8091"
+        SCHEDULER_URI: "http://{{ include \"maas.fullname\" . }}-scheduler-service:8088"
+        EVAL_URI: "http://{{ include \"maas.fullname\" . }}-eval-service:8086"
+        ADMIN_URI: "http://{{ include \"maas.fullname\" . }}-admin-service:8090"
+        MAAS_PIPELINE_GPU_HOURLY_CNY: "0"
+        MAAS_PIPELINE_EXECUTOR_ENABLED: "true"
+        MAAS_PIPELINE_LEASE_SECONDS: "60"
+        MAAS_PIPELINE_HEARTBEAT_SECONDS: "20"
+        MAAS_PIPELINE_MAX_LEASE_ATTEMPTS: "10"
+        MAAS_PIPELINE_POLL_INTERVAL_MS: "5000"
+        MAAS_PIPELINE_LOG_BUCKET: "maas-artifacts"
+        MAAS_PIPELINE_LOG_PREFIX: "pipeline-runs"
+    image-service:
+      enabled: true
+      image: { repository: "maas/image-service" }
+      port: 8092
+      resources: *java-image-resources
+      # 构建/探测负载较高：60% 堆 + OOM 堆转储（emptyDir 随 Pod 生命周期保留，容器重启仍可读取）
+      env:
+        JAVA_TOOL_OPTIONS: "-XX:InitialRAMPercentage=5 -XX:MaxRAMPercentage=60 -XX:MaxHeapFreeRatio=40 -XX:MinHeapFreeRatio=10 -XX:+UseG1GC -XX:MaxGCPauseMillis=200 -XX:G1PeriodicGCInterval=300000 -XX:+G1PeriodicGCInvokesConcurrent -XX:+HeapDumpOnOutOfMemoryError -XX:HeapDumpPath=/var/dumps -XX:+ExitOnOutOfMemoryError"
+        SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "8"
+        DB_URL: "jdbc:postgresql://{{ include \"maas.postgresHost\" . }}:5432/maas?currentSchema=image&stringtype=unspecified"
+        MAAS_REGISTRY_URL: "http://{{ .Values.global.registryHost }}"
+        MAAS_REGISTRY_PUBLIC_URL: "{{ .Values.global.registryHost }}"
+        MAAS_MINIO_ENDPOINT: "http://{{ include \"maas.minioHost\" . }}:9000"
+        MAAS_IMAGE_INDEX_BUCKET: "maas-images"
+        MAAS_IMAGE_CATALOG_STRICT: "false"
+      extraVolumes:
+        - name: heapdumps
+          emptyDir: {}
+      extraVolumeMounts:
+        - name: heapdumps
+          mountPath: /var/dumps
+    artifact-service:
+      enabled: true
+      image: { repository: "maas/artifact-service" }
+      port: 8084
+      resources: *java-medium-resources
+      env:
+        DB_URL: "jdbc:postgresql://{{ include \"maas.postgresHost\" . }}:5432/maas?currentSchema=artifact&stringtype=unspecified"
+        ARTIFACT_BUCKET: "maas-artifacts"
+        ADMIN_URI: "http://{{ include \"maas.fullname\" . }}-admin-service:8090"
+    file-service:
+      enabled: true
+      image: { repository: "maas/file-service" }
+      port: 8094
+      resources: *java-light-resources
+      env:
+        DB_URL: "jdbc:postgresql://{{ include \"maas.postgresHost\" . }}:5432/maas?stringtype=unspecified"
+        MAAS_FILE_CORS_ORIGINS: "*"
+        ADMIN_URI: "http://{{ include \"maas.fullname\" . }}-admin-service:8090"
+    serving-service:
+      enabled: true
+      image: { repository: "maas/serving-service", tag: "0.1.18@sha256:de8bb7131aed484f514a57b717a10e9dd663aef2b69151f79f5d40b3b1e782b2" }
+      port: 8085
+      # 图片/推理调度实际 RSS 约 3.5GiB；4G 会过紧，保留 5G
+      resources:
+        requests: { cpu: "500m", memory: "1Gi" }
+        limits: { cpu: "2", memory: "5Gi" }
+      env:
+        JAVA_TOOL_OPTIONS: "-XX:InitialRAMPercentage=5 -XX:MaxRAMPercentage=60 -XX:MaxHeapFreeRatio=40 -XX:MinHeapFreeRatio=10 -XX:+UseG1GC -XX:MaxGCPauseMillis=200 -XX:G1PeriodicGCInterval=300000 -XX:+G1PeriodicGCInvokesConcurrent -XX:+ExitOnOutOfMemoryError"
+        DB_URL: "jdbc:postgresql://{{ include \"maas.postgresHost\" . }}:5432/maas?currentSchema=serving&stringtype=unspecified"
+        ARTIFACT_URI: "http://{{ include \"maas.fullname\" . }}-artifact-service:8084"
+        BASE_MODEL_URI: "http://{{ include \"maas.fullname\" . }}-model-service:8081"
+        ADMIN_URI: "http://{{ include \"maas.fullname\" . }}-admin-service:8090"
+        MAAS_MINIO_ENDPOINT: "http://{{ include \"maas.minioHost\" . }}:9000"
+        MAAS_MINIO_ACCESS_KEY: "minioadmin"
+        MAAS_MINIO_SECRET_KEY: "minioadmin"
+        SERVING_ADVERTISE_HOST: "{{ .Values.global.hostIp }}"
+        MAAS_IMAGEGEN_DISPATCH_ENABLED: "true"
+        MAAS_IMAGEGEN_DISPATCH_INTERVAL_MS: "1000"
+        MAAS_IMAGEGEN_SLOT_RESERVATION_SECONDS: "600"
+        MAAS_IMAGEGEN_TASK_TIMEOUT_SECONDS: "300"
+        MAAS_IMAGEGEN_GENERATION_REFERENCE_ENABLED: "true"
+        MAAS_IMAGEGEN_GENERATION_REFERENCE_MODELS: "Qwen/Qwen-Image-2.1,Qwen/Qwen-Image-2.1-Turbo"
+        MAAS_SERVING_ROUTE_ALERT_EMAIL: ""
+        MAAS_SERVING_ROUTE_ALERT_WEBHOOK: ""
+        MAAS_IMAGEGEN_OUTPUT_BUCKET: "maas-app"
+        MAAS_IMAGEGEN_POSTPROCESS_WATERMARK: "false"
+        MAAS_IMAGEGEN_POSTPROCESS_NSFW: "false"
+    eval-service:
+      enabled: true
+      image: { repository: "maas/eval-service" }
+      port: 8086
+      resources: *java-light-resources
+      env:
+        DB_URL: "jdbc:postgresql://{{ include \"maas.postgresHost\" . }}:5432/maas?currentSchema=eval&stringtype=unspecified"
+        MINIO_BUCKET_EVAL: "maas-evals"
+        SERVING_URI: "http://{{ include \"maas.fullname\" . }}-serving-service:8085"
+        ARTIFACT_URI: "http://{{ include \"maas.fullname\" . }}-artifact-service:8084"
+        DATASET_URI: "http://{{ include \"maas.fullname\" . }}-dataset-service:8082"
+    compress-service:
+      enabled: true
+      image: { repository: "maas/compress-service", tag: "0.1.38-p1@sha256:0f33bb0840536897094dc7f5c352ce76a1b0da5aacc7fcd6105943cfdca1101e" }
+      port: 8087
+      resources: *java-medium-resources
+      env:
+        DB_URL: "jdbc:postgresql://{{ include \"maas.postgresHost\" . }}:5432/maas?currentSchema=compress&stringtype=unspecified"
+        ARTIFACT_URI: "http://{{ include \"maas.fullname\" . }}-artifact-service:8084"
+        BASE_MODEL_URI: "http://{{ include \"maas.fullname\" . }}-model-service:8081"
+        DATASET_URI: "http://{{ include \"maas.fullname\" . }}-dataset-service:8082"
+        EVAL_URI: "http://{{ include \"maas.fullname\" . }}-eval-service:8086"
+        SERVING_URI: "http://{{ include \"maas.fullname\" . }}-serving-service:8085"
+        ADMIN_URI: "http://{{ include \"maas.fullname\" . }}-admin-service:8090"
+        MAAS_COMPRESSION_PLAN_ENABLED: "true"
+        MAAS_COMPRESSION_PLAN_EXECUTOR_ENABLED: "true"
+        MAAS_COMPRESSION_PLAN_MAX_PARALLEL: "1"
+        MAAS_RUNTIME_HEARTBEAT_TIMEOUT_SECONDS: "1800"
+    scheduler-service:
+      enabled: true
+      image: { repository: "maas/scheduler-service", tag: "0.1.5@sha256:1b6d2a067e69e09c60461623442a5abf07e17fff46b3e0bdddf09a8f49479db3" }
+      port: 8088
+      resources: *java-medium-resources
+      env:
+        DB_URL: "jdbc:postgresql://{{ include \"maas.postgresHost\" . }}:5432/maas?currentSchema=gpu&stringtype=unspecified"
+        TRAINING_URI: "http://{{ include \"maas.fullname\" . }}-training-service:8083"
+        MANAGEMENT_HEALTH_MAIL_ENABLED: "false"
+    assistant-service:
+      enabled: true
+      image: { repository: "maas/assistant-service" }
+      port: 8089
+      resources: *java-light-resources
+      env:
+        DB_URL: "jdbc:postgresql://{{ include \"maas.postgresHost\" . }}:5432/maas?currentSchema=assistant&stringtype=unspecified"
+        ASSISTANT_DEFAULT_PROVIDER: "openai"
+        ASSISTANT_DEFAULT_BASE_URL: "https://api.deepseek.com/v1"
+        ASSISTANT_DEFAULT_MODEL: "deepseek-chat"
+    admin-service:
+      enabled: true
+      image: { repository: "maas/admin-service" }
+      port: 8090
+      resources: *java-medium-resources
+      env:
+        DB_URL: "jdbc:postgresql://{{ include \"maas.postgresHost\" . }}:5432/maas?currentSchema=admin&stringtype=unspecified"
+        MAAS_GATEWAY_INTERNAL_URI: "http://{{ include \"maas.fullname\" . }}-gateway:8080"
+    node-service:
+      enabled: true
+      image: { repository: "maas/node-service" }
+      port: 8091
+      resources: *java-heavy-resources
+      env:
+        DB_URL: "jdbc:postgresql://{{ include \"maas.postgresHost\" . }}:5432/maas?currentSchema=node&stringtype=unspecified"
+        MAAS_PUBLIC_HOST: "{{ .Values.global.publicHost }}"
+        MAAS_REGISTRY_HOST: "{{ .Values.global.registryHost }}"
+        MAAS_TRAINING_URL: "http://{{ include \"maas.fullname\" . }}-training-service:8083"
+        MAAS_BASE_MODEL_URI: "http://{{ include \"maas.fullname\" . }}-model-service:8081"
+        MAAS_AGENT_IMAGE: "registry.example.com:15000/maas/node-agent:0.4.35@sha256:004896a862624f5e6de6779d69ab5284bbdd9c76352314a3003820f19cf30447"
+
+runtime:
+  enabled: false
+  defaultResources:
+    requests: { cpu: "500m", memory: "1Gi" }
+    limits: { cpu: "4", memory: "8Gi" }
+  workloads:
+    model-puller:
+      enabled: false
+      image: { repository: "maas/model-puller", tag: "0.2.7@sha256:b70bca3977d59d5b52c81160e8247a76cb97027ca368004469e83a7194c8fc7d" }
+      port: 8001
+      resources:
+        requests: { cpu: "250m", memory: "256Mi" }
+        limits: { cpu: "2", memory: "2Gi" }
+      env:
+        MAAS_HUB_URL: "ws://{{ include \"maas.fullname\" . }}-gateway:8080/ws/runtime"
+        MAAS_MINIO_ENDPOINT: "{{ include \"maas.minioHost\" . }}:9000"
+        MAAS_MINIO_BUCKET: "maas-models"
+        MAAS_NODE_ID: "model-puller-1"
+    model-ollama-worker:
+      enabled: false
+      image: { repository: "maas/model-ollama-worker", tag: "0.2.11@sha256:975ebf9aef94cdd6f7a24225fc8c553446c968fd1656d084ee161ce9d98c9215" }
+      port: 8001
+      resources:
+        requests: { cpu: "100m", memory: "128Mi" }
+        limits: { cpu: "1", memory: "2Gi" }
+      service:
+        enabled: true
+        port: 8000
+      env:
+        MAAS_HUB_URL: "ws://{{ include \"maas.fullname\" . }}-gateway:8080/ws/serving"
+        MAAS_MINIO_ENDPOINT: "{{ include \"maas.minioHost\" . }}:9000"
+        MAAS_GPU_LEASE_ENABLED: "true"
+        MAAS_GPU_GOVERNOR_URI: 'http://{{ include "maas.fullname" . }}-gateway:8080'
+        MAAS_GPU_LEASE_MAX_WAIT_MS: "300000"
+        MAAS_GPU_LEASE_POLL_MS: "2000"
+        MAAS_GPU_LEASE_TTL_S: "600"
+        MAAS_GPU_LEASE_HEARTBEAT_S: "60"
+        MAAS_GPU_BASE_MB: "512"
+        MAAS_GPU_MODEL_MB: "8192"
+    model-inference-worker:
+      enabled: false
+      image: { repository: "maas/model-inference-worker", tag: "vllm-0.2.15@sha256:53b62dc4504906bb1f69889e7ed982a40554066a65c265b9a536e5979d41c9cf" }
+      port: 8000
+      service:
+        enabled: true
+        port: 8000
+      resources:
+        requests: { cpu: "2", memory: "8Gi" }
+        limits:
+          cpu: "8"
+          memory: "32Gi"
+          amd.com/gpu: "1"
+      nodeSelector: {}
+      tolerations: []
+      extraVolumes:
+        - name: model-cache
+          emptyDir: {}
+      extraVolumeMounts:
+        - name: model-cache
+          mountPath: /data/models
+      env:
+        MAAS_HUB_URL: "ws://{{ include \"maas.fullname\" . }}-gateway:8080/ws/serving"
+        MAAS_MINIO_ENDPOINT: "{{ include \"maas.minioHost\" . }}:9000"
+        MAAS_NODE_ID: "model-inference-worker-k8s"
+        MAAS_ADVERTISE_HOST: "{{ include \"maas.fullname\" . }}-model-inference-worker"
+        MAAS_ADVERTISE_PORT: "8000"
+        MAAS_DEFAULT_PORT: "8000"
+        MAAS_BACKEND: "vllm"
+        MAAS_DEVICE: "auto"
+        MAAS_GPU_LEASE_ENABLED: "true"
+        MAAS_GPU_GOVERNOR_URI: 'http://{{ include "maas.fullname" . }}-gateway:8080'
+        MAAS_GPU_LEASE_MAX_WAIT_MS: "300000"
+        MAAS_GPU_LEASE_POLL_MS: "2000"
+        MAAS_GPU_LEASE_TTL_S: "600"
+        MAAS_GPU_LEASE_HEARTBEAT_S: "60"
+        MAAS_GPU_BASE_MB: "512"
+        MAAS_GPU_DEFAULT_MB: "8192"
+        MAAS_GPU_QOS_ENABLED: "true"
+        MAAS_GPU_QOS_URI: 'http://{{ include "maas.fullname" . }}-gateway:8080'
+        MAAS_GPU_QOS_TTL_S: "90"
+        MAAS_GPU_QOS_HEARTBEAT_S: "15"
+        MAAS_GPU_QOS_PRIORITY: "10"
+        MAAS_GPU_QOS_DEADLINE_MS: "30000"
+        MAAS_VLLM_GPU_MEM_UTIL: ""
+        GPU_MAX_HW_QUEUES: "1"
+        MAAS_MODEL_CACHE_MAX_BYTES: "214748364800"
+        MAAS_MODEL_CACHE_BASE_TTL_DAYS: "30"
+        MAAS_MODEL_CACHE_ADAPTER_TTL_DAYS: "7"
+        MAAS_MODEL_CACHE_HIGH_WATERMARK: "85"
+        MAAS_MODEL_CACHE_LOW_WATERMARK: "75"
+        MAAS_MODEL_CACHE_GC_INTERVAL_S: "21600"
+        MAAS_MODEL_CACHE_LEASE_TTL_S: "300"
+        MAAS_MODEL_CACHE_LEASE_HEARTBEAT_S: "60"
+        RENDER_GID: "993"
+        HSA_OVERRIDE_GFX_VERSION: "11.5.1"
+    imagegen-worker:
+      enabled: false
+      image: { repository: "maas/imagegen-worker", tag: "rocm-0.1.65@sha256:d2d2e56f17974fee636c4a88d2913f6008668ca0fc93b3b1435ac7c907e8cb14" }
+      port: 8001
+      resources:
+        requests: { cpu: "2", memory: "8Gi" }
+        limits:
+          cpu: "8"
+          memory: "32Gi"
+          amd.com/gpu: "1"
+      nodeSelector: {}
+      tolerations: []
+      extraVolumes:
+        - name: model-cache
+          emptyDir: {}
+      extraVolumeMounts:
+        - name: model-cache
+          mountPath: /data/models
+      env:
+        MAAS_HUB_URL: "ws://{{ include \"maas.fullname\" . }}-gateway:8080/ws/serving"
+        MAAS_MINIO_ENDPOINT: "{{ include \"maas.minioHost\" . }}:9000"
+        MAAS_NODE_ID: "imagegen-worker-k8s"
+        MAAS_IMAGEGEN_BACKEND: "diffusers"
+        MAAS_IMAGEGEN_DEVICE: "auto"
+        MAAS_IMAGEGEN_DTYPE: "auto"
+        MAAS_IMAGEGEN_MAX_RESOLUTION: "2048"
+        MAAS_IMAGEGEN_IDLE_TTL_S: "180"
+        MAAS_IMAGEGEN_STAGED_QWEN: "false"
+        MAAS_IMAGEGEN_CONDITION_AREA: "512"
+        MAAS_IMAGEGEN_STAGED_Z_IMAGE: "false"
+        MAAS_IMAGEGEN_STAGED_Z_PEAK_MB: "13312"
+        MAAS_IMAGEGEN_QWEN_CPU_OFFLOAD: "false"
+        MAAS_IMAGEGEN_STAGED_QWEN_PEAK_MB: "40960"
+        MAAS_IMAGEGEN_STAGED_QWEN_LONG_PEAK_MB: "45056"
+        MAAS_IMAGEGEN_GPU_HEADROOM_MB: "4096"
+        MAAS_IMAGEGEN_LONG_PROMPT_TOKENS: "1024"
+        MAAS_IMAGEGEN_LONG_RESOLUTION_PIXELS: "262144"
+        MAAS_IMAGEGEN_LONG_STEPS: "4"
+        MAAS_IMAGEGEN_GPU_LEASE_ENABLED: "false"
+        MAAS_IMAGEGEN_GPU_GOVERNOR_URI: 'http://{{ include "maas.fullname" . }}-gateway:8080'
+        MAAS_IMAGEGEN_GPU_LEASE_MAX_WAIT_MS: "300000"
+        MAAS_IMAGEGEN_GPU_LEASE_POLL_MS: "2000"
+        MAAS_IMAGEGEN_GPU_LEASE_TTL_S: "600"
+        MAAS_IMAGEGEN_GPU_LEASE_HEARTBEAT_S: "60"
+        MAAS_IMAGEGEN_QOS_ENABLED: "true"
+        MAAS_IMAGEGEN_QOS_URI: 'http://{{ include "maas.fullname" . }}-gateway:8080'
+        MAAS_IMAGEGEN_QOS_YIELD_MAX_S: "120"
+        MAAS_IMAGEGEN_QOS_YIELD_BUDGET_S: "180"
+        MAAS_IMAGEGEN_QOS_YIELD_WINDOW_S: "900"
+        MAAS_IMAGEGEN_QOS_YIELD_COOLDOWN_S: "60"
+        MAAS_IMAGEGEN_QOS_MIN_QUANTUM_STEPS: "5"
+        MAAS_IMAGEGEN_QOS_POLL_S: "0.5"
+        MAAS_IMAGEGEN_MEMORY_GUARD_ENABLED: "false"
+        MAAS_IMAGEGEN_HOST_MEMORY_FACTOR: "1.15"
+        MAAS_IMAGEGEN_HOST_MEMORY_RESERVE_MB: "4096"
+        MAAS_IMAGEGEN_CGROUP_MEMORY_RESERVE_MB: "4096"
+        MAAS_IMAGEGEN_OUTPUT_BUCKET: "maas-app"
+        MAAS_IMAGEGEN_WATERMARK_TEXT: "AI-MaaS"
+        MAAS_IMAGEGEN_QUEUE_LEASE_SECONDS: "600"
+        MAAS_IMAGEGEN_QUEUE_MAX_LEN: "50"
+        MAAS_IMAGEGEN_QUEUE_MAX_WAIT_SECONDS: "0"
+        MAAS_IMAGEGEN_LOCAL_FILES_ONLY: "true"
+        MAAS_IMAGEGEN_NSFW: "false"
+        MAAS_IMAGEGEN_NSFW_MODEL_URI: ""
+        MAAS_IMAGEGEN_NSFW_MODEL_DIGEST: ""
+        MAAS_IMAGEGEN_NSFW_THRESHOLD: "0.85"
+        MAAS_MODEL_CACHE_MAX_BYTES: "214748364800"
+        MAAS_MODEL_CACHE_BASE_TTL_DAYS: "30"
+        MAAS_MODEL_CACHE_ADAPTER_TTL_DAYS: "7"
+        MAAS_MODEL_CACHE_HIGH_WATERMARK: "85"
+        MAAS_MODEL_CACHE_LOW_WATERMARK: "75"
+        MAAS_MODEL_CACHE_GC_INTERVAL_S: "21600"
+        MAAS_MODEL_CACHE_LEASE_TTL_S: "300"
+        MAAS_MODEL_CACHE_LEASE_HEARTBEAT_S: "60"
+    model-trainer:
+      enabled: false
+      image: { repository: "maas/model-trainer", tag: "gpu-0.2.8@sha256:7596e589b5a73fec1d55ec13c9225a914bc0e444544f851f001ee135818d4cb9" }
+      port: 8001
+      env:
+        MAAS_HUB_URL: "ws://{{ include \"maas.fullname\" . }}-gateway:8080/ws/training"
+        MAAS_MINIO_ENDPOINT: "{{ include \"maas.minioHost\" . }}:9000"
+        MAAS_GPU_LEASE_ENABLED: "true"
+        MAAS_GPU_GOVERNOR_URI: 'http://{{ include "maas.fullname" . }}-gateway:8080'
+        MAAS_GPU_LEASE_MAX_WAIT_MS: "300000"
+        MAAS_GPU_LEASE_POLL_MS: "2000"
+        MAAS_GPU_LEASE_TTL_S: "600"
+        MAAS_GPU_LEASE_HEARTBEAT_S: "60"
+        MAAS_GPU_BASE_MB: "512"
+        MAAS_GPU_PER_CARD_MB: "0"
+        MAAS_QOS_ENABLED: "true"
+        MAAS_QOS_URI: 'http://{{ include "maas.fullname" . }}-gateway:8080'
+        MAAS_QOS_ADMISSION_MAX_WAIT_S: "300"
+        MAAS_QOS_PRIORITY: "40"
+        MAAS_QOS_TTL_S: "600"
+        MAAS_QOS_HEARTBEAT_S: "60"
+        MAAS_QOS_PREEMPT_ENABLED: "false"
+        MAAS_QOS_PREEMPT_MIN_DEMAND_S: "15"
+    model-compressor:
+      enabled: false
+      image: { repository: "maas/model-compressor", tag: "0.2.16-cap@sha256:9165e96731fad1c2353af59bba173331017a12b6074ee8ab5f6592a3cc8f0055" }
+      port: 8001
+      env:
+        MAAS_HUB_URL: "ws://{{ include \"maas.fullname\" . }}-gateway:8080/ws/compress"
+        MAAS_MINIO_ENDPOINT: "{{ include \"maas.minioHost\" . }}:9000"
+        MAAS_DRY_RUN: "false"
+        MAAS_COMPRESSOR_BACKENDS: "gptq,awq,prune"
+        MAAS_COMPRESSOR_DEVICE_MAP: "auto"
+        MAAS_COMPRESSOR_LOW_CPU_MEM: "true"
+        MAAS_MEMORY_GUARD_ENABLED: "true"
+        MAAS_HOST_MEMORY_FACTOR: "1.2"
+        MAAS_HOST_MEMORY_RESERVE_MB: "4096"
+        MAAS_CGROUP_MEMORY_RESERVE_MB: "2048"
+        MAAS_GPU_LEASE_ENABLED: "true"
+        MAAS_GPU_GOVERNOR_URI: 'http://{{ include "maas.fullname" . }}-gateway:8080'
+        MAAS_GPU_LEASE_MAX_WAIT_MS: "300000"
+        MAAS_GPU_LEASE_POLL_MS: "2000"
+        MAAS_GPU_LEASE_TTL_S: "600"
+        MAAS_GPU_LEASE_HEARTBEAT_S: "60"
+        MAAS_GPU_MODEL_MB: "8192"
+        MAAS_QOS_ENABLED: "true"
+        MAAS_QOS_URI: 'http://{{ include "maas.fullname" . }}-gateway:8080'
+        MAAS_QOS_ADMISSION_MAX_WAIT_S: "300"
+        MAAS_QOS_PRIORITY: "40"
+        MAAS_QOS_TTL_S: "600"
+        MAAS_QOS_HEARTBEAT_S: "60"
+    model-compressor-gguf:
+      enabled: false
+      image: { repository: "maas/model-compressor", tag: "0.2.16-gguf-cap@sha256:ab8d997f2d9727968192cc3d8e380d768a7c410d70d6882ae0d4d78333957a76" }
+      port: 8001
+      resources:
+        requests: { cpu: "500m", memory: "1Gi" }
+        limits: { cpu: "4", memory: "8Gi" }
+      extraVolumes:
+        - name: model-cache
+          emptyDir: {}
+      extraVolumeMounts:
+        - name: model-cache
+          mountPath: /data/models
+      env:
+        MAAS_HUB_URL: "ws://{{ include \"maas.fullname\" . }}-gateway:8080/ws/compress"
+        MAAS_MINIO_ENDPOINT: "{{ include \"maas.minioHost\" . }}:9000"
+        MAAS_NODE_ID: "model-compressor-gguf"
+        MAAS_DRY_RUN: "false"
+        MAAS_COMPRESSOR_BACKENDS: "gguf"
+        MAAS_GPU_LEASE_ENABLED: "false"
+        MAAS_QOS_ENABLED: "false"
+
+# =============================================================
+# App Plane（默认关闭）
+# Core 用户不启用时不会创建 App Deployment/Service/资源。
+# 启用示例：
+#   helm upgrade --install maas deploy/helm/maas \
+#     --set appPlane.speech.enabled=true
+# =============================================================
+appPlane:
+  chat:
+    enabled: false
+    image: { repository: "maas/chat-service" }
+    port: 8094
+    replicas: 1
+    healthPath: "/actuator/health"
+    initialDelaySeconds: 30
+    resources: *java-light-resources
+    nodeSelector: {}
+    tolerations: []
+    env:
+      DB_URL: "jdbc:postgresql://{{ include \"maas.postgresHost\" . }}:5432/maas?currentSchema=chat&stringtype=unspecified"
+      MAAS_APP_CHAT_ENABLED: "true"
+      MAAS_APP_CHAT_DEMO: "false"
+      MAAS_APP_SPEECH_ENABLED: "{{ .Values.appPlane.speech.enabled }}"
+      MAAS_APP_IMAGEGEN_ENABLED: "false"
+      MAAS_CHAT_LLM_PROVIDER: "platform"
+      MAAS_CHAT_LLM_BASE_URL: "https://api.deepseek.com/v1"
+      MAAS_CHAT_LLM_MODEL: "deepseek-chat"
+      MAAS_CHAT_IMAGEGEN_MODEL_ID: "Qwen/Qwen-Image-2.1-Turbo"
+      MAAS_CHAT_IMAGEGEN_BASE_MODEL_ID: "2113639447282003969"
+      MAAS_CHAT_IMAGEGEN_VARIANT_ID: "2113644944907251713"
+      MAAS_CHAT_IMAGEGEN_WIDTH: "512"
+      MAAS_CHAT_IMAGEGEN_HEIGHT: "512"
+      MAAS_CHAT_IMAGEGEN_STEPS: "4"
+      SPEECH_URI: "http://{{ include \"maas.fullname\" . }}-speech-service:8093"
+      SPEECH_ASR_WORKER_URL: "http://{{ include \"maas.fullname\" . }}-speech-asr-worker:8002"
+      SPEECH_TTS_WORKER_URL: "http://{{ include \"maas.fullname\" . }}-speech-tts-worker:8003"
+      SERVING_URI: "http://{{ include \"maas.fullname\" . }}-serving-service:8085"
+      ADMIN_URI: "http://{{ include \"maas.fullname\" . }}-admin-service:8090"
+      APP_OUTPUT_BUCKET: "maas-app"
+      APP_STAGING_BUCKET: "maas-app"
+    monitoring:
+      enabled: false
+  translation:
+    enabled: false
+    image: { repository: "maas/translation-service", tag: "0.1.15@sha256:6a7766459786e24e6563cc2ae76483e1c42768a55888723c375f6f6b0c3ffe52" }
+    port: 8010
+    replicas: 1
+    hotPairs: "en->zh-CN,zh-CN->en"
+    defaultMode: "auto"
+    hotModes: "standard"
+    opusThreads: 4
+    opusBeams: 1
+    llmBaseUrl: "http://inference.example.com:18010/v1"
+    llmApiKey: ""
+    queueTimeoutSeconds: 60
+    maxConcurrentRequests: 4
+    glossaryPath: "/models/translation/glossary.json"
+    requireCommercial: false
+    allowDegraded: true
+    modelVolume:
+      existingClaim: ""
+      create: true
+      size: 10Gi
+      storageClassName: ""
+    nodeSelector: {}
+    tolerations: []
+    resources:
+      requests: { cpu: "2", memory: "2Gi" }
+      limits: { cpu: "4", memory: "6Gi" }
+    monitoring:
+      enabled: false
+  speech:
+    enabled: false
+    image: { repository: "maas/speech-service" }
+    port: 8093
+    replicas: 1
+    healthPath: "/actuator/health"
+    initialDelaySeconds: 30
+    resources: *java-light-resources
+    nodeSelector: {}
+    tolerations: []
+    env:
+      DB_URL: "jdbc:postgresql://{{ include \"maas.postgresHost\" . }}:5432/maas?currentSchema=speech&stringtype=unspecified"
+      MAAS_APP_SPEECH_ENABLED: "true"
+      ADMIN_URI: "http://{{ include \"maas.fullname\" . }}-admin-service:8090"
+      APP_OUTPUT_BUCKET: "maas-app"
+      SPEECH_RESULT_TTL_HOURS: "720"
+      SPEECH_CHAT_RESULT_TTL_HOURS: "24"
+      APP_STAGING_BUCKET: "maas-app"
+      SPEECH_ASR_WORKER_URL: "http://{{ include \"maas.fullname\" . }}-speech-asr-worker:8002"
+      SPEECH_TTS_WORKER_URL: "http://{{ include \"maas.fullname\" . }}-speech-tts-worker:8003"
+    asrWorker:
+      enabled: true
+      image: { repository: "maas/speech-asr-worker", tag: "0.1.1@sha256:870a3f69c6d5f8e57466beec2146fee09016be14ffee49e8b94424882bcb028f" }
+      port: 8002
+      modelHostPath: "/mnt/maas_data/speech/sensevoice-small"
+      whisperHostPath: "/mnt/maas_data/speech/faster-whisper"
+      whisperEnabled: true
+      whisperModel: "small"
+      whisperDevice: "cpu"
+      whisperComputeType: "int8"
+      idleUnloadSeconds: 900
+      nodeSelector: {}
+      tolerations: []
+      resources:
+        requests: { cpu: "1", memory: "2Gi" }
+        limits: { cpu: "4", memory: "6Gi", "amd.com/gpu": "1" }
+    ttsWorker:
+      enabled: true
+      image: { repository: "maas/speech-tts-worker", tag: "0.1.0" }
+      port: 8003
+      cpuThreads: 16
+      idleUnloadSeconds: 900
+      maxLoadedVoices: 4
+      cacheHostPath: "/mnt/maas_data/speech/kokoro-cache"
+      nodeSelector: {}
+      tolerations: []
+      resources:
+        requests: { cpu: "2", memory: "1Gi" }
+        limits: { cpu: "8", memory: "3Gi" }
+    monitoring:
+      enabled: false
+
+ingress:
+  enabled: false
+  className: "nginx"
+  annotations: {}
+  hosts:
+    - host: "maas.example.com"
+      path: "/"
+      pathType: "Prefix"
+  tls: []

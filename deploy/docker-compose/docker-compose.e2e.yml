@@ -1,0 +1,34 @@
+# =============================================================
+# !!! 严格禁止用于日常/开发/演示/生产栈 !!!
+# 本 overlay 会把 PostgreSQL/MinIO/Nacos/Redis 从 bind 切换为命名卷。
+# 日常项目叠加会导致数据库切到空卷，服务报 relation does not exist。
+# 只允许在专用 E2E 环境使用独立 project name：
+#   docker compose -p maas-e2e -f docker-compose.yml -f docker-compose.e2e.yml up -d --build
+#
+# E2E 测试覆盖：把持久化 bind（./docker_data/*）替换为命名卷，
+# 便于测试结束后 `down -v` 一键销毁测试数据（bind 数据不会被 down -v 删除）。
+#
+# 用法：
+#   docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --build
+#   docker compose -f docker-compose.yml -f docker-compose.e2e.yml down -v
+# 说明：Compose 按挂载目标路径（target）合并 volume，故此处仅覆盖数据目录。
+# =============================================================
+services:
+  postgres:
+    volumes:
+      - maas-e2e-pg:/var/lib/postgresql/data     # 覆盖 bind（initdb 只读挂载保留）
+  minio:
+    volumes:
+      - maas-e2e-minio:/data
+  nacos:
+    volumes:
+      - maas-e2e-nacos:/home/nacos/data
+  redis:
+    volumes:
+      - maas-e2e-redis:/data
+
+volumes:
+  maas-e2e-pg:      # 仅测试用，可随 down -v 销毁
+  maas-e2e-minio:   # 仅测试用，可随 down -v 销毁
+  maas-e2e-nacos:   # 仅测试用，可随 down -v 销毁
+  maas-e2e-redis:   # 仅测试用，可随 down -v 销毁

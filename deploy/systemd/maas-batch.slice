@@ -1,0 +1,9 @@
+[Unit]
+Description=MaaS batch workload slice
+Before=slices.target
+
+[Slice]
+CPUWeight=100
+MemoryMax=40G
+IOWeight=50
+AllowedCPUs=8-31

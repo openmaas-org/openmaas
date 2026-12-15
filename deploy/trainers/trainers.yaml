@@ -1,0 +1,2976 @@
+# MaaS 训练/作业配方清单（P3 骨架，随发行版捆绑）
+#
+# 说明：
+#   - 结构遵循 docs/protocol/runtime/trainer-manifest.schema.json（schema v1，含 launcher/distributed/
+#     config_templates/inputs/precision/versions/resources/checkpoint/emits_events/secrets/post_steps/hyperparams）。
+#   - hyperparams：每配方声明可调超参（type/min/max/enum/default/group/advanced/visibleWhen），
+#     供后端按配方校验 `TrainingJobCreateRequest.hyperparams`、前端按 schema 渲染（ADR-0014 / D6）。
+#   - 作业型契约见 docs/protocol/runtime/runtime-contract.md §2 与 job-event.schema.json（stdout JSON Lines）。
+#   - 默认并行策略：单卡 none/ddp、多卡 FSDP；DeepSpeed 作 NVIDIA 增强（需 config_templates）。
+#   - 镜像为示例 tag；发布时应固定 digest（ADR-0008）。
+#   - 训练不适用 vLLM/Ollama/llama.cpp（推理运行时）。
+
+schema_version: "1"
+manifest_version: "0.2.3"
+updated_at: "2026-10-18T13:00:00Z"
+
+# 训练运行时镜像（交付物⑧）：通用镜像按“厂商-版本”打 tag；配方/方法在容器内分发。
+# 静态声明优先；缺失时回退查询镜像服务产物（动态）。
+runtime_images:
+  repository: "maas/model-trainer"
+  versions:
+    nvidia: "0.2.8"
+    amd: "0.2.22"
+    huawei: "0.2.8"
+    intel: "0.2.3"
+    cpu: "0.2.49"
+    # Jetson（L4T，arm64）独立后端：单架构 arm64，故 tag 带 -arm64（命名规范 §7）；已发布 cuda-jetson-0.2.19-arm64（含 M0/M1 + M2 + 看门狗/sdk 0.1.6 + trainer 0.1.51；pip 缓存挂载/依赖前置）
+    cuda-jetson: "0.2.19-arm64"
+  # 内容策略：standard=通用预装（推荐）；full=全量预装（体积大）
+  content_variants: [standard, full]
+
+trainers:
+  # ---------------------------------------------------------------------------
+  # 默认：HF Transformers + PEFT + TRL + Accelerate（单卡 none/ddp，多卡 FSDP；DeepSpeed 可选）
+  # ---------------------------------------------------------------------------
+  - id: hf-peft-fsdp
+    display_name: "HF PEFT (FSDP)"
+    description: "Transformers + PEFT + TRL + Accelerate；LoRA/QLoRA/DPO；单卡 none、多卡 FSDP，DeepSpeed 可选"
+    framework: hf-peft
+    methods: [sft, lora, qlora, dpo]
+    hyperparams:
+      lr: { type: number, default: 2.0e-4, minimum: 1.0e-6, maximum: 1.0, group: optimizer, i18nKey: trainingWizard.hp.learningRate }
+      epochs: { type: number, default: 3, minimum: 0.1, maximum: 100, group: basic, i18nKey: trainingWizard.hp.epochs }
+      per_device_batch_size: { type: integer, default: 4, minimum: 1, maximum: 512, group: basic, i18nKey: trainingWizard.hp.batchSize }
+      grad_accum_steps: { type: integer, default: 1, minimum: 1, maximum: 1024, group: basic }
+      max_seq_len: { type: integer, default: 2048, minimum: 128, maximum: 32768, group: basic }
+      lora_r: { type: integer, default: 8, minimum: 1, maximum: 256, group: peft, visibleWhen: { field: method, in: [lora, qlora] } }
+      lora_alpha: { type: integer, default: 16, minimum: 1, maximum: 512, group: peft, visibleWhen: { field: method, in: [lora, qlora] } }
+      lora_dropout: { type: number, default: 0.05, minimum: 0.0, maximum: 1.0, group: peft, visibleWhen: { field: method, in: [lora, qlora] } }
+      target_modules: { type: array, items: string, default: [q_proj, v_proj], minItems: 1, maxItems: 32, group: peft, visibleWhen: { field: method, in: [lora, qlora] } }
+    parallelism: [none, ddp, fsdp, deepspeed-zero2]
+    launcher: accelerate
+    distributed:
+      nnodes: 1
+      nproc_per_node: 1
+      master_addr_env: MASTER_ADDR
+      backend: nccl
+    precision: [bf16, fp16]
+    versions:
+      torch: "2.4.0"
+      transformers: "4.44"
+      peft: "0.11"
+      trl: "0.9"
+      deepspeed: "0.14"
+    images:
+      nvidia:
+        image: "pytorch/pytorch:2.4.0-cuda12.1-cudnn9-runtime"
+        source: mirror
+        license: "BSD-3-Clause"
+        platforms: [linux/amd64]
+      amd:
+        image: "maas/model-trainer:amd-0.2.22"
+        source: rebuild
+        license: "BSD-3-Clause"
+        platforms: [linux/amd64]
+      huawei:
+        image: "maas/model-trainer:huawei-0.2.8"
+        source: rebuild
+        license: "BSD-3-Clause"
+        platforms: [linux/arm64, linux/amd64]
+      intel:
+        image: "maas/model-trainer:intel-0.2.3"
+        source: rebuild
+        license: "BSD-3-Clause"
+        platforms: [linux/amd64]
+      cpu:
+        image: "maas/model-trainer:cpu-0.2.49"
+        source: rebuild
+        license: "BSD-3-Clause"
+        platforms: [linux/amd64, linux/arm64]
+      cuda-jetson:
+        # Jetson（L4T r35.2.1，arm64）训练运行时；已发布（l4t 底座原生构建）
+        image: "maas/model-trainer:cuda-jetson-0.2.17-arm64"
+        source: rebuild
+        license: "BSD-3-Clause"
+        platforms: [linux/arm64]
+    requirements:
+      vendor: [nvidia, amd, huawei, intel, cpu]
+      min_vram_gib: 8
+      runtime: [docker, containerd]
+    inputs:
+      model:
+        formats: [safetensors, pytorch]
+        modalities: [text]
+        required: true
+      dataset:
+        formats: [jsonl, alpaca, sharegpt]
+        modalities: [text]
+        required: true
+    config_templates:
+      "fsdp.yaml": |
+        fsdp_sharding_strategy: "{{fsdp_sharding}}"
+        fsdp_auto_wrap_policy: TRANSFORMER_BASED_WRAP
+        fsdp_state_dict_type: SHARDED_STATE_DICT
+      "ds_config.json": |
+        {"train_batch_size":"auto","zero_optimization":{"stage":{{deepseek_zero_stage}}},
+         "bf16":{"enabled":true}}
+    launch:
+      args_template:
+        - "--model-uri"
+        - "{{model_uri}}"
+        - "--dataset-uri"
+        - "{{dataset_uri}}"
+        - "--output-uri"
+        - "{{output_uri}}"
+        - "--method"
+        - "{{method}}"
+        - "--backend"
+        - "{{backend}}"
+        - "--config-json"
+        - "{{config_json}}"
+        - "--resume-from"
+        - "{{resume_from}}"
+      env_template:
+        HF_HOME: "/models/.cache"
+      job_timeout_seconds: 86400
+      shm_size: "2gb"
+      ipc: host
+    resources:
+      gpu_count_min: 1
+      cpu: 8
+      memory_gib: 32
+      shm_size: "2gb"
+      ipc: host
+    control:
+      level: L3
+      cancel: true
+      pause: true
+      saveCheckpoint: true
+      periodicCheckpoint: true
+      resume: true
+      dynamicLr: true
+    checkpoint:
+      enabled: true
+      interval_steps: 100
+      resume: true
+    emits_events: true
+    secrets: [HF_TOKEN, WANDB_API_KEY]
+    outputs: [lora_adapter, merged_model, checkpoint, metrics]
+    post_steps: [merge_lora, export_gguf, eval_gate]
+    support_level:
+      nvidia: official
+      amd: experimental
+      cpu: community
+    known_limits:
+      - "ROCm 上 QLoRA(bitsandbytes)/flash-attn 支持有限，建议 LoRA/FSDP"
+      - "多机需配合 torchrun/Ray（后续）"
+    notes: "默认训练栈；单卡用 parallelism=none，多卡用 fsdp；DeepSpeed 通过 config_templates 切换"
+
+  # ---------------------------------------------------------------------------
+  # 开箱配方：LLaMA-Factory（YAML 驱动，SFT/LoRA/QLoRA/DPO/ORPO）
+  # ---------------------------------------------------------------------------
+  - id: llama-factory
+    display_name: "LLaMA-Factory"
+    description: "开箱微调/对齐（SFT/LoRA/QLoRA/DPO/ORPO），YAML 驱动；自建薄封装（MinIO 下载/上传 + 事件）"
+    framework: llama-factory
+    image_mode: recipe
+    methods: [sft, lora, qlora, dpo, orpo]
+    hyperparams:
+      lr: { type: number, default: 2.0e-4, minimum: 1.0e-6, maximum: 1.0, group: optimizer, i18nKey: trainingWizard.hp.learningRate }
+      epochs: { type: number, default: 3, minimum: 0.1, maximum: 100, group: basic, i18nKey: trainingWizard.hp.epochs }
+      per_device_batch_size: { type: integer, default: 4, minimum: 1, maximum: 512, group: basic, i18nKey: trainingWizard.hp.batchSize }
+      grad_accum_steps: { type: integer, default: 1, minimum: 1, maximum: 1024, group: basic }
+      max_seq_len: { type: integer, default: 2048, minimum: 128, maximum: 32768, group: basic }
+      lora_r: { type: integer, default: 8, minimum: 1, maximum: 256, group: peft, visibleWhen: { field: method, in: [lora, qlora] } }
+      lora_alpha: { type: integer, default: 16, minimum: 1, maximum: 512, group: peft, visibleWhen: { field: method, in: [lora, qlora] } }
+      lora_dropout: { type: number, default: 0.05, minimum: 0.0, maximum: 1.0, group: peft, visibleWhen: { field: method, in: [lora, qlora] } }
+      target_modules: { type: array, items: string, default: [q_proj, v_proj], minItems: 1, maxItems: 32, group: peft, visibleWhen: { field: method, in: [lora, qlora] } }
+    parallelism: [none, ddp, deepspeed-zero2, fsdp]
+    launcher: llamafactory
+    precision: [bf16]
+    versions:
+      llamafactory: "0.9.2"
+    images:
+      amd:
+        image: "maas/llamafactory-job:rocm"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64]
+      nvidia:
+        image: "maas/llamafactory-job:rocm"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64]
+      huawei:
+        image: "maas/model-trainer:huawei-0.2.8"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/arm64, linux/amd64]
+      intel:
+        image: "maas/model-trainer:intel-0.2.3"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64]
+    requirements:
+      vendor: [amd, nvidia, huawei, intel]
+      min_vram_gib: 8
+      runtime: [docker, containerd]
+    inputs:
+      model:
+        formats: [safetensors]
+        modalities: [text]
+        required: true
+      dataset:
+        formats: [jsonl, alpaca, sharegpt]
+        modalities: [text]
+        required: true
+    launch:
+      # 薄封装入口：内部生成 LLaMA-Factory 配置并调用 llamafactory-cli train
+      command: ["python", "-m", "model_trainer.llamafactory_job"]
+      args_template:
+        - "--model-uri"
+        - "{{model_uri}}"
+        - "--dataset-uri"
+        - "{{dataset_uri}}"
+        - "--output-uri"
+        - "{{output_uri}}"
+        - "--method"
+        - "{{method}}"
+        - "--backend"
+        - "{{backend}}"
+        - "--config-json"
+        - "{{config_json}}"
+      env_template:
+        HF_HOME: "/models/.cache"
+      job_timeout_seconds: 86400
+    resources:
+      gpu_count_min: 1
+      cpu: 8
+      memory_gib: 32
+    control:
+      level: custom
+      cancel: true
+      pause: true
+      saveCheckpoint: true
+      periodicCheckpoint: true
+      resume: true
+      dynamicLr: false
+      notes: "子进程 SIGSTOP/SIGCONT 冻结；手动保存上传最近已落盘 checkpoint；动态 lr 不支持"
+    checkpoint:
+      enabled: true
+      interval_steps: 100
+      resume: true
+    emits_events: true
+    secrets: [HF_TOKEN]
+    outputs: [lora_adapter, metrics]
+    post_steps: [eval_gate]
+    support_level:
+      amd: experimental
+      nvidia: experimental
+    known_limits:
+      - "自建薄封装镜像（pip llama-factory + maas_runtime）；动态 lr 不支持"
+    notes: "薄封装：控制面仅传 URI，封装负责下载/训练/上传/事件"
+
+  - id: unsloth-nvidia
+    display_name: "Unsloth (NVIDIA)"
+    description: "NVIDIA 单卡快速 LoRA/QLoRA（Triton 内核）"
+    framework: unsloth
+    image_mode: recipe
+    methods: [lora, qlora]
+    hyperparams:
+      lr: { type: number, default: 2.0e-4, minimum: 1.0e-6, maximum: 1.0, group: optimizer }
+      epochs: { type: number, default: 3, minimum: 0.1, maximum: 100, group: basic }
+      per_device_batch_size: { type: integer, default: 2, minimum: 1, maximum: 128, group: basic }
+      grad_accum_steps: { type: integer, default: 4, minimum: 1, maximum: 256, group: basic }
+      max_seq_len: { type: integer, default: 2048, minimum: 128, maximum: 8192, group: basic }
+      lora_r: { type: integer, default: 16, minimum: 1, maximum: 256, group: peft, visibleWhen: { field: method, in: [lora, qlora] } }
+      lora_alpha: { type: integer, default: 16, minimum: 1, maximum: 512, group: peft, visibleWhen: { field: method, in: [lora, qlora] } }
+      lora_dropout: { type: number, default: 0.0, minimum: 0.0, maximum: 1.0, group: peft, visibleWhen: { field: method, in: [lora, qlora] } }
+      target_modules: { type: array, items: string, default: [q_proj, k_proj, v_proj, o_proj], minItems: 1, maxItems: 32, group: peft, visibleWhen: { field: method, in: [lora, qlora] } }
+    parallelism: [none]
+    launcher: custom
+    precision: [bf16]
+    images:
+      nvidia:
+        image: "maas/unsloth-job:0.1.0"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64]
+    requirements:
+      vendor: [nvidia]
+      min_vram_gib: 12
+      runtime: [docker, containerd]
+    inputs:
+      model:
+        formats: [safetensors]
+        modalities: [text]
+        required: true
+      dataset:
+        formats: [jsonl, alpaca]
+        modalities: [text]
+        required: true
+    launch:
+      command: ["python", "-m", "model_trainer.unsloth_job"]
+      args_template:
+        - "--model-uri"
+        - "{{model_uri}}"
+        - "--dataset-uri"
+        - "{{dataset_uri}}"
+        - "--output-uri"
+        - "{{output_uri}}"
+        - "--method"
+        - "{{method}}"
+        - "--backend"
+        - "{{backend}}"
+        - "--config-json"
+        - "{{config_json}}"
+      job_timeout_seconds: 43200
+    resources:
+      gpu_count_min: 1
+      gpu_count_max: 1
+      cpu: 8
+      memory_gib: 32
+    control:
+      level: L3
+      cancel: true
+      pause: true
+      saveCheckpoint: true
+      periodicCheckpoint: true
+      resume: true
+      dynamicLr: true
+      notes: "薄封装 SFTTrainer；检查点由 HF Trainer 保存/恢复"
+    checkpoint:
+      enabled: true
+      interval_steps: 100
+      resume: true
+    emits_events: true
+    secrets: [HF_TOKEN]
+    outputs: [lora_adapter, metrics]
+    post_steps: [merge_lora]
+    support_level:
+      nvidia: community
+    known_limits:
+      - "多卡支持有限（gpu_count_max=1）；ROCm 不适用"
+      - "需构建 maas/unsloth-job 镜像（runtimes/unsloth-job）"
+    notes: "单卡快速微调；确认镜像可用后再置 official"
+
+  # ---------------------------------------------------------------------------
+  # 大规模：DeepSpeed ZeRO-3（NVIDIA 多卡）
+  # ---------------------------------------------------------------------------
+  - id: deepspeed-zero3-nvidia
+    display_name: "DeepSpeed ZeRO-3 (NVIDIA)"
+    description: "HF + DeepSpeed ZeRO-3，多卡大模型训练"
+    framework: hf-peft
+    methods: [full, lora]
+    hyperparams:
+      lr: { type: number, default: 2.0e-4, minimum: 1.0e-6, maximum: 1.0, group: optimizer, i18nKey: trainingWizard.hp.learningRate }
+      epochs: { type: number, default: 3, minimum: 0.1, maximum: 100, group: basic, i18nKey: trainingWizard.hp.epochs }
+      per_device_batch_size: { type: integer, default: 4, minimum: 1, maximum: 512, group: basic, i18nKey: trainingWizard.hp.batchSize }
+      grad_accum_steps: { type: integer, default: 1, minimum: 1, maximum: 1024, group: basic }
+      max_seq_len: { type: integer, default: 2048, minimum: 128, maximum: 32768, group: basic }
+      lora_r: { type: integer, default: 8, minimum: 1, maximum: 256, group: peft, visibleWhen: { field: method, in: [lora, qlora] } }
+      lora_alpha: { type: integer, default: 16, minimum: 1, maximum: 512, group: peft, visibleWhen: { field: method, in: [lora, qlora] } }
+      lora_dropout: { type: number, default: 0.05, minimum: 0.0, maximum: 1.0, group: peft, visibleWhen: { field: method, in: [lora, qlora] } }
+      target_modules: { type: array, items: string, default: [q_proj, v_proj], minItems: 1, maxItems: 32, group: peft, visibleWhen: { field: method, in: [lora, qlora] } }
+    parallelism: [deepspeed-zero3]
+    launcher: deepspeed
+    distributed:
+      nnodes: 1
+      nproc_per_node: 1
+      master_addr_env: MASTER_ADDR
+      backend: nccl
+    precision: [bf16, fp16]
+    versions:
+      torch: "2.4.0"
+      deepspeed: "0.14"
+    images:
+      nvidia:
+        image: "pytorch/pytorch:2.4.0-cuda12.1-cudnn9-devel"
+        source: mirror
+        license: "BSD-3-Clause"
+        platforms: [linux/amd64]
+    requirements:
+      vendor: [nvidia]
+      min_vram_gib: 40
+      runtime: [docker, containerd]
+    inputs:
+      model:
+        formats: [safetensors]
+        modalities: [text]
+        required: true
+      dataset:
+        formats: [jsonl, alpaca, sharegpt]
+        modalities: [text]
+        required: true
+    config_templates:
+      "ds_config.json": |
+        {"train_batch_size":"auto","zero_optimization":{"stage":3,"offload_optimizer":{"device":"none"}},
+         "bf16":{"enabled":true},"gradient_accumulation_steps":4}
+    launch:
+      # 统一作业入口（python -m model_trainer.job），按 trainSpec 参数；DeepSpeed 配置经 config_templates 落盘
+      args_template:
+        - "--model-uri"
+        - "{{model_uri}}"
+        - "--dataset-uri"
+        - "{{dataset_uri}}"
+        - "--output-uri"
+        - "{{output_uri}}"
+        - "--method"
+        - "{{method}}"
+        - "--backend"
+        - "{{backend}}"
+        - "--config-json"
+        - "{{config_json}}"
+        - "--deepspeed"
+        - "{{deepspeed_config}}"
+        - "--resume-from"
+        - "{{resume_from}}"
+      env_template:
+        NCCL_DEBUG: "WARN"
+      job_timeout_seconds: 172800
+      shm_size: "8gb"
+      ipc: host
+    resources:
+      gpu_count_min: 2
+      cpu: 16
+      memory_gib: 64
+      shm_size: "8gb"
+      ipc: host
+    control:
+      level: L3
+      cancel: true
+      pause: true
+      saveCheckpoint: true
+      periodicCheckpoint: true
+      resume: true
+      dynamicLr: true
+    checkpoint:
+      enabled: true
+      interval_steps: 200
+      resume: true
+    emits_events: true
+    secrets: [HF_TOKEN, WANDB_API_KEY]
+    outputs: [merged_model, checkpoint, metrics]
+    post_steps: [eval_gate]
+    support_level:
+      nvidia: official
+    known_limits:
+      - "ROCm 下 DeepSpeed 成熟度较低，暂不纳入"
+
+  # ---------------------------------------------------------------------------
+  # 训练后压缩：LLM Compressor（AWQ/GPTQ）
+  # ---------------------------------------------------------------------------
+  - id: compress-llm
+    display_name: "LLM Compressor (AWQ/GPTQ)"
+    description: "训练后量化压缩（AWQ/GPTQ），产出可部署量化模型"
+    framework: llm-compressor
+    methods: [awq, gptq]
+    hyperparams:
+      group_size: { type: integer, default: 128, minimum: -1, maximum: 1024, group: compression }
+      damp_percent: { type: number, default: 0.01, minimum: 0.0, maximum: 1.0, group: compression }
+      desc_act: { type: boolean, default: false, group: compression }
+      calibration_samples: { type: integer, default: 512, minimum: 16, maximum: 8192, group: compression }
+      sequential: { type: boolean, default: false, group: compression, advanced: true }
+    parallelism: [none]
+    launcher: custom
+    precision: [int4, fp8]
+    versions:
+      llm-compressor: "0.5"
+    images:
+      nvidia:
+        # 建议使用 LLM Compressor 专属镜像/基础层（此处为占位 tag，发布前固定 digest）
+        image: "vllm/llm-compressor:latest"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64]
+      amd:
+        image: "vllm/llm-compressor:latest"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64]
+    requirements:
+      vendor: [nvidia, amd]
+      min_vram_gib: 24
+      runtime: [docker, containerd]
+    inputs:
+      model:
+        formats: [safetensors]
+        modalities: [text]
+        required: true
+      dataset:
+        formats: [jsonl]
+        modalities: [text]
+        required: false
+    launch:
+      args_template:
+        - "--model"
+        - "{{model_path}}"
+        - "--scheme"
+        - "{{quant_scheme}}"
+        - "--output"
+        - "{{output_path}}"
+      job_timeout_seconds: 21600
+    resources:
+      gpu_count_min: 1
+      cpu: 8
+      memory_gib: 32
+    control:
+      level: L1
+      cancel: true
+      pause: false
+      saveCheckpoint: false
+      periodicCheckpoint: false
+      resume: false
+      dynamicLr: false
+    checkpoint:
+      enabled: false
+      resume: false
+    emits_events: true
+    outputs: [quantized_model, metrics]
+    support_level:
+      nvidia: community
+      amd: experimental
+    known_limits:
+      - "量化需较多显存；小显存建议 CPU 离线处理"
+      - "占位镜像：需改用 llm-compressor 官方镜像或基于 pytorch 基础层安装"
+
+  # ---------------------------------------------------------------------------
+  # 评测作业：lm-eval（产出指标，供门禁使用）
+  # ---------------------------------------------------------------------------
+  - id: eval-hf
+    display_name: "Evaluation (lm-eval)"
+    description: "基于 lm-eval 的模型评测作业，产出指标用于门禁"
+    framework: lm-eval
+    methods: [eval]
+    hyperparams:
+      num_fewshot: { type: integer, default: 0, minimum: 0, maximum: 64, group: evaluation }
+      batch_size: { type: integer, default: 8, minimum: 1, maximum: 512, group: evaluation }
+      limit: { type: integer, default: 0, minimum: 0, group: evaluation }
+    parallelism: [none]
+    launcher: custom
+    precision: [bf16, fp16]
+    versions:
+      lm-eval: "0.4"
+    images:
+      # 评测复用训练运行时镜像（不新增独立评测镜像；M3-c）
+      nvidia:
+        image: "maas/model-trainer:nvidia-0.2.8"
+        source: rebuild
+        license: "BSD-3-Clause"
+        platforms: [linux/amd64]
+      amd:
+        image: "maas/model-trainer:amd-0.2.22"
+        source: rebuild
+        license: "BSD-3-Clause"
+        platforms: [linux/amd64]
+      huawei:
+        image: "maas/model-trainer:huawei-0.2.8"
+        source: rebuild
+        license: "BSD-3-Clause"
+        platforms: [linux/arm64, linux/amd64]
+      intel:
+        image: "maas/model-trainer:intel-0.2.3"
+        source: rebuild
+        license: "BSD-3-Clause"
+        platforms: [linux/amd64]
+      cpu:
+        image: "maas/model-trainer:cpu-0.2.49"
+        source: rebuild
+        license: "BSD-3-Clause"
+        platforms: [linux/amd64, linux/arm64]
+      cuda-jetson:
+        # Jetson（L4T r35.2.1，arm64）评测运行时（复用训练镜像）；已发布
+        image: "maas/model-trainer:cuda-jetson-0.2.17-arm64"
+        source: rebuild
+        license: "BSD-3-Clause"
+        platforms: [linux/arm64]
+    requirements:
+      vendor: [nvidia, amd, huawei, intel, cpu]
+      runtime: [docker, containerd]
+    inputs:
+      model:
+        formats: [safetensors, gguf]
+        modalities: [text]
+        required: true
+      dataset:
+        formats: [jsonl]
+        modalities: [text]
+        required: false
+    launch:
+      args_template:
+        - "--model"
+        - "{{model_path}}"
+        - "--tasks"
+        - "{{eval_tasks}}"
+        - "--output"
+        - "{{output_path}}"
+      job_timeout_seconds: 21600
+    resources:
+      gpu_count_min: 0
+      cpu: 4
+      memory_gib: 16
+    control:
+      level: L1
+      cancel: true
+      pause: false
+      saveCheckpoint: false
+      periodicCheckpoint: false
+      resume: false
+      dynamicLr: false
+    checkpoint:
+      enabled: false
+      resume: false
+    emits_events: true
+    outputs: [metrics]
+    support_level:
+      nvidia: official
+      amd: community
+      cpu: official
+    known_limits:
+      - "大模型评测需 GPU；CPU 仅小模型"
+
+  # ---------------------------------------------------------------------------
+  # AMD ROCm：DeepSpeed ZeRO-2（单卡/单机多卡；自建 model-trainer:rocm 薄封装）
+  # ---------------------------------------------------------------------------
+  - id: deepspeed-zero2-rocm
+    display_name: "DeepSpeed ZeRO-2 (ROCm)"
+    description: "HF + DeepSpeed ZeRO-2，AMD ROCm 单卡/单机多卡"
+    framework: hf-peft
+    methods: [lora, full]
+    hyperparams:
+      lr: { type: number, default: 2.0e-4, minimum: 1.0e-6, maximum: 1.0, group: optimizer, i18nKey: trainingWizard.hp.learningRate }
+      epochs: { type: number, default: 3, minimum: 0.1, maximum: 100, group: basic, i18nKey: trainingWizard.hp.epochs }
+      per_device_batch_size: { type: integer, default: 4, minimum: 1, maximum: 512, group: basic, i18nKey: trainingWizard.hp.batchSize }
+      grad_accum_steps: { type: integer, default: 1, minimum: 1, maximum: 1024, group: basic }
+      max_seq_len: { type: integer, default: 2048, minimum: 128, maximum: 32768, group: basic }
+      lora_r: { type: integer, default: 8, minimum: 1, maximum: 256, group: peft, visibleWhen: { field: method, in: [lora, qlora] } }
+      lora_alpha: { type: integer, default: 16, minimum: 1, maximum: 512, group: peft, visibleWhen: { field: method, in: [lora, qlora] } }
+      lora_dropout: { type: number, default: 0.05, minimum: 0.0, maximum: 1.0, group: peft, visibleWhen: { field: method, in: [lora, qlora] } }
+      target_modules: { type: array, items: string, default: [q_proj, v_proj], minItems: 1, maxItems: 32, group: peft, visibleWhen: { field: method, in: [lora, qlora] } }
+    parallelism: [deepspeed-zero2]
+    launcher: deepspeed
+    precision: [bf16, fp16]
+    images:
+      amd:
+        image: "maas/model-trainer:amd-0.2.22"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64]
+    requirements:
+      vendor: [amd]
+      min_vram_gib: 8
+      runtime: [docker, containerd]
+    inputs:
+      model:
+        formats: [safetensors]
+        modalities: [text]
+        required: true
+      dataset:
+        formats: [jsonl]
+        modalities: [text]
+        required: true
+    config_templates:
+      "ds_config.json": |
+        {"train_batch_size":"auto","gradient_accumulation_steps":"auto","zero_optimization":{"stage":2},
+         "bf16":{"enabled":true},
+         "optimizer":{"type":"AdamW","params":{"lr":"auto","betas":"auto","eps":"auto","weight_decay":"auto"}},
+         "scheduler":{"type":"WarmupLR","params":{"warmup_min_lr":0,"warmup_max_lr":"auto","warmup_num_steps":"auto"}}}
+    launch:
+      args_template:
+        - "--model-uri"
+        - "{{model_uri}}"
+        - "--dataset-uri"
+        - "{{dataset_uri}}"
+        - "--output-uri"
+        - "{{output_uri}}"
+        - "--method"
+        - "{{method}}"
+        - "--backend"
+        - "{{backend}}"
+        - "--config-json"
+        - "{{config_json}}"
+        - "--deepspeed"
+        - "{{deepspeed_config}}"
+        - "--resume-from"
+        - "{{resume_from}}"
+      env_template:
+        NCCL_DEBUG: "WARN"
+      job_timeout_seconds: 86400
+    resources:
+      gpu_count_min: 1
+      cpu: 8
+      memory_gib: 32
+      shm_size: "2gb"
+      ipc: host
+    control:
+      level: L3
+      cancel: true
+      pause: true
+      saveCheckpoint: true
+      periodicCheckpoint: true
+      resume: true
+      dynamicLr: true
+    checkpoint:
+      enabled: true
+      interval_steps: 100
+      resume: true
+    emits_events: true
+    secrets: [HF_TOKEN]
+    outputs: [lora_adapter, metrics]
+    support_level:
+      amd: experimental
+    known_limits:
+      - "ROCm 上 DeepSpeed 成熟度有限；单卡 Zero-2 仅验证可用性"
+    notes: "ROCm DeepSpeed 验证配方（自建 model-trainer:rocm）"
+
+  # ---------------------------------------------------------------------------
+  # 音频：Whisper LoRA（ASR）
+  # ---------------------------------------------------------------------------
+  - id: whisper-lora
+    display_name: "Whisper LoRA (ASR)"
+    description: "Whisper 参数高效微调（ASR），CPU/GPU"
+    framework: hf-peft
+    methods: [lora]
+    hyperparams:
+      lr: { type: number, default: 1.0e-4, minimum: 1.0e-6, maximum: 1.0, group: optimizer, i18nKey: trainingWizard.hp.learningRate }
+      epochs: { type: integer, default: 3, minimum: 1, maximum: 100, group: basic, i18nKey: trainingWizard.hp.epochs }
+      per_device_batch_size: { type: integer, default: 1, minimum: 1, maximum: 64, group: basic, i18nKey: trainingWizard.hp.batchSize }
+      grad_accum_steps: { type: integer, default: 1, minimum: 1, maximum: 256, group: basic }
+      lora_r: { type: integer, default: 8, minimum: 1, maximum: 256, group: peft }
+      lora_alpha: { type: integer, default: 16, minimum: 1, maximum: 512, group: peft }
+      lora_dropout: { type: number, default: 0.05, minimum: 0.0, maximum: 1.0, group: peft }
+    parallelism: [none]
+    precision: [fp32, fp16]
+    images:
+      cpu:
+        image: "maas/model-trainer:audio-cpu-0.1.12"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64, linux/arm64]
+    requirements:
+      vendor: [cpu, nvidia, amd]
+      runtime: [docker, containerd]
+    inputs:
+      model:
+        formats: [safetensors]
+        modalities: [audio]
+        required: true
+      dataset:
+        formats: [jsonl, parquet]
+        modalities: [audio]
+        required: true
+    launch:
+      args_template:
+        - "--model-uri"
+        - "{{model_uri}}"
+        - "--dataset-uri"
+        - "{{dataset_uri}}"
+        - "--output-uri"
+        - "{{output_uri}}"
+        - "--method"
+        - "{{method}}"
+        - "--backend"
+        - "{{backend}}"
+        - "--config-json"
+        - "{{config_json}}"
+        - "--resume-from"
+        - "{{resume_from}}"
+      job_timeout_seconds: 86400
+    resources:
+      cpu: 4
+      memory_gib: 16
+    control:
+      level: L3
+      cancel: true
+      pause: true
+      saveCheckpoint: true
+      periodicCheckpoint: true
+      resume: true
+      dynamicLr: true
+    checkpoint:
+      enabled: true
+      interval_steps: 100
+      resume: true
+    emits_events: true
+    outputs: [lora_adapter, metrics]
+    support_level:
+      cpu: experimental
+    known_limits:
+      - "CPU 仅小模型（whisper-tiny）小样本冒烟；完整 ASR 建议 GPU"
+    notes: "音频模态首批配方（Whisper LoRA）"
+
+  # ---------------------------------------------------------------------------
+  # 多模态：VLM LoRA（LLaVA 式）
+  # ---------------------------------------------------------------------------
+  - id: vlm-lora
+    display_name: "VLM LoRA (LLaVA-style)"
+    description: "视觉语言模型 LoRA 微调（图像-文本/交错对话）"
+    framework: hf-peft
+    methods: [lora]
+    hyperparams:
+      lr: { type: number, default: 1.0e-4, minimum: 1.0e-6, maximum: 1.0, group: optimizer, i18nKey: trainingWizard.hp.learningRate }
+      epochs: { type: integer, default: 3, minimum: 1, maximum: 100, group: basic, i18nKey: trainingWizard.hp.epochs }
+      per_device_batch_size: { type: integer, default: 1, minimum: 1, maximum: 64, group: basic, i18nKey: trainingWizard.hp.batchSize }
+      grad_accum_steps: { type: integer, default: 1, minimum: 1, maximum: 256, group: basic }
+      lora_r: { type: integer, default: 8, minimum: 1, maximum: 256, group: peft }
+      lora_alpha: { type: integer, default: 16, minimum: 1, maximum: 512, group: peft }
+      lora_dropout: { type: number, default: 0.05, minimum: 0.0, maximum: 1.0, group: peft }
+    parallelism: [none]
+    precision: [fp32, bf16]
+    images:
+      cpu:
+        image: "maas/model-trainer:vlm-cpu-0.1.18"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64, linux/arm64]
+    requirements:
+      vendor: [cpu, nvidia, amd]
+      runtime: [docker, containerd]
+    inputs:
+      model:
+        formats: [safetensors]
+        modalities: [multimodal]
+        required: true
+      dataset:
+        formats: [jsonl, parquet]
+        modalities: [multimodal]
+        required: true
+    launch:
+      args_template:
+        - "--model-uri"
+        - "{{model_uri}}"
+        - "--dataset-uri"
+        - "{{dataset_uri}}"
+        - "--output-uri"
+        - "{{output_uri}}"
+        - "--method"
+        - "{{method}}"
+        - "--backend"
+        - "{{backend}}"
+        - "--config-json"
+        - "{{config_json}}"
+        - "--resume-from"
+        - "{{resume_from}}"
+      job_timeout_seconds: 86400
+    resources:
+      cpu: 4
+      memory_gib: 16
+    control:
+      level: L3
+      cancel: true
+      pause: true
+      saveCheckpoint: true
+      periodicCheckpoint: true
+      resume: true
+      dynamicLr: true
+    checkpoint:
+      enabled: true
+      interval_steps: 100
+      resume: true
+    emits_events: true
+    outputs: [lora_adapter, metrics]
+    support_level:
+      cpu: experimental
+    known_limits:
+      - "CPU 仅极小 VLM（SmolVLM-256M 级）小样本冒烟；常规 7B VLM 需 GPU"
+    notes: "多模态首批配方（VLM LoRA，LLaVA 式）"
+
+  # ---------------------------------------------------------------------------
+  # 评估：任务指标（C5）
+  # ---------------------------------------------------------------------------
+  - id: eval-task
+    display_name: "Evaluation (task metrics)"
+    description: "按任务指标评估（分类/文本生成）"
+    framework: hf-peft
+    methods: [eval]
+    hyperparams:
+      max_seq_len: { type: integer, default: 512, minimum: 32, maximum: 32768, group: evaluation }
+    parallelism: [none]
+    precision: [fp32]
+    images:
+      cpu:
+        image: "maas/model-trainer:cpu-0.2.49"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64, linux/arm64]
+    requirements:
+      vendor: [cpu, nvidia, amd]
+      runtime: [docker, containerd]
+    inputs:
+      model:
+        formats: [safetensors]
+        modalities: [text]
+        required: true
+      dataset:
+        formats: [jsonl]
+        modalities: [text]
+        required: true
+    launch:
+      args_template:
+        - "--model-uri"
+        - "{{model_uri}}"
+        - "--dataset-uri"
+        - "{{dataset_uri}}"
+        - "--output-uri"
+        - "{{output_uri}}"
+        - "--method"
+        - "{{method}}"
+        - "--backend"
+        - "{{backend}}"
+        - "--config-json"
+        - "{{config_json}}"
+      job_timeout_seconds: 21600
+    resources:
+      cpu: 8
+      memory_gib: 32
+    control:
+      level: L1
+      cancel: true
+      pause: false
+      saveCheckpoint: false
+      periodicCheckpoint: false
+      resume: false
+      dynamicLr: false
+    checkpoint:
+      enabled: false
+      resume: false
+    emits_events: true
+    outputs: [metrics]
+    support_level:
+      cpu: experimental
+    known_limits:
+      - "生成类评估限量采样；CPU 仅小模型"
+    notes: "任务指标评估（C5）"
+
+  - id: eval-asr
+    display_name: "Evaluation (ASR)"
+    description: "语音识别评估（WER/CER）"
+    framework: hf-peft
+    methods: [eval]
+    parallelism: [none]
+    precision: [fp32]
+    images:
+      cpu:
+        image: "maas/model-trainer:audio-cpu-0.1.12"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64, linux/arm64]
+    requirements:
+      vendor: [cpu, nvidia, amd]
+      runtime: [docker, containerd]
+    inputs:
+      model:
+        formats: [safetensors]
+        modalities: [audio]
+        required: true
+      dataset:
+        formats: [jsonl, parquet]
+        modalities: [audio]
+        required: true
+    launch:
+      args_template:
+        - "--model-uri"
+        - "{{model_uri}}"
+        - "--dataset-uri"
+        - "{{dataset_uri}}"
+        - "--output-uri"
+        - "{{output_uri}}"
+        - "--method"
+        - "{{method}}"
+        - "--backend"
+        - "{{backend}}"
+        - "--config-json"
+        - "{{config_json}}"
+      job_timeout_seconds: 21600
+    resources:
+      cpu: 8
+      memory_gib: 32
+    control:
+      level: L1
+      cancel: true
+      pause: false
+      saveCheckpoint: false
+      periodicCheckpoint: false
+      resume: false
+      dynamicLr: false
+    checkpoint:
+      enabled: false
+      resume: false
+    emits_events: true
+    outputs: [metrics]
+    support_level:
+      cpu: experimental
+    known_limits:
+      - "Whisper 生成在 CPU 较慢；小样本评测"
+    notes: "ASR 评估（C5）"
+
+  # ---------------------------------------------------------------------------
+  # 嵌入/重排（C1）
+  # ---------------------------------------------------------------------------
+  - id: embedding-sft
+    display_name: "Embedding (sentence-transformers)"
+    description: "句向量微调（三元组 MNRL / 句对余弦损失）"
+    framework: hf-peft
+    methods: [sft, lora]
+    hyperparams:
+      epochs: { type: integer, default: 3, minimum: 1, maximum: 100, group: basic, i18nKey: trainingWizard.hp.epochs }
+      per_device_batch_size: { type: integer, default: 16, minimum: 1, maximum: 512, group: basic, i18nKey: trainingWizard.hp.batchSize }
+      lr: { type: number, default: 2.0e-5, minimum: 1.0e-7, maximum: 1.0, group: optimizer, i18nKey: trainingWizard.hp.learningRate }
+    parallelism: [none]
+    precision: [fp32]
+    images:
+      cpu:
+        image: "maas/model-trainer:embed-cpu-0.1.3"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64, linux/arm64]
+    requirements:
+      vendor: [cpu, nvidia, amd]
+      runtime: [docker, containerd]
+    inputs:
+      model:
+        formats: [safetensors]
+        modalities: [text]
+        required: true
+      dataset:
+        formats: [jsonl, parquet]
+        modalities: [text]
+        required: true
+    task_types: [embedding, retrieval]
+    launch:
+      args_template:
+        - "--model-uri"
+        - "{{model_uri}}"
+        - "--dataset-uri"
+        - "{{dataset_uri}}"
+        - "--output-uri"
+        - "{{output_uri}}"
+        - "--method"
+        - "{{method}}"
+        - "--backend"
+        - "{{backend}}"
+        - "--config-json"
+        - "{{config_json}}"
+      job_timeout_seconds: 86400
+    resources:
+      cpu: 4
+      memory_gib: 16
+    control:
+      level: custom
+      cancel: true
+      pause: true
+      saveCheckpoint: true
+      periodicCheckpoint: true
+      resume: true
+      dynamicLr: false
+      notes: "sentence-transformers fit：控制/保存在 epoch 边界；仅权重恢复，不支持动态 lr"
+    checkpoint:
+      enabled: true
+      interval_steps: 100
+      resume: true
+    emits_events: true
+    outputs: [sentence_embedding, metrics]
+    support_level:
+      cpu: experimental
+    known_limits:
+      - "CPU 适合小模型（MiniLM/BGE-small）；大模型需 GPU"
+    notes: "句向量微调（C1）"
+
+  - id: reranker-sft
+    display_name: "Reranker (Cross-Encoder)"
+    description: "Cross-Encoder 重排微调（句对+相关性标签）"
+    framework: hf-peft
+    methods: [sft, lora]
+    hyperparams:
+      epochs: { type: integer, default: 3, minimum: 1, maximum: 100, group: basic, i18nKey: trainingWizard.hp.epochs }
+      per_device_batch_size: { type: integer, default: 16, minimum: 1, maximum: 512, group: basic, i18nKey: trainingWizard.hp.batchSize }
+      lr: { type: number, default: 2.0e-5, minimum: 1.0e-7, maximum: 1.0, group: optimizer, i18nKey: trainingWizard.hp.learningRate }
+    parallelism: [none]
+    precision: [fp32]
+    images:
+      cpu:
+        image: "maas/model-trainer:embed-cpu-0.1.3"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64, linux/arm64]
+    requirements:
+      vendor: [cpu, nvidia, amd]
+      runtime: [docker, containerd]
+    inputs:
+      model:
+        formats: [safetensors]
+        modalities: [text]
+        required: true
+      dataset:
+        formats: [jsonl, parquet]
+        modalities: [text]
+        required: true
+    task_types: [reranking, retrieval]
+    launch:
+      args_template:
+        - "--model-uri"
+        - "{{model_uri}}"
+        - "--dataset-uri"
+        - "{{dataset_uri}}"
+        - "--output-uri"
+        - "{{output_uri}}"
+        - "--method"
+        - "{{method}}"
+        - "--backend"
+        - "{{backend}}"
+        - "--config-json"
+        - "{{config_json}}"
+      job_timeout_seconds: 86400
+    resources:
+      cpu: 4
+      memory_gib: 16
+    control:
+      level: custom
+      cancel: true
+      pause: true
+      saveCheckpoint: true
+      periodicCheckpoint: true
+      resume: true
+      dynamicLr: false
+      notes: "sentence-transformers fit：控制/保存在 epoch 边界；仅权重恢复，不支持动态 lr"
+    checkpoint:
+      enabled: true
+      interval_steps: 100
+      resume: true
+    emits_events: true
+    outputs: [reranker_model, metrics]
+    support_level:
+      cpu: experimental
+    known_limits:
+      - "CPU 适合小模型；标签为相关性分数/0-1"
+    notes: "重排微调（C1）"
+
+  # ---------------------------------------------------------------------------
+  # 蒸馏：logit 级（KD；教师可外部或自蒸馏）
+  # ---------------------------------------------------------------------------
+  - id: distill-logit
+    display_name: "Distillation (logit KD)"
+    description: "logit 蒸馏：CE + T^2*KL(学生/教师)；教师=external(s3/HF) 或自蒸馏"
+    framework: hf-peft
+    methods: [distillation]
+    hyperparams:
+      alpha: { type: number, default: 0.5, minimum: 0.0, maximum: 1.0, group: optimizer }
+      temperature: { type: number, default: 2.0, minimum: 0.1, maximum: 20.0, group: optimizer }
+      teacher_repo: { type: string, default: "", group: model }
+      teacher_uri: { type: string, default: "", group: model }
+      lr: { type: number, default: 2.0e-4, minimum: 1.0e-7, maximum: 1.0, group: optimizer, i18nKey: trainingWizard.hp.learningRate }
+      epochs: { type: integer, default: 3, minimum: 1, maximum: 200, group: basic, i18nKey: trainingWizard.hp.epochs }
+      per_device_batch_size: { type: integer, default: 4, minimum: 1, maximum: 512, group: basic, i18nKey: trainingWizard.hp.batchSize }
+      max_seq_len: { type: integer, default: 256, minimum: 32, maximum: 8192, group: basic }
+      lora_r: { type: integer, default: 8, minimum: 1, maximum: 256, group: peft }
+      lora_alpha: { type: integer, default: 16, minimum: 1, maximum: 512, group: peft }
+      lora_dropout: { type: number, default: 0.05, minimum: 0.0, maximum: 1.0, group: peft }
+    parallelism: [none, ddp]
+    precision: [fp32, bf16, fp16]
+    images:
+      cpu:
+        image: "maas/model-trainer:cpu-0.2.26"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64, linux/arm64]
+      amd:
+        image: "maas/model-trainer:diff-amd-0.1.17"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64]
+    requirements:
+      vendor: [cpu, nvidia, amd]
+      runtime: [docker, containerd]
+    inputs:
+      model:
+        formats: [safetensors]
+        modalities: [text]
+        required: true
+      dataset:
+        formats: [jsonl, parquet]
+        modalities: [text]
+        required: true
+    task_types: [distillation]
+    launch:
+      args_template:
+        - "--model-uri"
+        - "{{model_uri}}"
+        - "--dataset-uri"
+        - "{{dataset_uri}}"
+        - "--output-uri"
+        - "{{output_uri}}"
+        - "--method"
+        - "{{method}}"
+        - "--backend"
+        - "{{backend}}"
+        - "--config-json"
+        - "{{config_json}}"
+      job_timeout_seconds: 86400
+    resources:
+      cpu: 4
+      memory_gib: 24
+    control:
+      level: L3
+      cancel: true
+      pause: true
+      saveCheckpoint: true
+      periodicCheckpoint: true
+      resume: true
+      dynamicLr: true
+      notes: "检查点保存模型与优化器状态"
+    checkpoint:
+      enabled: true
+      interval_steps: 100
+      resume: true
+    emits_events: true
+    outputs: [adapter, metrics]
+    support_level:
+      cpu: experimental
+    known_limits:
+      - "教师与学生需同 tokenizer（MVP 共用学生 tokenizer）；教师不可用时回退自蒸馏"
+    notes: "logit 蒸馏（KD）"
+
+  # ---------------------------------------------------------------------------
+  # 3D：Image-to-3D（多视图扩散 LoRA，Zero123 风格）
+  # ---------------------------------------------------------------------------
+  - id: i2-3d-multiview
+    display_name: "Image-to-3D (Multi-view Diffusion LoRA)"
+    description: "单图→多视图新视角合成：CLIP 图像条件 + SD UNet LoRA；评测 PSNR"
+    framework: hf-peft
+    methods: [sft, lora]
+    hyperparams:
+      image_size: { type: integer, default: 256, minimum: 32, maximum: 1024, group: image }
+      clip_vision: { type: string, default: "openai/clip-vit-large-patch14", group: model }
+      prompt: { type: string, default: "a 3d render of an object", group: model }
+      lr: { type: number, default: 1.0e-4, minimum: 1.0e-7, maximum: 1.0, group: optimizer, i18nKey: trainingWizard.hp.learningRate }
+      epochs: { type: integer, default: 3, minimum: 1, maximum: 200, group: basic, i18nKey: trainingWizard.hp.epochs }
+      per_device_batch_size: { type: integer, default: 1, minimum: 1, maximum: 64, group: basic, i18nKey: trainingWizard.hp.batchSize }
+      val_ratio: { type: number, default: 0.2, minimum: 0.0, maximum: 0.5, group: basic }
+      lora_r: { type: integer, default: 8, minimum: 1, maximum: 256, group: peft }
+      lora_alpha: { type: integer, default: 16, minimum: 1, maximum: 512, group: peft }
+      lora_dropout: { type: number, default: 0.05, minimum: 0.0, maximum: 1.0, group: peft }
+    parallelism: [none]
+    precision: [fp32, bf16]
+    images:
+      cpu:
+        image: "maas/model-trainer:diff-cpu-0.1.4"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64, linux/arm64]
+      amd:
+        image: "maas/model-trainer:diff-amd-0.1.21"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64]
+    requirements:
+      vendor: [cpu, nvidia, amd]
+      runtime: [docker, containerd]
+    inputs:
+      model:
+        formats: [safetensors]
+        modalities: [image, multimodal]
+        required: true
+      dataset:
+        formats: [jsonl, parquet]
+        modalities: [image]
+        required: true
+    task_types: [image-to-3d, novel-view-synthesis]
+    launch:
+      args_template:
+        - "--model-uri"
+        - "{{model_uri}}"
+        - "--dataset-uri"
+        - "{{dataset_uri}}"
+        - "--output-uri"
+        - "{{output_uri}}"
+        - "--method"
+        - "{{method}}"
+        - "--backend"
+        - "{{backend}}"
+        - "--config-json"
+        - "{{config_json}}"
+      job_timeout_seconds: 86400
+    resources:
+      cpu: 4
+      memory_gib: 24
+    control:
+      level: L3
+      cancel: true
+      pause: true
+      saveCheckpoint: true
+      periodicCheckpoint: true
+      resume: true
+      dynamicLr: true
+    checkpoint:
+      enabled: false
+      resume: true
+    emits_events: true
+    outputs: [mv_lora, metrics]
+    support_level:
+      cpu: experimental
+    known_limits:
+      - "PSNR 为一步 x0 重建近似；完整新视角生成/导出网格需后续（TripoSR 路线）"
+      - "零样本效果依赖基模；CLIP 视觉编码按需下载"
+    notes: "Image-to-3D 多视图扩散 LoRA"
+
+  # ---------------------------------------------------------------------------
+  # 视频：Video-to-Video（视频复原/超分，扩散 LoRA + 源帧通道拼接）
+  # ---------------------------------------------------------------------------
+  - id: video-to-video
+    display_name: "Video-to-Video (Diffusion LoRA)"
+    description: "源→目标视频对（如超分/复原）：源帧潜变量通道拼接 + SD UNet LoRA；评测 PSNR/SSIM"
+    framework: hf-peft
+    methods: [sft, lora]
+    hyperparams:
+      image_size: { type: integer, default: 256, minimum: 32, maximum: 1024, group: image }
+      num_frames: { type: integer, default: 8, minimum: 2, maximum: 32, group: model }
+      prompt: { type: string, default: "a high quality video frame", group: model }
+      temporal: { type: boolean, default: false, group: model }
+      temporal_kernel: { type: integer, default: 3, minimum: 3, maximum: 7, group: model }
+      lr: { type: number, default: 1.0e-4, minimum: 1.0e-7, maximum: 1.0, group: optimizer, i18nKey: trainingWizard.hp.learningRate }
+      epochs: { type: integer, default: 3, minimum: 1, maximum: 200, group: basic, i18nKey: trainingWizard.hp.epochs }
+      per_device_batch_size: { type: integer, default: 1, minimum: 1, maximum: 64, group: basic, i18nKey: trainingWizard.hp.batchSize }
+      val_ratio: { type: number, default: 0.2, minimum: 0.0, maximum: 0.5, group: basic }
+      lora_r: { type: integer, default: 8, minimum: 1, maximum: 256, group: peft }
+      lora_alpha: { type: integer, default: 16, minimum: 1, maximum: 512, group: peft }
+      lora_dropout: { type: number, default: 0.05, minimum: 0.0, maximum: 1.0, group: peft }
+    parallelism: [none]
+    precision: [fp32, bf16]
+    images:
+      cpu:
+        image: "maas/model-trainer:diff-cpu-0.1.15"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64, linux/arm64]
+      amd:
+        image: "maas/model-trainer:diff-amd-0.1.33"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64]
+    requirements:
+      vendor: [cpu, nvidia, amd]
+      runtime: [docker, containerd]
+    inputs:
+      model:
+        formats: [safetensors]
+        modalities: [image, multimodal]
+        required: true
+      dataset:
+        formats: [jsonl]
+        modalities: [video]
+        required: true
+    task_types: [video-to-video, video-super-resolution, video-restoration]
+    launch:
+      args_template:
+        - "--model-uri"
+        - "{{model_uri}}"
+        - "--dataset-uri"
+        - "{{dataset_uri}}"
+        - "--output-uri"
+        - "{{output_uri}}"
+        - "--method"
+        - "{{method}}"
+        - "--backend"
+        - "{{backend}}"
+        - "--config-json"
+        - "{{config_json}}"
+      job_timeout_seconds: 86400
+    resources:
+      cpu: 4
+      memory_gib: 24
+    control:
+      level: L3
+      cancel: true
+      pause: true
+      saveCheckpoint: true
+      periodicCheckpoint: true
+      resume: true
+      dynamicLr: true
+    checkpoint:
+      enabled: false
+      resume: true
+    emits_events: true
+    outputs: [video_adapter, metrics]
+    support_level:
+      cpu: experimental
+    known_limits:
+      - "数据集前缀内放 REDS 风格 blur/sharp zip 对（loader 透明解压）；jsonl 视频对需镜像含 av（扩散镜像不含）"
+      - "时序模块默认关；开启为零初始化时序残差（AnimateDiff 简化版）"
+      - "PSNR/SSIM 为一步 x0 重建近似"
+      - "显存：frame_batch 分块前向（默认 4 帧）降低峰值；仍 OOM 时下调 image_size/num_frames 或 frame_batch"
+    notes: "Video-to-Video 扩散 LoRA（源帧通道拼接）"
+
+  # ---------------------------------------------------------------------------
+  # 视频问答（VLM LoRA，多帧 + answer 掩码）
+  # ---------------------------------------------------------------------------
+  - id: video-vqa-lora
+    display_name: "Video QA (VLM LoRA)"
+    description: "视频问答：多帧抽取（均匀）→ VLM 多图输入 LoRA，仅 answer 段计算损失"
+    framework: hf-peft
+    methods: [sft, lora]
+    hyperparams:
+      num_frames: { type: integer, default: 8, minimum: 1, maximum: 32, group: model }
+      max_edge: { type: integer, default: 384, minimum: 64, maximum: 1024, group: model }
+      lr: { type: number, default: 2.0e-4, minimum: 1.0e-7, maximum: 1.0, group: optimizer, i18nKey: trainingWizard.hp.learningRate }
+      epochs: { type: integer, default: 3, minimum: 1, maximum: 100, group: basic, i18nKey: trainingWizard.hp.epochs }
+      per_device_batch_size: { type: integer, default: 4, minimum: 1, maximum: 64, group: basic, i18nKey: trainingWizard.hp.batchSize }
+      val_ratio: { type: number, default: 0.2, minimum: 0.0, maximum: 0.5, group: basic }
+      lora_r: { type: integer, default: 8, minimum: 1, maximum: 256, group: peft }
+      lora_alpha: { type: integer, default: 16, minimum: 1, maximum: 512, group: peft }
+      lora_dropout: { type: number, default: 0.05, minimum: 0.0, maximum: 1.0, group: peft }
+    parallelism: [none]
+    precision: [fp32, bf16]
+    images:
+      cpu:
+        image: "maas/model-trainer:cpu-0.2.44"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64, linux/arm64]
+      amd:
+        image: "maas/model-trainer:amd-0.2.18"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64]
+    requirements:
+      vendor: [cpu, nvidia, amd]
+      runtime: [docker, containerd]
+    inputs:
+      model:
+        formats: [safetensors]
+        modalities: [image, multimodal]
+        required: true
+      dataset:
+        formats: [jsonl]
+        modalities: [video]
+        required: true
+    task_types: [video-qa, video-vqa]
+    launch:
+      args_template:
+        - "--model-uri"
+        - "{{model_uri}}"
+        - "--dataset-uri"
+        - "{{dataset_uri}}"
+        - "--output-uri"
+        - "{{output_uri}}"
+        - "--method"
+        - "{{method}}"
+        - "--backend"
+        - "{{backend}}"
+        - "--config-json"
+        - "{{config_json}}"
+      job_timeout_seconds: 86400
+    resources:
+      cpu: 4
+      memory_gib: 24
+    control:
+      level: L3
+      cancel: true
+      pause: true
+      saveCheckpoint: true
+      periodicCheckpoint: true
+      resume: true
+      dynamicLr: true
+    checkpoint:
+      enabled: false
+      resume: true
+    emits_events: true
+    outputs: [vqa_lora, metrics]
+    support_level:
+      cpu: experimental
+    known_limits:
+      - "多帧输入（默认 8）；帧清单优先（jsonl），视频文件需镜像含 av"
+      - "仅 answer 段计算损失（prompt 置 -100）"
+      - "Idefics3/SmolVLM 用嵌套图像 + <image> 占位；LLaVA 用扁平图像列表"
+    notes: "视频问答 VLM LoRA"
+
+  # ---------------------------------------------------------------------------
+  # 3D：点云分类（PointNet++，从零训练）
+  # ---------------------------------------------------------------------------
+  - id: pointcloud-classification
+    display_name: "Point Cloud Classification (PointNet++)"
+    description: "点云分类：PointNet++（FPS + ball query）自实现，从零训练；指标 accuracy/macro-F1"
+    framework: hf-peft
+    methods: [sft]
+    hyperparams:
+      num_points: { type: integer, default: 1024, minimum: 64, maximum: 8192, group: model }
+      lr: { type: number, default: 1.0e-3, minimum: 1.0e-7, maximum: 1.0, group: optimizer, i18nKey: trainingWizard.hp.learningRate }
+      epochs: { type: integer, default: 20, minimum: 1, maximum: 500, group: basic, i18nKey: trainingWizard.hp.epochs }
+      per_device_batch_size: { type: integer, default: 8, minimum: 1, maximum: 256, group: basic, i18nKey: trainingWizard.hp.batchSize }
+      weight_decay: { type: number, default: 1.0e-4, minimum: 0.0, maximum: 1.0, group: optimizer }
+      val_ratio: { type: number, default: 0.2, minimum: 0.0, maximum: 0.5, group: basic }
+    parallelism: [none]
+    precision: [fp32, bf16]
+    images:
+      cpu:
+        image: "maas/model-trainer:cpu-0.2.39"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64, linux/arm64]
+      amd:
+        image: "maas/model-trainer:amd-0.2.13"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64]
+    requirements:
+      vendor: [cpu, nvidia, amd]
+      runtime: [docker, containerd]
+    inputs:
+      model:
+        formats: [safetensors]
+        modalities: [3d, image, multimodal]
+        required: true
+      dataset:
+        formats: [jsonl, parquet]
+        modalities: [3d]
+        required: true
+    task_types: [pointcloud-classification, 3d-classification]
+    launch:
+      args_template:
+        - "--model-uri"
+        - "{{model_uri}}"
+        - "--dataset-uri"
+        - "{{dataset_uri}}"
+        - "--output-uri"
+        - "{{output_uri}}"
+        - "--method"
+        - "{{method}}"
+        - "--backend"
+        - "{{backend}}"
+        - "--config-json"
+        - "{{config_json}}"
+      job_timeout_seconds: 86400
+    resources:
+      cpu: 4
+      memory_gib: 16
+    control:
+      level: L3
+      cancel: true
+      pause: true
+      saveCheckpoint: true
+      periodicCheckpoint: true
+      resume: true
+      dynamicLr: true
+    checkpoint:
+      enabled: false
+      resume: true
+    emits_events: true
+    outputs: [pointcloud_classifier, metrics]
+    support_level:
+      cpu: experimental
+    known_limits:
+      - "从零训练：所选基模仅占位（内容忽略）"
+      - "数据：npy 捆绑（X_*/y_*.npy）/ parquet(inputs,label) / jsonl / 目录分类；文本或 ASCII ply/pcd"
+      - "2D 点自动补 z=0；训练时绕 z 旋转/缩放/抖动增强"
+    notes: "点云分类（PointNet++，自实现）"
+
+  # ---------------------------------------------------------------------------
+  # 机器人：行为克隆（BC，state + 可选图像）
+  # ---------------------------------------------------------------------------
+  - id: robot-bc
+    display_name: "Robot Behavior Cloning (BC)"
+    description: "机器人行为克隆 MVP：state + 可选图像 → action；按 episode 切分，输出可部署 policy 与动作误差"
+    framework: custom
+    image_mode: recipe
+    methods: [sft]
+    hyperparams:
+      hidden_size: { type: integer, default: 256, minimum: 8, maximum: 4096, group: model }
+      use_images: { type: boolean, default: true, group: model }
+      image_backbone: { type: string, default: resnet18, enum: [resnet18, cnn], group: model }
+      pretrained_image: { type: boolean, default: true, group: model }
+      image_size: { type: integer, default: 96, minimum: 32, maximum: 512, group: image }
+      dropout: { type: number, default: 0.1, minimum: 0.0, maximum: 0.9, group: model }
+      eval_ratio: { type: number, default: 0.1, minimum: 0.0, maximum: 0.5, group: basic }
+      seed: { type: integer, default: 42, minimum: 0, maximum: 2147483647, group: basic }
+      lr: { type: number, default: 1.0e-4, minimum: 1.0e-7, maximum: 1.0, group: optimizer, i18nKey: trainingWizard.hp.learningRate }
+      epochs: { type: integer, default: 20, minimum: 1, maximum: 500, group: basic, i18nKey: trainingWizard.hp.epochs }
+      per_device_batch_size: { type: integer, default: 64, minimum: 1, maximum: 1024, group: basic, i18nKey: trainingWizard.hp.batchSize }
+      weight_decay: { type: number, default: 1.0e-4, minimum: 0.0, maximum: 1.0, group: optimizer }
+    parallelism: [none]
+    precision: [fp32, bf16]
+    images:
+      cpu:
+        image: "maas/model-trainer:robot-cpu-0.1.2"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64]
+      amd:
+        image: "maas/model-trainer:robot-amd-0.1.2"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64]
+    requirements:
+      vendor: [cpu, amd, nvidia]
+      runtime: [docker, containerd]
+    inputs:
+      model:
+        formats: [safetensors]
+        modalities: [robot]
+        required: true
+      dataset:
+        formats: [jsonl, parquet]
+        modalities: [robot]
+        required: true
+    task_types: [robot-bc, imitation-learning, behavior-cloning]
+    launch:
+      args_template:
+        - "--model-uri"
+        - "{{model_uri}}"
+        - "--dataset-uri"
+        - "{{dataset_uri}}"
+        - "--output-uri"
+        - "{{output_uri}}"
+        - "--method"
+        - "{{method}}"
+        - "--backend"
+        - "{{backend}}"
+        - "--config-json"
+        - "{{config_json}}"
+      job_timeout_seconds: 86400
+    resources:
+      cpu: 4
+      memory_gib: 16
+    control:
+      level: L3
+      cancel: true
+      pause: true
+      saveCheckpoint: true
+      periodicCheckpoint: true
+      resume: true
+      dynamicLr: true
+      notes: "检查点保存 policy 与归一化统计"
+    checkpoint:
+      enabled: true
+      interval_steps: 100
+      resume: true
+    emits_events: true
+    outputs: [robot_policy, metrics]
+    support_level:
+      cpu: experimental
+    known_limits:
+      - "从零训练：所选基模仅占位（内容忽略）"
+      - "数据：JSONL/Parquet 逐时间步 state/action，可选 image 路径；按 episode 切分"
+      - "评估为动作 MAE/MSE，不含仿真器开环成功率"
+    notes: "机器人行为克隆（BC MVP）"
+
+  # ---------------------------------------------------------------------------
+  # 机器人：官方 LeRobot ACT 正式训练
+  # ---------------------------------------------------------------------------
+  - id: robot-act-official
+    display_name: "Official LeRobot ACT"
+    description: "官方 LeRobot ACT 正式训练：ALOHA Sim、ResNet18、action chunking；支持 10k pilot 与 50k–100k 全量"
+    framework: custom
+    image_mode: recipe
+    methods: [sft]
+    hyperparams:
+      max_steps: { type: integer, default: 50000, minimum: 100, maximum: 200000, group: basic }
+      hidden_size: { type: integer, default: 256, minimum: 64, maximum: 1024, group: model }
+      use_vae: { type: boolean, default: true, group: model }
+      n_heads: { type: integer, default: 8, minimum: 1, maximum: 32, group: model }
+      n_encoder_layers: { type: integer, default: 3, minimum: 1, maximum: 12, group: model }
+      n_decoder_layers: { type: integer, default: 1, minimum: 1, maximum: 6, group: model }
+      chunk_size: { type: integer, default: 16, minimum: 1, maximum: 100, group: model }
+      image_size: { type: integer, default: 96, minimum: 64, maximum: 256, group: image }
+      dropout: { type: number, default: 0.1, minimum: 0.0, maximum: 0.9, group: model }
+      eval_ratio: { type: number, default: 0.1, minimum: 0.0, maximum: 0.5, group: basic }
+      seed: { type: integer, default: 42, minimum: 0, maximum: 2147483647, group: basic }
+      lr: { type: number, default: 1.0e-5, minimum: 1.0e-7, maximum: 1.0, group: optimizer, i18nKey: trainingWizard.hp.learningRate }
+      per_device_batch_size: { type: integer, default: 8, minimum: 1, maximum: 64, group: basic, i18nKey: trainingWizard.hp.batchSize }
+      weight_decay: { type: number, default: 1.0e-4, minimum: 0.0, maximum: 1.0, group: optimizer }
+    parallelism: [none]
+    precision: [bf16]
+    images:
+      amd:
+        image: "maas/model-trainer:robot-act-official-amd-0.1.7"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64]
+    requirements:
+      vendor: [amd]
+      runtime: [docker, containerd]
+    inputs:
+      model:
+        formats: [safetensors]
+        modalities: [robot]
+        required: true
+      dataset:
+        formats: [parquet]
+        modalities: [robot]
+        required: true
+    task_types: [robot-act, lerobot-aloha]
+    launch:
+      args_template:
+        - "--model-uri"
+        - "{{model_uri}}"
+        - "--dataset-uri"
+        - "{{dataset_uri}}"
+        - "--output-uri"
+        - "{{output_uri}}"
+        - "--method"
+        - "{{method}}"
+        - "--backend"
+        - "{{backend}}"
+        - "--config-json"
+        - "{{config_json}}"
+      job_timeout_seconds: 86400
+    resources:
+      cpu: 8
+      memory_gib: 32
+    control:
+      level: L3
+      cancel: true
+      pause: true
+      saveCheckpoint: true
+      periodicCheckpoint: true
+      resume: true
+      dynamicLr: true
+      notes: "检查点保存官方 ACT state_dict"
+    checkpoint:
+      enabled: true
+      interval_steps: 500
+      resume: true
+    emits_events: true
+    outputs: [robot_policy, metrics]
+    support_level:
+      amd: experimental
+    known_limits:
+      - "ALOHA Sim v2.1 当前为单路 top camera"
+      - "官方 LeRobot 0.3.3 声明 torch<2.8，当前 torch 2.10 ROCm 已验证 ACT 路径"
+      - "temporal ensembling 在评估/推理侧通过 robot-rollout-eval 启用"
+      - "10k 为 pilot；50k–100k 为全量建议"
+    notes: "官方 LeRobot ACT 正式训练"
+
+  # ---------------------------------------------------------------------------
+  # 机器人：ALOHA Sim rollout 评估（官方 ACT policy）
+  # ---------------------------------------------------------------------------
+  - id: robot-rollout-eval
+    display_name: "Robot Rollout Eval (ALOHA Sim)"
+    description: "加载官方 ACT 制品，在 ALOHA Sim 固定 seed rollout，产出成功率、Wilson 95% CI 与推理延迟"
+    framework: custom
+    image_mode: recipe
+    methods: [eval]
+    hyperparams:
+      policy_uri: { type: string, default: "", group: evaluation }
+      episodes: { type: integer, default: 50, minimum: 1, maximum: 500, group: evaluation }
+      seed_start: { type: integer, default: 0, minimum: 0, maximum: 2147483647, group: evaluation }
+      max_steps: { type: integer, default: 400, minimum: 1, maximum: 2000, group: evaluation }
+      image_size: { type: integer, default: 96, minimum: 64, maximum: 256, group: model }
+      image_key: { type: string, default: "observation.images.top", group: model }
+      state_dim: { type: integer, default: 14, minimum: 1, maximum: 256, group: model }
+      action_dim: { type: integer, default: 14, minimum: 1, maximum: 256, group: model }
+      chunk_size: { type: integer, default: 16, minimum: 1, maximum: 100, group: model }
+      hidden_size: { type: integer, default: 256, minimum: 64, maximum: 1024, group: model }
+      n_heads: { type: integer, default: 8, minimum: 1, maximum: 32, group: model }
+      n_encoder_layers: { type: integer, default: 3, minimum: 1, maximum: 12, group: model }
+      n_decoder_layers: { type: integer, default: 1, minimum: 1, maximum: 6, group: model }
+      dropout: { type: number, default: 0.1, minimum: 0.0, maximum: 0.9, group: model }
+      temporal_ensemble: { type: boolean, default: false, group: evaluation }
+    parallelism: [none]
+    precision: [bf16]
+    images:
+      amd:
+        image: "maas/model-trainer:robot-act-official-amd-0.1.7"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64]
+    requirements:
+      vendor: [amd]
+      runtime: [docker, containerd]
+    inputs:
+      model:
+        formats: [safetensors]
+        modalities: [robot]
+        required: true
+      dataset:
+        formats: [parquet]
+        modalities: [robot]
+        required: true
+    task_types: [robot-rollout-eval, aloha-sim]
+    launch:
+      args_template:
+        - "--model-uri"
+        - "{{model_uri}}"
+        - "--dataset-uri"
+        - "{{dataset_uri}}"
+        - "--output-uri"
+        - "{{output_uri}}"
+        - "--method"
+        - "{{method}}"
+        - "--backend"
+        - "{{backend}}"
+        - "--config-json"
+        - "{{config_json}}"
+      job_timeout_seconds: 21600
+    resources:
+      cpu: 4
+      memory_gib: 16
+    control:
+      level: L1
+      cancel: true
+      pause: false
+      saveCheckpoint: false
+      periodicCheckpoint: false
+      resume: false
+      dynamicLr: false
+    checkpoint:
+      enabled: false
+      resume: false
+    emits_events: true
+    outputs: [metrics]
+    support_level:
+      amd: experimental
+    known_limits:
+      - "依赖 ALOHA Sim / MuJoCo EGL 渲染"
+      - "成功率结论仅针对固定 seed 集合与当前仿真环境"
+      - "当前评估策略为实验性配方，不替代 eval-service"
+    notes: "ALOHA Sim rollout 评估"
+
+  # ---------------------------------------------------------------------------
+  # 机器人：ACT-lite（动作分块 Transformer）
+  # ---------------------------------------------------------------------------
+  - id: robot-act
+    display_name: "Robot ACT-lite (Action Chunking)"
+    description: "机器人 ACT-lite：state + 可选图像 → 未来 H 步动作；Transformer 编码/解码与动作分块"
+    framework: custom
+    image_mode: recipe
+    methods: [sft]
+    hyperparams:
+      hidden_size: { type: integer, default: 128, minimum: 8, maximum: 2048, group: model }
+      n_heads: { type: integer, default: 4, minimum: 1, maximum: 32, group: model }
+      n_layers: { type: integer, default: 2, minimum: 1, maximum: 12, group: model }
+      chunk_size: { type: integer, default: 16, minimum: 1, maximum: 128, group: model }
+      use_images: { type: boolean, default: true, group: model }
+      image_backbone: { type: string, default: resnet18, enum: [resnet18, cnn], group: model }
+      pretrained_image: { type: boolean, default: true, group: model }
+      image_size: { type: integer, default: 96, minimum: 32, maximum: 512, group: image }
+      dropout: { type: number, default: 0.1, minimum: 0.0, maximum: 0.9, group: model }
+      eval_ratio: { type: number, default: 0.1, minimum: 0.0, maximum: 0.5, group: basic }
+      seed: { type: integer, default: 42, minimum: 0, maximum: 2147483647, group: basic }
+      lr: { type: number, default: 1.0e-4, minimum: 1.0e-7, maximum: 1.0, group: optimizer, i18nKey: trainingWizard.hp.learningRate }
+      epochs: { type: integer, default: 20, minimum: 1, maximum: 500, group: basic, i18nKey: trainingWizard.hp.epochs }
+      per_device_batch_size: { type: integer, default: 64, minimum: 1, maximum: 1024, group: basic, i18nKey: trainingWizard.hp.batchSize }
+      weight_decay: { type: number, default: 1.0e-4, minimum: 0.0, maximum: 1.0, group: optimizer }
+    parallelism: [none]
+    precision: [fp32, bf16]
+    images:
+      cpu:
+        image: "maas/model-trainer:robot-cpu-0.1.2"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64]
+      amd:
+        image: "maas/model-trainer:robot-amd-0.1.2"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64]
+    requirements:
+      vendor: [cpu, amd, nvidia]
+      runtime: [docker, containerd]
+    inputs:
+      model:
+        formats: [safetensors]
+        modalities: [robot]
+        required: true
+      dataset:
+        formats: [jsonl, parquet]
+        modalities: [robot]
+        required: true
+    task_types: [robot-act, action-chunking, imitation-learning]
+    launch:
+      args_template:
+        - "--model-uri"
+        - "{{model_uri}}"
+        - "--dataset-uri"
+        - "{{dataset_uri}}"
+        - "--output-uri"
+        - "{{output_uri}}"
+        - "--method"
+        - "{{method}}"
+        - "--backend"
+        - "{{backend}}"
+        - "--config-json"
+        - "{{config_json}}"
+      job_timeout_seconds: 86400
+    resources:
+      cpu: 4
+      memory_gib: 16
+    control:
+      level: L3
+      cancel: true
+      pause: true
+      saveCheckpoint: true
+      periodicCheckpoint: true
+      resume: true
+      dynamicLr: true
+      notes: "检查点保存 ACT policy 与归一化统计"
+    checkpoint:
+      enabled: true
+      interval_steps: 100
+      resume: true
+    emits_events: true
+    outputs: [robot_policy, metrics]
+    support_level:
+      cpu: experimental
+    known_limits:
+      - "从零训练：所选基模仅占位（内容忽略）"
+      - "数据：原生 JSONL/Parquet 或 LeRobot v2；按 episode 切分"
+      - "评估为动作 chunk MAE/MSE，不含仿真器开环成功率"
+    notes: "机器人 ACT-lite（动作分块）"
+
+  # ---------------------------------------------------------------------------
+  # 机器人：Diffusion Policy-lite（动作序列扩散）
+  # ---------------------------------------------------------------------------
+  - id: robot-diffusion-policy
+    display_name: "Robot Diffusion Policy-lite"
+    description: "机器人动作序列扩散：条件 1D 卷积去噪网络 + DDPM 训练 / DDIM 评估"
+    framework: custom
+    image_mode: recipe
+    methods: [sft]
+    hyperparams:
+      hidden_size: { type: integer, default: 128, minimum: 8, maximum: 2048, group: model }
+      horizon: { type: integer, default: 16, minimum: 1, maximum: 128, group: model }
+      diffusion_steps: { type: integer, default: 50, minimum: 2, maximum: 1000, group: model }
+      eval_steps: { type: integer, default: 10, minimum: 1, maximum: 100, group: model }
+      use_images: { type: boolean, default: true, group: model }
+      image_backbone: { type: string, default: resnet18, enum: [resnet18, cnn], group: model }
+      pretrained_image: { type: boolean, default: true, group: model }
+      image_size: { type: integer, default: 96, minimum: 32, maximum: 512, group: image }
+      dropout: { type: number, default: 0.1, minimum: 0.0, maximum: 0.9, group: model }
+      eval_ratio: { type: number, default: 0.1, minimum: 0.0, maximum: 0.5, group: basic }
+      seed: { type: integer, default: 42, minimum: 0, maximum: 2147483647, group: basic }
+      lr: { type: number, default: 1.0e-4, minimum: 1.0e-7, maximum: 1.0, group: optimizer, i18nKey: trainingWizard.hp.learningRate }
+      epochs: { type: integer, default: 20, minimum: 1, maximum: 500, group: basic, i18nKey: trainingWizard.hp.epochs }
+      per_device_batch_size: { type: integer, default: 64, minimum: 1, maximum: 1024, group: basic, i18nKey: trainingWizard.hp.batchSize }
+      weight_decay: { type: number, default: 1.0e-4, minimum: 0.0, maximum: 1.0, group: optimizer }
+    parallelism: [none]
+    precision: [fp32, bf16]
+    images:
+      cpu:
+        image: "maas/model-trainer:robot-cpu-0.1.2"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64]
+      amd:
+        image: "maas/model-trainer:robot-amd-0.1.2"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64]
+    requirements:
+      vendor: [cpu, amd, nvidia]
+      runtime: [docker, containerd]
+    inputs:
+      model:
+        formats: [safetensors]
+        modalities: [robot]
+        required: true
+      dataset:
+        formats: [jsonl, parquet]
+        modalities: [robot]
+        required: true
+    task_types: [robot-diffusion-policy, diffusion-policy, imitation-learning]
+    launch:
+      args_template:
+        - "--model-uri"
+        - "{{model_uri}}"
+        - "--dataset-uri"
+        - "{{dataset_uri}}"
+        - "--output-uri"
+        - "{{output_uri}}"
+        - "--method"
+        - "{{method}}"
+        - "--backend"
+        - "{{backend}}"
+        - "--config-json"
+        - "{{config_json}}"
+      job_timeout_seconds: 86400
+    resources:
+      cpu: 4
+      memory_gib: 16
+    control:
+      level: L3
+      cancel: true
+      pause: true
+      saveCheckpoint: true
+      periodicCheckpoint: true
+      resume: true
+      dynamicLr: true
+      notes: "检查点保存 Diffusion Policy 与归一化统计"
+    checkpoint:
+      enabled: true
+      interval_steps: 100
+      resume: true
+    emits_events: true
+    outputs: [robot_policy, metrics]
+    support_level:
+      cpu: experimental
+    known_limits:
+      - "从零训练：所选基模仅占位（内容忽略）"
+      - "CPU 评估步数需调低；DDIM 采样比训练慢"
+      - "评估为动作 MAE/MSE，不含仿真器开环成功率"
+    notes: "机器人 Diffusion Policy-lite"
+
+  # ---------------------------------------------------------------------------
+  # 视频：分类/动作识别（VideoMAE + LoRA）
+  # ---------------------------------------------------------------------------
+  - id: video-classification
+    display_name: "Video Classification (VideoMAE LoRA)"
+    description: "视频分类/动作识别：PyAV 解码抽帧 + VideoMAE LoRA + 分类头"
+    framework: hf-peft
+    methods: [sft, lora]
+    hyperparams:
+      num_frames: { type: integer, default: 16, minimum: 4, maximum: 128, group: model }
+      lr: { type: number, default: 5.0e-4, minimum: 1.0e-7, maximum: 1.0, group: optimizer, i18nKey: trainingWizard.hp.learningRate }
+      epochs: { type: integer, default: 5, minimum: 1, maximum: 200, group: basic, i18nKey: trainingWizard.hp.epochs }
+      per_device_batch_size: { type: integer, default: 4, minimum: 1, maximum: 256, group: basic, i18nKey: trainingWizard.hp.batchSize }
+      grad_accum_steps: { type: integer, default: 1, minimum: 1, maximum: 1024, group: basic }
+      val_ratio: { type: number, default: 0.2, minimum: 0.0, maximum: 0.5, group: basic }
+      lora_r: { type: integer, default: 8, minimum: 1, maximum: 256, group: peft }
+      lora_alpha: { type: integer, default: 16, minimum: 1, maximum: 512, group: peft }
+      lora_dropout: { type: number, default: 0.05, minimum: 0.0, maximum: 1.0, group: peft }
+    parallelism: [none, ddp]
+    precision: [fp32, bf16, fp16]
+    images:
+      cpu:
+        image: "maas/model-trainer:cpu-0.2.29"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64, linux/arm64]
+      amd:
+        image: "maas/model-trainer:diff-amd-0.1.20"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64]
+    requirements:
+      vendor: [cpu, nvidia, amd]
+      runtime: [docker, containerd]
+    inputs:
+      model:
+        formats: [safetensors]
+        modalities: [video]
+        required: true
+      dataset:
+        formats: [jsonl, parquet]
+        modalities: [video]
+        required: true
+    task_types: [video-classification, action-recognition]
+    launch:
+      args_template:
+        - "--model-uri"
+        - "{{model_uri}}"
+        - "--dataset-uri"
+        - "{{dataset_uri}}"
+        - "--output-uri"
+        - "{{output_uri}}"
+        - "--method"
+        - "{{method}}"
+        - "--backend"
+        - "{{backend}}"
+        - "--config-json"
+        - "{{config_json}}"
+      job_timeout_seconds: 86400
+    resources:
+      cpu: 4
+      memory_gib: 16
+    control:
+      level: L3
+      cancel: true
+      pause: true
+      saveCheckpoint: true
+      periodicCheckpoint: true
+      resume: true
+      dynamicLr: true
+    checkpoint:
+      enabled: true
+      interval_steps: 100
+      resume: true
+    emits_events: true
+    outputs: [video_classifier, metrics]
+    support_level:
+      cpu: experimental
+    known_limits:
+      - "PyAV 解码 + 均匀抽帧；长视频成本高（可先抽帧落盘复用）"
+    notes: "视频分类（VideoMAE LoRA）"
+
+  # ---------------------------------------------------------------------------
+  # 量化感知训练：QAT + LoRA（int8 伪量化 STE）
+  # ---------------------------------------------------------------------------
+  - id: qat-lora
+    display_name: "QAT + LoRA (int8)"
+    description: "量化感知训练：Linear 权重 int8 per-channel 伪量化（STE）+ LoRA"
+    framework: hf-peft
+    methods: [lora]
+    hyperparams:
+      bits: { type: integer, default: 8, minimum: 4, maximum: 8, group: model }
+      lr: { type: number, default: 2.0e-4, minimum: 1.0e-7, maximum: 1.0, group: optimizer, i18nKey: trainingWizard.hp.learningRate }
+      epochs: { type: integer, default: 2, minimum: 1, maximum: 200, group: basic, i18nKey: trainingWizard.hp.epochs }
+      per_device_batch_size: { type: integer, default: 2, minimum: 1, maximum: 512, group: basic, i18nKey: trainingWizard.hp.batchSize }
+      max_seq_len: { type: integer, default: 128, minimum: 32, maximum: 8192, group: basic }
+      lora_r: { type: integer, default: 8, minimum: 1, maximum: 256, group: peft }
+      lora_alpha: { type: integer, default: 16, minimum: 1, maximum: 512, group: peft }
+      lora_dropout: { type: number, default: 0.05, minimum: 0.0, maximum: 1.0, group: peft }
+    parallelism: [none, ddp]
+    precision: [fp32, bf16, fp16]
+    images:
+      cpu:
+        image: "maas/model-trainer:cpu-0.2.27"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64, linux/arm64]
+      amd:
+        image: "maas/model-trainer:diff-amd-0.1.18"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64]
+    requirements:
+      vendor: [cpu, nvidia, amd]
+      runtime: [docker, containerd]
+    inputs:
+      model:
+        formats: [safetensors]
+        modalities: [text]
+        required: true
+      dataset:
+        formats: [jsonl, parquet]
+        modalities: [text]
+        required: true
+    task_types: [quantization-aware-training]
+    launch:
+      args_template:
+        - "--model-uri"
+        - "{{model_uri}}"
+        - "--dataset-uri"
+        - "{{dataset_uri}}"
+        - "--output-uri"
+        - "{{output_uri}}"
+        - "--method"
+        - "{{method}}"
+        - "--backend"
+        - "{{backend}}"
+        - "--config-json"
+        - "{{config_json}}"
+      job_timeout_seconds: 86400
+    resources:
+      cpu: 4
+      memory_gib: 16
+    control:
+      level: L3
+      cancel: true
+      pause: true
+      saveCheckpoint: true
+      periodicCheckpoint: true
+      resume: true
+      dynamicLr: true
+      notes: "检查点保存模型与优化器状态"
+    checkpoint:
+      enabled: true
+      interval_steps: 100
+      resume: true
+    emits_events: true
+    outputs: [adapter, metrics]
+    support_level:
+      cpu: experimental
+    known_limits:
+      - "伪量化仅训练期“感知”；推理加速依赖导出/部署量化；lm_head 不量化"
+    notes: "QAT + LoRA（int8 伪量化）"
+
+  # ---------------------------------------------------------------------------
+  # 检索：ColBERT late-interaction（复用 pair loader）
+  # ---------------------------------------------------------------------------
+  - id: colbert-retrieval
+    display_name: "ColBERT (late-interaction retrieval)"
+    description: "文本 late-interaction 检索：token MaxSim + 三元组 listwise；LoRA/投影"
+    framework: hf-peft
+    methods: [sft, lora]
+    hyperparams:
+      lr: { type: number, default: 3.0e-5, minimum: 1.0e-7, maximum: 1.0, group: optimizer, i18nKey: trainingWizard.hp.learningRate }
+      epochs: { type: integer, default: 5, minimum: 1, maximum: 500, group: basic, i18nKey: trainingWizard.hp.epochs }
+      per_device_batch_size: { type: integer, default: 16, minimum: 1, maximum: 512, group: basic, i18nKey: trainingWizard.hp.batchSize }
+      max_seq_len: { type: integer, default: 128, minimum: 16, maximum: 512, group: basic }
+      colbert_dim: { type: integer, default: 128, minimum: 16, maximum: 1024, group: model }
+      val_ratio: { type: number, default: 0.1, minimum: 0.0, maximum: 0.5, group: basic }
+      lora_r: { type: integer, default: 8, minimum: 1, maximum: 256, group: peft }
+      lora_alpha: { type: integer, default: 16, minimum: 1, maximum: 512, group: peft }
+      lora_dropout: { type: number, default: 0.05, minimum: 0.0, maximum: 1.0, group: peft }
+    parallelism: [none, ddp]
+    precision: [fp32, bf16]
+    images:
+      cpu:
+        image: "maas/model-trainer:cpu-0.2.24"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64, linux/arm64]
+      amd:
+        image: "maas/model-trainer:diff-amd-0.1.15"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64]
+    requirements:
+      vendor: [cpu, nvidia, amd]
+      runtime: [docker, containerd]
+    inputs:
+      model:
+        formats: [safetensors]
+        modalities: [text]
+        required: true
+      dataset:
+        formats: [jsonl, parquet]
+        modalities: [text]
+        required: true
+    task_types: [retrieval, late-interaction]
+    launch:
+      args_template:
+        - "--model-uri"
+        - "{{model_uri}}"
+        - "--dataset-uri"
+        - "{{dataset_uri}}"
+        - "--output-uri"
+        - "{{output_uri}}"
+        - "--method"
+        - "{{method}}"
+        - "--backend"
+        - "{{backend}}"
+        - "--config-json"
+        - "{{config_json}}"
+      job_timeout_seconds: 86400
+    resources:
+      cpu: 4
+      memory_gib: 16
+    control:
+      level: L3
+      cancel: true
+      pause: true
+      saveCheckpoint: true
+      periodicCheckpoint: true
+      resume: true
+      dynamicLr: true
+      notes: "检查点保存模型与优化器状态"
+    checkpoint:
+      enabled: true
+      interval_steps: 100
+      resume: true
+    emits_events: true
+    outputs: [colbert_model, metrics]
+    support_level:
+      cpu: experimental
+    known_limits:
+      - "三元组(正/负)训练；大规模检索需评估在大样本上的 MaxSim 成本"
+    notes: "ColBERT late-interaction 检索"
+
+  # ---------------------------------------------------------------------------
+  # 多模态：图文对比（CLIP + LoRA）
+  # ---------------------------------------------------------------------------
+  - id: clip-contrastive
+    display_name: "CLIP Contrastive (image-text)"
+    description: "图文对比微调：对称 InfoNCE + 双向 Recall；双塔 LoRA"
+    framework: hf-peft
+    methods: [sft, lora]
+    hyperparams:
+      lr: { type: number, default: 1.0e-4, minimum: 1.0e-7, maximum: 1.0, group: optimizer, i18nKey: trainingWizard.hp.learningRate }
+      epochs: { type: integer, default: 5, minimum: 1, maximum: 500, group: basic, i18nKey: trainingWizard.hp.epochs }
+      per_device_batch_size: { type: integer, default: 16, minimum: 1, maximum: 1024, group: basic, i18nKey: trainingWizard.hp.batchSize }
+      grad_accum_steps: { type: integer, default: 1, minimum: 1, maximum: 1024, group: basic }
+      val_ratio: { type: number, default: 0.2, minimum: 0.0, maximum: 0.5, group: basic }
+      lora_r: { type: integer, default: 8, minimum: 1, maximum: 256, group: peft }
+      lora_alpha: { type: integer, default: 16, minimum: 1, maximum: 512, group: peft }
+      lora_dropout: { type: number, default: 0.05, minimum: 0.0, maximum: 1.0, group: peft }
+    parallelism: [none, ddp]
+    precision: [fp32, bf16, fp16]
+    images:
+      cpu:
+        image: "maas/model-trainer:cpu-0.2.23"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64, linux/arm64]
+      amd:
+        image: "maas/model-trainer:diff-amd-0.1.14"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64]
+    requirements:
+      vendor: [cpu, nvidia, amd]
+      runtime: [docker, containerd]
+    inputs:
+      model:
+        formats: [safetensors]
+        modalities: [image, multimodal]
+        required: true
+      dataset:
+        formats: [jsonl, parquet]
+        modalities: [multimodal]
+        required: true
+    task_types: [image-text-retrieval, contrastive]
+    launch:
+      args_template:
+        - "--model-uri"
+        - "{{model_uri}}"
+        - "--dataset-uri"
+        - "{{dataset_uri}}"
+        - "--output-uri"
+        - "{{output_uri}}"
+        - "--method"
+        - "{{method}}"
+        - "--backend"
+        - "{{backend}}"
+        - "--config-json"
+        - "{{config_json}}"
+      job_timeout_seconds: 86400
+    resources:
+      cpu: 4
+      memory_gib: 16
+    control:
+      level: L3
+      cancel: true
+      pause: true
+      saveCheckpoint: true
+      periodicCheckpoint: true
+      resume: true
+      dynamicLr: true
+      notes: "检查点保存模型与优化器状态"
+    checkpoint:
+      enabled: true
+      interval_steps: 100
+      resume: true
+    emits_events: true
+    outputs: [clip_adapter, metrics]
+    support_level:
+      cpu: experimental
+    known_limits:
+      - "对比学习依赖 batch 内负样本，小 batch 效果弱；MVP 仅验证链路"
+    notes: "图文对比（CLIP LoRA）"
+
+  # ---------------------------------------------------------------------------
+  # 语音：合成（SpeechT5 + LoRA）
+  # ---------------------------------------------------------------------------
+  - id: tts-lora
+    display_name: "Text-to-Speech (SpeechT5 LoRA)"
+    description: "SpeechT5 TTS LoRA：文本→log-mel；零向量说话人；训练后 hifigan 合成校验"
+    framework: hf-peft
+    methods: [sft, lora]
+    hyperparams:
+      lr: { type: number, default: 1.0e-4, minimum: 1.0e-7, maximum: 1.0, group: optimizer, i18nKey: trainingWizard.hp.learningRate }
+      epochs: { type: integer, default: 5, minimum: 1, maximum: 500, group: basic, i18nKey: trainingWizard.hp.epochs }
+      val_ratio: { type: number, default: 0.1, minimum: 0.0, maximum: 0.5, group: basic }
+      lora_r: { type: integer, default: 8, minimum: 1, maximum: 256, group: peft }
+      lora_alpha: { type: integer, default: 16, minimum: 1, maximum: 512, group: peft }
+      lora_dropout: { type: number, default: 0.05, minimum: 0.0, maximum: 1.0, group: peft }
+    parallelism: [none]
+    precision: [fp32, bf16]
+    images:
+      cpu:
+        image: "maas/model-trainer:audio-cpu-0.1.22"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64, linux/arm64]
+      amd:
+        image: "maas/model-trainer:audio-amd-0.1.8"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64]
+    requirements:
+      vendor: [cpu, nvidia, amd]
+      runtime: [docker, containerd]
+    inputs:
+      model:
+        formats: [safetensors]
+        modalities: [audio]
+        required: true
+      dataset:
+        formats: [jsonl, json]
+        modalities: [audio]
+        required: true
+    task_types: [text-to-speech]
+    launch:
+      args_template:
+        - "--model-uri"
+        - "{{model_uri}}"
+        - "--dataset-uri"
+        - "{{dataset_uri}}"
+        - "--output-uri"
+        - "{{output_uri}}"
+        - "--method"
+        - "{{method}}"
+        - "--backend"
+        - "{{backend}}"
+        - "--config-json"
+        - "{{config_json}}"
+      job_timeout_seconds: 86400
+    resources:
+      cpu: 4
+      memory_gib: 24
+    control:
+      level: L3
+      cancel: true
+      pause: true
+      saveCheckpoint: true
+      periodicCheckpoint: true
+      resume: true
+      dynamicLr: true
+      notes: "检查点保存模型与优化器状态"
+    checkpoint:
+      enabled: true
+      interval_steps: 100
+      resume: true
+    emits_events: true
+    outputs: [tts_adapter, metrics]
+    support_level:
+      cpu: experimental
+    known_limits:
+      - "零向量说话人：音色不真实，仅链路/流程验证；合成需 speecht5_hifigan（在线拉取，失败不阻断）"
+    notes: "语音合成（SpeechT5 LoRA）"
+
+  # ---------------------------------------------------------------------------
+  # 视觉：图像分类（ViT + LoRA）
+  # ---------------------------------------------------------------------------
+  - id: vit-classification
+    display_name: "Image Classification (ViT LoRA)"
+    description: "ViT 图像分类 LoRA：query/value 注入 + 分类头微调；jsonl 清单/dir-per-class"
+    framework: hf-peft
+    methods: [sft, lora]
+    hyperparams:
+      lr: { type: number, default: 5.0e-4, minimum: 1.0e-7, maximum: 1.0, group: optimizer, i18nKey: trainingWizard.hp.learningRate }
+      epochs: { type: integer, default: 5, minimum: 1, maximum: 200, group: basic, i18nKey: trainingWizard.hp.epochs }
+      per_device_batch_size: { type: integer, default: 16, minimum: 1, maximum: 512, group: basic, i18nKey: trainingWizard.hp.batchSize }
+      grad_accum_steps: { type: integer, default: 1, minimum: 1, maximum: 1024, group: basic }
+      image_size: { type: integer, default: 224, minimum: 32, maximum: 1024, group: image }
+      val_ratio: { type: number, default: 0.2, minimum: 0.0, maximum: 0.5, group: basic }
+      lora_r: { type: integer, default: 8, minimum: 1, maximum: 256, group: peft }
+      lora_alpha: { type: integer, default: 16, minimum: 1, maximum: 512, group: peft }
+      lora_dropout: { type: number, default: 0.05, minimum: 0.0, maximum: 1.0, group: peft }
+    parallelism: [none, ddp]
+    precision: [fp32, bf16, fp16]
+    images:
+      cpu:
+        image: "maas/model-trainer:cpu-0.2.22"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64, linux/arm64]
+      amd:
+        image: "maas/model-trainer:diff-amd-0.1.13"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64]
+    requirements:
+      vendor: [cpu, nvidia, amd]
+      runtime: [docker, containerd]
+    inputs:
+      model:
+        formats: [safetensors]
+        modalities: [image]
+        required: true
+      dataset:
+        formats: [jsonl, parquet]
+        modalities: [image]
+        required: true
+    task_types: [image-classification]
+    launch:
+      args_template:
+        - "--model-uri"
+        - "{{model_uri}}"
+        - "--dataset-uri"
+        - "{{dataset_uri}}"
+        - "--output-uri"
+        - "{{output_uri}}"
+        - "--method"
+        - "{{method}}"
+        - "--backend"
+        - "{{backend}}"
+        - "--config-json"
+        - "{{config_json}}"
+      job_timeout_seconds: 86400
+    resources:
+      cpu: 4
+      memory_gib: 24
+    control:
+      level: L3
+      cancel: true
+      pause: true
+      saveCheckpoint: true
+      periodicCheckpoint: true
+      resume: true
+      dynamicLr: true
+    checkpoint:
+      enabled: true
+      resume: true
+    emits_events: true
+    outputs: [image_classifier, metrics]
+    support_level:
+      cpu: experimental
+    known_limits:
+      - "LoRA 仅 query/value + 分类头；大分辨率需更多显存"
+    notes: "图像分类（ViT LoRA）"
+
+  # ---------------------------------------------------------------------------
+  # 时序：预测（PatchTST；config-only 基模）
+  # ---------------------------------------------------------------------------
+  - id: timeseries-forecast
+    display_name: "Time Series (PatchTST)"
+    description: "时序预测：patch + Transformer（通道独立 + RevIN）；长表输入"
+    framework: timeseries
+    methods: [sft]
+    hyperparams:
+      context_length: { type: integer, default: 256, minimum: 16, maximum: 4096, group: model }
+      prediction_length: { type: integer, default: 24, minimum: 1, maximum: 1024, group: model }
+      patch_length: { type: integer, default: 16, minimum: 2, maximum: 256, group: model }
+      stride: { type: integer, default: 8, minimum: 1, maximum: 256, group: model }
+      d_model: { type: integer, default: 128, minimum: 8, maximum: 2048, group: model }
+      n_heads: { type: integer, default: 8, minimum: 1, maximum: 64, group: model }
+      n_layers: { type: integer, default: 3, minimum: 1, maximum: 24, group: model }
+      dropout: { type: number, default: 0.1, minimum: 0.0, maximum: 0.9, group: model }
+      lr: { type: number, default: 1.0e-3, minimum: 1.0e-6, maximum: 1.0, group: optimizer, i18nKey: trainingWizard.hp.learningRate }
+      epochs: { type: integer, default: 20, minimum: 1, maximum: 1000, group: basic, i18nKey: trainingWizard.hp.epochs }
+      per_device_batch_size: { type: integer, default: 64, minimum: 1, maximum: 4096, group: basic, i18nKey: trainingWizard.hp.batchSize }
+      val_ratio: { type: number, default: 0.2, minimum: 0.0, maximum: 0.5, group: basic }
+      id_col: { type: string, default: "", group: data }
+      time_col: { type: string, default: "", group: data }
+      target_cols: { type: array, items: string, default: [], maxItems: 32, group: data }
+    parallelism: [none]
+    precision: [fp32, bf16]
+    images:
+      cpu:
+        image: "maas/model-trainer:cpu-0.2.17"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64, linux/arm64]
+      amd:
+        image: "maas/model-trainer:diff-amd-0.1.9"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64]
+    requirements:
+      vendor: [cpu, nvidia, amd]
+      runtime: [docker, containerd]
+    inputs:
+      model:
+        formats: [safetensors, json]
+        modalities: [timeseries]
+        required: true
+      dataset:
+        formats: [csv, tsv, jsonl, parquet]
+        modalities: [timeseries]
+        required: true
+    task_types: [time-series-forecasting]
+    launch:
+      args_template:
+        - "--model-uri"
+        - "{{model_uri}}"
+        - "--dataset-uri"
+        - "{{dataset_uri}}"
+        - "--output-uri"
+        - "{{output_uri}}"
+        - "--method"
+        - "{{method}}"
+        - "--backend"
+        - "{{backend}}"
+        - "--config-json"
+        - "{{config_json}}"
+      job_timeout_seconds: 86400
+    resources:
+      cpu: 4
+      memory_gib: 24
+    control:
+      level: L3
+      cancel: true
+      pause: true
+      saveCheckpoint: true
+      periodicCheckpoint: true
+      resume: true
+      dynamicLr: true
+      notes: "检查点保存模型与优化器状态"
+    checkpoint:
+      enabled: true
+      interval_steps: 100
+      resume: true
+    emits_events: true
+    outputs: [timeseries_model, metrics]
+    support_level:
+      cpu: experimental
+    known_limits:
+      - "MVP 以目标通道为输入（通道独立）；协变量逐步增强"
+    notes: "时序预测（PatchTST）"
+
+  # ---------------------------------------------------------------------------
+  # 表格：分类/回归（MLP + 类别嵌入；config-only 基模）
+  # ---------------------------------------------------------------------------
+  - id: tabular-train
+    display_name: "Tabular (MLP)"
+    description: "表格分类/回归：数值标准化 + 类别嵌入的 MLP；config-only 基模"
+    framework: tabular
+    methods: [sft]
+    hyperparams:
+      task_type: { type: string, default: classification, enum: [classification, regression], group: basic }
+      label_col: { type: string, default: "", group: basic }
+      hidden_size: { type: integer, default: 256, minimum: 8, maximum: 4096, group: model }
+      num_layers: { type: integer, default: 2, minimum: 1, maximum: 12, group: model }
+      dropout: { type: number, default: 0.1, minimum: 0.0, maximum: 0.9, group: model }
+      lr: { type: number, default: 1.0e-3, minimum: 1.0e-6, maximum: 1.0, group: optimizer, i18nKey: trainingWizard.hp.learningRate }
+      epochs: { type: integer, default: 20, minimum: 1, maximum: 1000, group: basic, i18nKey: trainingWizard.hp.epochs }
+      per_device_batch_size: { type: integer, default: 64, minimum: 1, maximum: 4096, group: basic, i18nKey: trainingWizard.hp.batchSize }
+      val_ratio: { type: number, default: 0.2, minimum: 0.0, maximum: 0.5, group: basic }
+    parallelism: [none]
+    precision: [fp32, bf16]
+    images:
+      cpu:
+        image: "maas/model-trainer:cpu-0.2.16"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64, linux/arm64]
+      amd:
+        image: "maas/model-trainer:diff-amd-0.1.8"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64]
+    requirements:
+      vendor: [cpu, nvidia, amd]
+      runtime: [docker, containerd]
+    inputs:
+      model:
+        formats: [safetensors, json]
+        modalities: [tabular]
+        required: true
+      dataset:
+        formats: [csv, tsv, jsonl, parquet]
+        modalities: [tabular]
+        required: true
+    task_types: [tabular-classification, tabular-regression]
+    launch:
+      args_template:
+        - "--model-uri"
+        - "{{model_uri}}"
+        - "--dataset-uri"
+        - "{{dataset_uri}}"
+        - "--output-uri"
+        - "{{output_uri}}"
+        - "--method"
+        - "{{method}}"
+        - "--backend"
+        - "{{backend}}"
+        - "--config-json"
+        - "{{config_json}}"
+      job_timeout_seconds: 86400
+    resources:
+      cpu: 4
+      memory_gib: 16
+    control:
+      level: L3
+      cancel: true
+      pause: true
+      saveCheckpoint: true
+      periodicCheckpoint: true
+      resume: true
+      dynamicLr: true
+      notes: "检查点保存模型与优化器状态"
+    checkpoint:
+      enabled: true
+      interval_steps: 100
+      resume: true
+    emits_events: true
+    outputs: [tabular_model, metrics]
+    support_level:
+      cpu: experimental
+    known_limits:
+      - "高基数类别特征用字典编码 Embedding；后续可增强（目标编码/FT-Transformer）"
+    notes: "表格分类/回归（MLP）"
+
+  # ---------------------------------------------------------------------------
+  # 偏好对齐：DPO（基模 + LoRA；偏好样本 prompt/chosen/rejected）
+  # ---------------------------------------------------------------------------
+  - id: dpo-lora
+    display_name: "DPO (preference alignment)"
+    description: "Direct Preference Optimization：base+LoRA 策略，ref 冻结；偏好三元组"
+    framework: hf-peft
+    methods: [dpo]
+    hyperparams:
+      beta: { type: number, default: 0.1, minimum: 0.0, maximum: 1.0, group: optimizer }
+      lr: { type: number, default: 5.0e-5, minimum: 1.0e-7, maximum: 1.0, group: optimizer, i18nKey: trainingWizard.hp.learningRate }
+      epochs: { type: integer, default: 1, minimum: 1, maximum: 100, group: basic, i18nKey: trainingWizard.hp.epochs }
+      per_device_batch_size: { type: integer, default: 4, minimum: 1, maximum: 512, group: basic, i18nKey: trainingWizard.hp.batchSize }
+      grad_accum_steps: { type: integer, default: 1, minimum: 1, maximum: 1024, group: basic }
+      max_seq_len: { type: integer, default: 1024, minimum: 64, maximum: 8192, group: basic }
+      lora_r: { type: integer, default: 8, minimum: 1, maximum: 256, group: peft }
+      lora_alpha: { type: integer, default: 16, minimum: 1, maximum: 512, group: peft }
+      lora_dropout: { type: number, default: 0.05, minimum: 0.0, maximum: 1.0, group: peft }
+    parallelism: [none, ddp]
+    precision: [bf16, fp16, fp32]
+    images:
+      cpu:
+        image: "maas/model-trainer:cpu-0.2.15"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64, linux/arm64]
+      amd:
+        image: "maas/model-trainer:diff-amd-0.1.7"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64]
+    requirements:
+      vendor: [cpu, nvidia, amd]
+      runtime: [docker, containerd]
+    inputs:
+      model:
+        formats: [safetensors]
+        modalities: [text]
+        required: true
+      dataset:
+        formats: [jsonl, parquet]
+        modalities: [text]
+        required: true
+    task_types: [preference-alignment, text-generation]
+    launch:
+      args_template:
+        - "--model-uri"
+        - "{{model_uri}}"
+        - "--dataset-uri"
+        - "{{dataset_uri}}"
+        - "--output-uri"
+        - "{{output_uri}}"
+        - "--method"
+        - "{{method}}"
+        - "--backend"
+        - "{{backend}}"
+        - "--config-json"
+        - "{{config_json}}"
+      job_timeout_seconds: 86400
+    resources:
+      cpu: 4
+      memory_gib: 24
+    control:
+      level: L3
+      cancel: true
+      pause: true
+      saveCheckpoint: true
+      periodicCheckpoint: true
+      resume: true
+      dynamicLr: true
+    checkpoint:
+      enabled: true
+      resume: true
+    emits_events: true
+    outputs: [adapter, metrics]
+    support_level:
+      cpu: experimental
+    known_limits:
+      - "DPO 需 ref 前向，显存约为 SFT 两倍；小模型/CPU 可跑"
+    notes: "偏好对齐（DPO）"
+
+  # ---------------------------------------------------------------------------
+  # 蒸馏：序列级（离线 teacher 输出 → 学生 SFT，C2）
+  # ---------------------------------------------------------------------------
+  - id: distill-seqkd
+    display_name: "Distillation (sequence-level)"
+    description: "序列级知识蒸馏：数据集含 teacher 输出，学生做 SFT 学习"
+    framework: hf-peft
+    methods: [distillation]
+    hyperparams:
+      lr: { type: number, default: 2.0e-4, minimum: 1.0e-6, maximum: 1.0, group: optimizer, i18nKey: trainingWizard.hp.learningRate }
+      epochs: { type: integer, default: 3, minimum: 1, maximum: 100, group: basic, i18nKey: trainingWizard.hp.epochs }
+      per_device_batch_size: { type: integer, default: 1, minimum: 1, maximum: 512, group: basic, i18nKey: trainingWizard.hp.batchSize }
+      grad_accum_steps: { type: integer, default: 1, minimum: 1, maximum: 1024, group: basic }
+      max_seq_len: { type: integer, default: 1024, minimum: 32, maximum: 32768, group: basic }
+    parallelism: [none]
+    precision: [fp32]
+    images:
+      cpu:
+        image: "maas/model-trainer:cpu-0.2.49"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64, linux/arm64]
+    requirements:
+      vendor: [cpu, nvidia, amd]
+      runtime: [docker, containerd]
+    inputs:
+      model:
+        formats: [safetensors]
+        modalities: [text]
+        required: true
+      dataset:
+        formats: [jsonl]
+        modalities: [text]
+        required: true
+    task_types: [text-generation]
+    launch:
+      args_template:
+        - "--model-uri"
+        - "{{model_uri}}"
+        - "--dataset-uri"
+        - "{{dataset_uri}}"
+        - "--output-uri"
+        - "{{output_uri}}"
+        - "--method"
+        - "{{method}}"
+        - "--backend"
+        - "{{backend}}"
+        - "--config-json"
+        - "{{config_json}}"
+        - "--resume-from"
+        - "{{resume_from}}"
+      job_timeout_seconds: 86400
+    resources:
+      cpu: 4
+      memory_gib: 16
+    control:
+      level: L3
+      cancel: true
+      pause: true
+      saveCheckpoint: true
+      periodicCheckpoint: true
+      resume: true
+      dynamicLr: true
+    checkpoint:
+      enabled: true
+      interval_steps: 100
+      resume: true
+    emits_events: true
+    outputs: [lora_adapter, metrics]
+    support_level:
+      cpu: experimental
+    known_limits:
+      - "离线序列级 KD：数据集需含 teacher 输出（prompt/response）；logit/特征级蒸馏后续"
+    notes: "序列级蒸馏（C2）"
+
+  # ---------------------------------------------------------------------------
+  # 扩散：LoRA（文本到图像，C4）
+  # ---------------------------------------------------------------------------
+  - id: diffusers-lora
+    display_name: "Diffusion LoRA (text-to-image)"
+    description: "扩散模型 UNet LoRA 微调（SD/SDXL 风格；VAE/TextEncoder 冻结）"
+    framework: hf-peft
+    methods: [sft, lora]
+    hyperparams:
+      epochs: { type: integer, default: 1, minimum: 1, maximum: 100, group: basic, i18nKey: trainingWizard.hp.epochs }
+      per_device_batch_size: { type: integer, default: 1, minimum: 1, maximum: 64, group: basic, i18nKey: trainingWizard.hp.batchSize }
+      lr: { type: number, default: 1.0e-4, minimum: 1.0e-6, maximum: 1.0, group: optimizer, i18nKey: trainingWizard.hp.learningRate }
+      lora_r: { type: integer, default: 8, minimum: 1, maximum: 256, group: peft }
+      lora_alpha: { type: integer, default: 16, minimum: 1, maximum: 512, group: peft }
+      image_size: { type: integer, default: 512, minimum: 64, maximum: 1024, group: image }
+    parallelism: [none]
+    precision: [fp32, fp16]
+    images:
+      cpu:
+        image: "maas/model-trainer:diff-cpu-0.1.0"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64, linux/arm64]
+    requirements:
+      vendor: [cpu, amd, nvidia]
+      runtime: [docker, containerd]
+    inputs:
+      model:
+        formats: [safetensors]
+        modalities: [multimodal]
+        required: true
+      dataset:
+        formats: [jsonl, parquet]
+        modalities: [multimodal]
+        required: true
+    task_types: [text-to-image]
+    launch:
+      args_template:
+        - "--model-uri"
+        - "{{model_uri}}"
+        - "--dataset-uri"
+        - "{{dataset_uri}}"
+        - "--output-uri"
+        - "{{output_uri}}"
+        - "--method"
+        - "{{method}}"
+        - "--backend"
+        - "{{backend}}"
+        - "--config-json"
+        - "{{config_json}}"
+      job_timeout_seconds: 86400
+    resources:
+      cpu: 4
+      memory_gib: 16
+    control:
+      level: L3
+      cancel: true
+      pause: true
+      saveCheckpoint: true
+      periodicCheckpoint: true
+      resume: true
+      dynamicLr: true
+      notes: "检查点保存模型与优化器状态"
+    checkpoint:
+      enabled: true
+      interval_steps: 100
+      resume: true
+    emits_events: true
+    outputs: [lora_adapter, metrics]
+    support_level:
+      cpu: experimental
+    known_limits:
+      - "CPU 仅小分辨率小步冒烟；常规训练建议 ROCm/GPU；E2E 待 ROCm"
+    notes: "扩散 LoRA（C4）"
+
+  # ---------------------------------------------------------------------------
+  # RL/GRPO：规则奖励（研究性，C3 / ADR-0016）
+  # ---------------------------------------------------------------------------
+  - id: grpo-rule
+    display_name: "GRPO (rule reward)"
+    description: "组相对策略优化（GRPO）+ 规则/可验证奖励（研究性；建议 ROCm/GPU）"
+    framework: hf-peft
+    methods: [grpo]
+    hyperparams:
+      per_device_batch_size: { type: integer, default: 1, minimum: 1, maximum: 64, group: basic, i18nKey: trainingWizard.hp.batchSize }
+      lr: { type: number, default: 1.0e-5, minimum: 1.0e-7, maximum: 1.0, group: optimizer, i18nKey: trainingWizard.hp.learningRate }
+      epochs: { type: integer, default: 1, minimum: 1, maximum: 100, group: basic, i18nKey: trainingWizard.hp.epochs }
+    parallelism: [none]
+    precision: [fp32, bf16]
+    images:
+      cpu:
+        image: "maas/model-trainer:cpu-0.2.49"
+        source: rebuild
+        license: "Apache-2.0"
+        platforms: [linux/amd64, linux/arm64]
+    requirements:
+      vendor: [cpu, amd, nvidia]
+      runtime: [docker, containerd]
+    inputs:
+      model:
+        formats: [safetensors]
+        modalities: [text]
+        required: true
+      dataset:
+        formats: [jsonl]
+        modalities: [text]
+        required: true
+    task_types: [text-generation]
+    launch:
+      args_template:
+        - "--model-uri"
+        - "{{model_uri}}"
+        - "--dataset-uri"
+        - "{{dataset_uri}}"
+        - "--output-uri"
+        - "{{output_uri}}"
+        - "--method"
+        - "{{method}}"
+        - "--backend"
+        - "{{backend}}"
+        - "--config-json"
+        - "{{config_json}}"
+      job_timeout_seconds: 86400
+    resources:
+      cpu: 4
+      memory_gib: 16
+    control:
+      level: L3
+      cancel: true
+      pause: true
+      saveCheckpoint: true
+      periodicCheckpoint: true
+      resume: true
+      dynamicLr: true
+      notes: "检查点保存模型与优化器状态"
+    checkpoint:
+      enabled: true
+      interval_steps: 100
+      resume: true
+    emits_events: true
+    outputs: [lora_adapter, metrics]
+    support_level:
+      cpu: experimental
+    known_limits:
+      - "研究性配方：单 job 内 rollout/reward/update；步数/组大小/生成长度受限；建议 ROCm/GPU；E2E 待 ROCm"
+    notes: "GRPO 规则奖励（C3，ADR-0016）"
+

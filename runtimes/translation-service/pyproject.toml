@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "maas-translation-service"
+version = "0.1.15"
+description = "MaaS 轻量多语种翻译服务：同步 REST、CPU、Argos/OPUS 适配"
+requires-python = ">=3.12"
+license = { text = "Apache-2.0" }
+dependencies = [
+    "fastapi>=0.110",
+    "uvicorn>=0.30",
+    "pydantic>=2.6",
+    "pydantic-settings>=2.2",
+    "prometheus-client>=0.20",
+    "httpx>=0.27",
+    "redis>=5.0",
+]
+
+[project.optional-dependencies]
+argos = ["argostranslate>=1.11"]
+opus = ["transformers==5.20.2", "sentencepiece==0.2.2", "torch==2.10.0"]
+test = ["pytest>=8.0", "httpx>=0.27"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["translation_service*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

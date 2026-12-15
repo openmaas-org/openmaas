@@ -1,0 +1,54 @@
+/**
+ * 浅色主题显式声明 —— 对照规划文档 §5.1 配色
+ *
+ * tokens.css 的 :root 默认即浅色值；此处显式声明以保持语义清晰，
+ * 并与 dark.css 形成对称。由 <html data-theme="light"> 激活。
+ */
+
+[data-theme='light'] {
+  /* 配色 */
+  --color-primary: #2563eb;
+  --color-primary-hover: #1d4ed8;
+  --color-primary-active: #1e40af;
+  --color-primary-soft: rgba(37, 99, 235, 0.1);
+  --color-success: #16a34a;
+  --color-success-soft: rgba(22, 163, 74, 0.12);
+  --color-warning: #d97706;
+  --color-warning-soft: rgba(217, 119, 6, 0.12);
+  --color-danger: #dc2626;
+  --color-danger-soft: rgba(220, 38, 38, 0.12);
+  --color-info: #0891b2;
+  --color-info-soft: rgba(8, 145, 178, 0.12);
+  --color-neutral: #6b7280;
+  --color-neutral-soft: rgba(107, 114, 128, 0.12);
+  --color-accent: #7c3aed;
+  --color-accent-soft: rgba(124, 58, 237, 0.12);
+  --color-text-inverse: #ffffff;
+
+  /* 文本 */
+  --text-primary: #111827;
+  --text-secondary: #4b5563;
+  --text-tertiary: #9ca3af;
+
+  /* 背景 */
+  --bg-page: #f5f7fa;
+  --bg-surface: #ffffff;
+  --bg-elevated: #ffffff;
+  --bg-hover: #f3f4f6;
+  --bg-muted: #f9fafb;
+  --bg-header: #f1f5f9;
+  --bg-row-hover: #eff4ff;
+  --bg-row-selected: rgba(37, 99, 235, 0.08);
+  --bg-skeleton: #e5e7eb;
+  --overlay: rgba(17, 24, 39, 0.45);
+
+  /* 边框/焦点 */
+  --border: #e5e7eb;
+  --border-strong: #d1d5db;
+  --focus-ring: rgba(37, 99, 235, 0.35);
+
+  /* 阴影 */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.06);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.1);
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.16);
+}

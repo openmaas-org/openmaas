@@ -1,0 +1,35 @@
+# inference-worker llama.cpp 镜像：GGUF / llama-server + 平台 WS/OpenAI 桥
+# 底座为 llama.cpp full-rocm，自带 ROCm 运行时与 llama-server；不安装 torch/vllm。
+ARG BASE_IMAGE=public/engine/llama.cpp:full-rocm@sha256:6e4be15490d005f54c63007d1807f7369cfed9aa92870f8726ef032ac64efb2f
+FROM ${BASE_IMAGE}
+
+# 统一命令名；llama.cpp 镜像的二进制位于 /app。
+RUN ln -sf /app/llama-server /usr/local/bin/llama-server \
+    && ln -sf "$(command -v python3)" /usr/local/bin/python \
+    && if ! command -v pip >/dev/null 2>&1; then ln -sf "$(command -v pip3)" /usr/local/bin/pip; fi
+
+ARG PIP_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/
+ENV PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_INDEX_URL=${PIP_INDEX_URL} \
+    LD_LIBRARY_PATH=/opt/rocm/lib:/app \
+    MAAS_LLAMACPP_BIN=/app/llama-server
+
+WORKDIR /app
+COPY runtimes/common /app/runtimes/common
+RUN pip install --break-system-packages --force-reinstall /app/runtimes/common
+
+COPY runtimes/inference-worker /app/runtimes/inference-worker
+RUN pip install --break-system-packages /app/runtimes/inference-worker \
+    && python3 -c "import inference_worker"
+
+WORKDIR /app/runtimes/inference-worker
+EXPOSE 8000
+# entrypoint tee stdout/stderr，供 vLLM/llama.cpp 子进程日志采集
+COPY runtimes/inference-worker/docker-entrypoint.sh /usr/local/bin/maas-inference-entrypoint
+RUN chmod +x /usr/local/bin/maas-inference-entrypoint
+ENV MAAS_LOG_FILE=/var/log/maas/inference-worker.log \
+    MAAS_CAPTURE_CHILD_LOGS=true
+ENTRYPOINT ["/usr/local/bin/maas-inference-entrypoint"]
+HEALTHCHECK --interval=15s --timeout=3s --start-period=30s --retries=3 CMD python3 -c "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz/live',timeout=2).status==200 else 1)"
+CMD ["python3", "-m", "inference_worker.main"]

@@ -1,0 +1,9 @@
+[Unit]
+Description=MaaS image build slice
+Before=slices.target
+
+[Slice]
+CPUWeight=50
+MemoryMax=12G
+IOWeight=20
+AllowedCPUs=8-31

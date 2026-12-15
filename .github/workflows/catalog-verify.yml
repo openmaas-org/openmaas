@@ -1,0 +1,20 @@
+name: catalog-verify
+
+# 基础镜像目录 digest 漂移校验（发布前/每日）
+on:
+  push:
+    paths:
+      - 'deploy/images/**'
+      - 'deploy/scripts/catalog-verify.sh'
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Verify base image digests
+        run: bash deploy/scripts/catalog-verify.sh

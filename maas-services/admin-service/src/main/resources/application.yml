@@ -1,0 +1,58 @@
+# admin-service 配置（P3：平台管理面）
+server:
+  port: 8090                      # 服务端口；经网关统一入口访问
+
+spring:
+  application:
+    name: admin-service
+  cloud:
+    nacos:
+      discovery:
+        enabled: ${NACOS_ENABLED:false}
+        server-addr: ${NACOS_ADDR:localhost:8848}
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/maas?currentSchema=admin&stringtype=unspecified}
+    username: ${DB_USER:maas}
+    password: ${DB_PASSWORD:maas}
+    driver-class-name: org.postgresql.Driver
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+    schemas: admin
+    default-schema: admin
+    create-schemas: true
+  jackson:
+    time-zone: ${MAAS_TZ:Asia/Shanghai}
+    default-property-inclusion: non_null
+
+mybatis-plus:
+  global-config:
+    banner: false
+    db-config:
+      id-type: assign_id
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+  configuration:
+    map-underscore-to-camel-case: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    com.maas: INFO
+
+maas:
+  admin:
+    initial-password: ${ADMIN_INITIAL_PASSWORD:admin}   # 初始 admin 密码（首次启动播种，建议首次登录后修改）
+    assistant-uri: ${ASSISTANT_URI:http://assistant-service:8089}   # 助手服务（模型配置代理/连通性测试）
+    scheduler-uri: ${SCHEDULER_URI:http://scheduler-service:8088}   # 调度服务（GPU 策略代理）
+    secret: ${MAAS_SECRET_KEY:${MAAS_ADMIN_SECRET:${MAAS_ASSISTANT_SECRET:}}}   # 系统设置敏感值加密密钥

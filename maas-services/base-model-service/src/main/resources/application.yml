@@ -1,0 +1,94 @@
+# base-model-service 配置（M0）
+server:
+  port: 8081                      # 服务端口；网关按此路由，M0 可直连
+
+spring:
+  application:
+    name: model-service      # 注册到 Nacos 的服务名
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}   # 事件总线（SSE 推送）
+      port: ${REDIS_PORT:6379}
+  cloud:
+    nacos:
+      discovery:
+        enabled: ${NACOS_ENABLED:false}       # 服务发现（默认关闭；部署开启）
+        server-addr: ${NACOS_ADDR:localhost:8848}
+  datasource:
+    # 本服务独立库（database-per-service）；stringtype=unspecified 允许 String 写入 jsonb
+    # 默认本地直连；容器编排时由 DB_URL 覆盖为 postgres 主机名
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/maas?currentSchema=base_model&stringtype=unspecified}
+    username: ${DB_USER:maas}     # 数据库账号，优先取环境变量
+    password: ${DB_PASSWORD:maas} # 数据库密码，生产必须由 Secret 注入
+    driver-class-name: org.postgresql.Driver
+  flyway:
+    enabled: true                 # 启动时执行数据库迁移
+    locations: classpath:db/migration  # 迁移脚本目录；只前进不修改历史
+    baseline-on-migrate: false    # 全新库直接跑 V1
+    schemas: base_model
+    default-schema: base_model
+    create-schemas: true
+  jackson:
+    time-zone: ${MAAS_TZ:Asia/Shanghai}   # 时区（默认上海；可用 MAAS_TZ 覆盖）
+    default-property-inclusion: non_null  # 响应省略 null 字段
+
+mybatis-plus:
+  global-config:
+    banner: false
+    db-config:
+      id-type: assign_id          # 雪花 ID，与 DDL BIGINT 主键一致
+      logic-delete-field: deleted # 逻辑删除字段
+      logic-delete-value: 1       # 已删除
+      logic-not-delete-value: 0   # 未删除
+  configuration:
+    map-underscore-to-camel-case: true  # 下划线列名转驼峰属性
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info     # 暴露健康检查，便于 M0 验证
+  endpoint:
+    health:
+      show-details: always
+
+# 端到端调试日志：com.maas 业务链路 + Web/SQL 细节（生产可下调级别）
+# 日志：默认 INFO（排障：LOGGING_LEVEL_COM_MAAS=DEBUG / LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_JDBC=DEBUG）
+logging:
+  level:
+    com.maas: INFO
+
+maas:
+  events:
+    channel: ${MAAS_EVENTS_CHANNEL:maas:events}   # 领域事件频道（SSE 推送）
+  hf:
+    endpoint: ${HF_ENDPOINT:https://hf-mirror.com}   # HF 镜像（拉取体积估算代理）
+  modelscope:
+    endpoint: ${MODELSCOPE_ENDPOINT:https://modelscope.cn}  # ModelScope 端点（估算/校验）
+  runtime:
+    auth-token: ${MAAS_BOOTSTRAP_TOKEN:dev-bootstrap-token}  # puller 连接鉴权用的静态 token
+    heartbeat-timeout-seconds: 90   # 超过该秒数无心跳判定节点离线
+  pull:
+    default-timeout-seconds: 86400  # 拉取任务默认超时（秒）
+    default-secret-ref: hf-token    # 默认 HF Token 的 Secret 引用名（不下发明文）
+  storage:
+    model-bucket: maas-models       # 模型对象存储桶名
+    model-prefix: base-models       # 对象键前缀；完整形如 base-models/tenant-0/{id}/{rev}/
+  model:
+    asset:
+      scan:
+        enabled: ${MAAS_ASSET_SCAN_ENABLED:true}   # 拉取成功后是否自动触发收尾扫描
+      retention-days: ${MAAS_ASSET_RETENTION_DAYS:30}  # 扫描任务/事件保留天数
+      cleanup-enabled: true                            # 是否启用保留清理
+      cleanup-ms: 3600000                              # 清理周期（毫秒）
+      license:
+        allowed: apache,mit,bsd,cc-by,openrail     # 放行白名单（matchType）
+        blocked:                                    # 拒绝黑名单（如 cc-by-nc 进入商用租户）
+        block-unknown: false                        # 未声明/未知许可是否直接拒绝（默认仅告警）
+  minio:
+    endpoint: ${MINIO_ENDPOINT:http://localhost:9000}   # 读取模型文件清单/内容（预览）
+    public-endpoint: ${MINIO_PUBLIC_ENDPOINT:}          # 浏览器直读预签名（图像/音视频/PDF）
+    access-key: ${MINIO_ACCESS_KEY:minioadmin}
+    secret-key: ${MINIO_SECRET_KEY:minioadmin}
+    secure: false
+    bucket: ${MINIO_BUCKET:maas-models}

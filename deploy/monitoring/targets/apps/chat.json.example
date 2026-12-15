@@ -1,0 +1,6 @@
+[
+  {
+    "targets": ["chat-service:8094"],
+    "labels": { "app": "chat", "plane": "app" }
+  }
+]

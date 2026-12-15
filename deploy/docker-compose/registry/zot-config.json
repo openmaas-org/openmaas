@@ -1,0 +1,39 @@
+{
+  "storage": {
+    "rootDirectory": "/var/lib/zot"
+  },
+  "http": {
+    "address": "0.0.0.0",
+    "port": "5000",
+    "allowOrigin": "*"
+  },
+  "log": {
+    "level": "info"
+  },
+  "extensions": {
+    "ui": {
+      "enable": true
+    },
+    "sync": {
+      "enable": true,
+      "registries": [
+        {
+          "urls": [
+            "https://docker.io"
+          ],
+          "onDemand": false,
+          "tlsVerify": true,
+          "content": [
+            {
+              "prefix": "**"
+            }
+          ],
+          "pollInterval": "6h"
+        }
+      ]
+    },
+    "search": {
+      "enable": true
+    }
+  }
+}

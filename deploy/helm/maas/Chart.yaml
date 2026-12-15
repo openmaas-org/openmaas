@@ -1,0 +1,12 @@
+apiVersion: v2
+name: maas
+description: AI-MaaS 私有化部署 Helm 骨架（控制面 + 可选运行时 + 内置基础设施）
+type: application
+version: 0.1.4
+appVersion: "0.1.4"
+keywords:
+  - ai
+  - maas
+  - llm
+  - lora
+  - inference

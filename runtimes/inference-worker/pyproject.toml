@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "maas-inference-worker"
+version = "0.1.0"
+description = "MaaS 推理运行时：接收 TASK_ASSIGN(serveSpec)，以 vLLM / transformers+PEFT 加载基模+LoRA，暴露 OpenAI 兼容接口"
+requires-python = ">=3.12"
+license = { text = "Apache-2.0" }
+dependencies = [
+    "pydantic>=2.6",
+    "pydantic-settings>=2.2",
+]
+
+[project.optional-dependencies]
+# vLLM 后端（GPU）
+vllm = ["vllm>=0.6"]
+# transformers+PEFT 后端（CPU/小模型）
+transformers = ["torch>=2.2", "transformers>=4.44", "peft>=0.11", "accelerate>=0.30"]
+test = ["pytest>=8.0"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["inference_worker*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

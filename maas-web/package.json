@@ -1,0 +1,43 @@
+{
+  "name": "maas-web",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "author": "清如许 <solomonxu@163.com>",
+  "license": "Apache-2.0",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "build-only": "vite build",
+    "preview": "vite preview",
+    "typecheck": "vue-tsc --noEmit",
+    "lint:drafts": "node scripts/check-drafts.mjs",
+    "i18n:audit": "node scripts/i18n-audit.mjs",
+    "i18n:debt": "node scripts/i18n-debt.mjs",
+    "i18n:inline": "node scripts/i18n-inline.mjs",
+    "e2e:images": "node scripts/e2e-images-detail.mjs",
+    "e2e:components": "node scripts/e2e-components.mjs",
+    "e2e:spec": "node scripts/e2e-spec-editor.mjs",
+    "e2e:dataset": "node scripts/e2e-dataset-upload.mjs",
+    "e2e:builds": "node scripts/e2e-build-list.mjs",
+    "check:pull-rate": "node scripts/check-pull-rate.mjs",
+    "e2e:playground": "node scripts/e2e-playground.mjs"
+  },
+  "dependencies": {
+    "@phosphor-icons/vue": "^2.2.1",
+    "axios": "^1.7.7",
+    "katex": "^0.16.32",
+    "mermaid": "^12.2.0",
+    "pinia": "^2.2.2",
+    "vue": "^3.4.38",
+    "vue-i18n": "^11.0.0",
+    "vue-router": "^4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.15",
+    "@vitejs/plugin-vue": "^6.0.0",
+    "typescript": "^5.5.4",
+    "vite": "^6.0.0",
+    "vue-tsc": "^2.1.4"
+  }
+}

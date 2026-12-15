@@ -1,0 +1,322 @@
+{{- if .Values.appPlane.speech.enabled -}}
+{{- $root := . -}}
+{{- $app := .Values.appPlane.speech -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "maas.fullname" $root }}-speech-service
+  labels:
+    {{- include "maas.labels" $root | nindent 4 }}
+    app.kubernetes.io/component: speech-service
+    maas.app-plane: speech
+spec:
+  replicas: {{ $app.replicas | default 1 }}
+  selector:
+    matchLabels:
+      {{- include "maas.selectorLabels" (dict "root" $root "component" "speech-service") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "maas.selectorLabels" (dict "root" $root "component" "speech-service") | nindent 8 }}
+        maas.app-plane: speech
+      annotations:
+        checksum/config: {{ include (print $root.Template.BasePath "/configmap.yaml") $root | sha256sum }}
+        checksum/secret: {{ include (print $root.Template.BasePath "/secret.yaml") $root | sha256sum }}
+    spec:
+      {{- with $root.Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $app.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $app.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: speech-service
+          image: {{ include "maas.image" (dict "root" $root "image" $app.image "tag" $root.Values.global.serviceImageTag) }}
+          imagePullPolicy: {{ $root.Values.global.imagePullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ $app.port | default 8093 }}
+          envFrom:
+            - configMapRef:
+                name: {{ include "maas.fullname" $root }}-common
+            - secretRef:
+                name: {{ include "maas.secretName" $root }}
+          env:
+            {{- range $k, $v := $app.env }}
+            - name: {{ $k }}
+              value: {{ tpl (toString $v) $root | quote }}
+            {{- end }}
+          readinessProbe:
+            httpGet:
+              path: {{ $app.healthPath | default "/actuator/health" }}
+              port: http
+            initialDelaySeconds: {{ $app.initialDelaySeconds | default 30 }}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: {{ $app.healthPath | default "/actuator/health" }}
+              port: http
+            initialDelaySeconds: {{ $app.initialDelaySeconds | default 30 }}
+            periodSeconds: 20
+          resources:
+            {{- toYaml ($app.resources | default $root.Values.controlPlane.defaultResources) | nindent 12 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "maas.fullname" $root }}-speech-service
+  labels:
+    {{- include "maas.labels" $root | nindent 4 }}
+    app.kubernetes.io/component: speech-service
+    maas.app-plane: speech
+spec:
+  selector:
+    {{- include "maas.selectorLabels" (dict "root" $root "component" "speech-service") | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ $app.port | default 8093 }}
+      targetPort: http
+
+{{- if $app.asrWorker.enabled }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "maas.fullname" $root }}-speech-asr-worker
+  labels:
+    {{- include "maas.labels" $root | nindent 4 }}
+    app.kubernetes.io/component: speech-asr-worker
+    maas.app-plane: speech
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "maas.selectorLabels" (dict "root" $root "component" "speech-asr-worker") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "maas.selectorLabels" (dict "root" $root "component" "speech-asr-worker") | nindent 8 }}
+        maas.app-plane: speech
+    spec:
+      {{- with $root.Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $app.asrWorker.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $app.asrWorker.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: speech-asr-worker
+          image: {{ include "maas.image" (dict "root" $root "image" $app.asrWorker.image) }}
+          imagePullPolicy: {{ $root.Values.global.imagePullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ $app.asrWorker.port | default 8002 }}
+          envFrom:
+            - configMapRef:
+                name: {{ include "maas.fullname" $root }}-common
+            - secretRef:
+                name: {{ include "maas.secretName" $root }}
+          env:
+            - name: SPEECH_ASR_MODEL_DIR
+              value: /models/sensevoice-small
+            - name: SPEECH_ASR_DEVICE
+              value: "cuda:0"
+            - name: SPEECH_ASR_MAX_AUDIO_SECONDS
+              value: "300"
+            - name: SPEECH_ASR_IDLE_UNLOAD_SECONDS
+              value: {{ $app.asrWorker.idleUnloadSeconds | default 900 | quote }}
+            - name: SPEECH_ASR_WHISPER_ENABLED
+              value: {{ $app.asrWorker.whisperEnabled | default true | quote }}
+            - name: SPEECH_ASR_WHISPER_MODEL
+              value: {{ $app.asrWorker.whisperModel | default "small" | quote }}
+            - name: SPEECH_ASR_WHISPER_DEVICE
+              value: {{ $app.asrWorker.whisperDevice | default "cpu" | quote }}
+            - name: SPEECH_ASR_WHISPER_COMPUTE_TYPE
+              value: {{ $app.asrWorker.whisperComputeType | default "int8" | quote }}
+            - name: SPEECH_ASR_WHISPER_DOWNLOAD_ROOT
+              value: /models/faster-whisper
+            - name: HSA_OVERRIDE_GFX_VERSION
+              value: {{ $root.Values.global.hsaOverrideGfxVersion | default "11.5.1" | quote }}
+            - name: GPU_MAX_HW_QUEUES
+              value: "1"
+            - name: SPEECH_ASR_GPU_LEASE_ENABLED
+              value: "true"
+            - name: SPEECH_ASR_GPU_GOVERNOR_URI
+              value: 'http://{{ include "maas.fullname" $root }}-gateway:8080'
+            - name: SPEECH_ASR_GPU_LEASE_MAX_WAIT_MS
+              value: "300000"
+            - name: SPEECH_ASR_GPU_LEASE_POLL_MS
+              value: "2000"
+            - name: SPEECH_ASR_GPU_LEASE_TTL_S
+              value: "600"
+            - name: SPEECH_ASR_GPU_LEASE_HEARTBEAT_S
+              value: "60"
+            - name: SPEECH_ASR_GPU_BASE_MB
+              value: "512"
+            - name: SPEECH_ASR_GPU_MODEL_MB
+              value: "2048"
+            - name: SPEECH_ASR_GPU_QOS_ENABLED
+              value: "true"
+            - name: SPEECH_ASR_GPU_QOS_URI
+              value: 'http://{{ include "maas.fullname" $root }}-gateway:8080'
+            - name: SPEECH_ASR_GPU_QOS_TTL_S
+              value: "90"
+            - name: SPEECH_ASR_GPU_QOS_HEARTBEAT_S
+              value: "15"
+            - name: SPEECH_ASR_GPU_QOS_PRIORITY
+              value: "10"
+            - name: SPEECH_ASR_GPU_QOS_DEADLINE_MS
+              value: "30000"
+          volumeMounts:
+            - name: asr-model
+              mountPath: /models/sensevoice-small
+              readOnly: true
+            - name: asr-whisper
+              mountPath: /models/faster-whisper
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /healthz/live, port: http }
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          startupProbe:
+            httpGet: { path: /readyz, port: http }
+            failureThreshold: 60
+            periodSeconds: 5
+          resources:
+            {{- toYaml $app.asrWorker.resources | nindent 12 }}
+      volumes:
+        - name: asr-model
+          hostPath:
+            path: {{ $app.asrWorker.modelHostPath | quote }}
+            type: Directory
+        - name: asr-whisper
+          hostPath:
+            path: {{ $app.asrWorker.whisperHostPath | quote }}
+            type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "maas.fullname" $root }}-speech-asr-worker
+  labels:
+    {{- include "maas.labels" $root | nindent 4 }}
+    app.kubernetes.io/component: speech-asr-worker
+spec:
+  selector:
+    {{- include "maas.selectorLabels" (dict "root" $root "component" "speech-asr-worker") | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ $app.asrWorker.port | default 8002 }}
+      targetPort: http
+{{- end }}
+{{- if $app.ttsWorker.enabled }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "maas.fullname" $root }}-speech-tts-worker
+  labels:
+    {{- include "maas.labels" $root | nindent 4 }}
+    app.kubernetes.io/component: speech-tts-worker
+    maas.app-plane: speech
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "maas.selectorLabels" (dict "root" $root "component" "speech-tts-worker") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "maas.selectorLabels" (dict "root" $root "component" "speech-tts-worker") | nindent 8 }}
+        maas.app-plane: speech
+    spec:
+      {{- with $root.Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $app.ttsWorker.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $app.ttsWorker.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: speech-tts-worker
+          image: {{ include "maas.image" (dict "root" $root "image" $app.ttsWorker.image) }}
+          imagePullPolicy: {{ $root.Values.global.imagePullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ $app.ttsWorker.port | default 8003 }}
+          envFrom:
+            - configMapRef:
+                name: {{ include "maas.fullname" $root }}-common
+            - secretRef:
+                name: {{ include "maas.secretName" $root }}
+          env:
+            - name: HF_HOME
+              value: /models/kokoro-cache
+            - name: SPEECH_TTS_CPU_THREADS
+              value: {{ $app.ttsWorker.cpuThreads | default 16 | quote }}
+            - name: SPEECH_TTS_MAX_CHARS
+              value: "200"
+            - name: SPEECH_TTS_IDLE_UNLOAD_SECONDS
+              value: {{ $app.ttsWorker.idleUnloadSeconds | default 900 | quote }}
+            - name: SPEECH_TTS_PIPER_MAX_LOADED_VOICES
+              value: {{ $app.ttsWorker.maxLoadedVoices | default 4 | quote }}
+          volumeMounts:
+            - name: kokoro-cache
+              mountPath: /models/kokoro-cache
+              readOnly: true
+          readinessProbe:
+            httpGet: { path: /readyz, port: http }
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /healthz/live, port: http }
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          startupProbe:
+            httpGet: { path: /readyz, port: http }
+            failureThreshold: 60
+            periodSeconds: 5
+          resources:
+            {{- toYaml $app.ttsWorker.resources | nindent 12 }}
+      volumes:
+        - name: kokoro-cache
+          hostPath:
+            path: {{ $app.ttsWorker.cacheHostPath | quote }}
+            type: Directory
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "maas.fullname" $root }}-speech-tts-worker
+  labels:
+    {{- include "maas.labels" $root | nindent 4 }}
+    app.kubernetes.io/component: speech-tts-worker
+spec:
+  selector:
+    {{- include "maas.selectorLabels" (dict "root" $root "component" "speech-tts-worker") | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ $app.ttsWorker.port | default 8003 }}
+      targetPort: http
+{{- end }}
+{{- end }}

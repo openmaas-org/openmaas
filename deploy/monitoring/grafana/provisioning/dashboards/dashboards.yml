@@ -1,0 +1,9 @@
+apiVersion: 1
+providers:
+  - name: maas
+    orgId: 1
+    folder: "AI-MaaS"
+    type: file
+    disableDeletion: false
+    options:
+      path: /var/lib/grafana/dashboards

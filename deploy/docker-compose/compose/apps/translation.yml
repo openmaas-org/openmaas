@@ -1,0 +1,181 @@
+# =============================================================
+# App Plane：translation-service（默认不启动）
+#
+# 启用：
+#   docker compose --profile translation up -d
+#   bash deploy/scripts/apps.sh enable translation
+#
+# 模型卷目录需包含 manifest.json 与 Argos 包数据。
+# 目录约定：
+#   TRANSLATION_MODEL_DIR/manifest.json
+#   TRANSLATION_MODEL_DIR/.local/share/argos-translate/packages/
+# =============================================================
+
+services:
+  translation-service:
+    profiles: ["translation"]
+    build:
+      context: ../../../..
+      dockerfile: runtimes/translation-service/Dockerfile
+    image: ${TRANSLATION_SERVICE_IMAGE:-registry.example.com:15000/maas/translation-service:0.1.15@sha256:6a7766459786e24e6563cc2ae76483e1c42768a55888723c375f6f6b0c3ffe52}
+    container_name: maas-translation-service
+    environment:
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}
+      MAAS_TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}
+      HOME: /models/translation
+      ARGOS_CHUNK_TYPE: MINISBD
+      TRANSLATION_PORT: "8010"
+      TRANSLATION_MANIFEST_PATH: /models/translation/manifest.json
+      TRANSLATION_HOT_PAIRS: ${TRANSLATION_HOT_PAIRS:-en->zh-CN,zh-CN->en}
+      TRANSLATION_DEFAULT_MODE: ${TRANSLATION_DEFAULT_MODE:-auto}
+      TRANSLATION_HOT_MODES: ${TRANSLATION_HOT_MODES:-standard}
+      TRANSLATION_MAX_CHARS: "5000"
+      TRANSLATION_MAX_SENTENCES: "200"
+      TRANSLATION_MAX_SENTENCE_CHARS: "500"
+      TRANSLATION_OPUS_THREADS: "4"
+      TRANSLATION_OPUS_BEAMS: "1"
+      TRANSLATION_LLM_BASE_URL: ${TRANSLATION_LLM_BASE_URL:-http://translation-llm-worker:8000/v1}
+      TRANSLATION_LLM_API_KEY: ${TRANSLATION_LLM_API_KEY:-}
+      TRANSLATION_LLM_TIMEOUT_SECONDS: ${TRANSLATION_LLM_TIMEOUT_SECONDS:-180}
+      TRANSLATION_REDIS_URL: ${TRANSLATION_REDIS_URL:-redis://redis:6379/0}
+      TRANSLATION_JOB_TTL_SECONDS: ${TRANSLATION_JOB_TTL_SECONDS:-86400}
+      TRANSLATION_JOB_GPU_DEADLINE_SECONDS: ${TRANSLATION_JOB_GPU_DEADLINE_SECONDS:-30}
+      TRANSLATION_JOB_CPU_FALLBACK_ENABLED: ${TRANSLATION_JOB_CPU_FALLBACK_ENABLED:-true}
+      TRANSLATION_QUEUE_TIMEOUT_SECONDS: ${TRANSLATION_QUEUE_TIMEOUT_SECONDS:-60}
+      TRANSLATION_MAX_CONCURRENT_REQUESTS: ${TRANSLATION_MAX_CONCURRENT_REQUESTS:-4}
+      TRANSLATION_GLOSSARY_PATH: ${TRANSLATION_GLOSSARY_PATH:-/models/translation/glossary.json}
+      TRANSLATION_FEEDBACK_PATH: ${TRANSLATION_FEEDBACK_PATH:-/models/translation/feedback.jsonl}
+      TRANSLATION_WORKER_URL: ${TRANSLATION_WORKER_URL:-http://translation-worker:8010}
+      TRANSLATION_WORKER_TIMEOUT_SECONDS: ${TRANSLATION_WORKER_TIMEOUT_SECONDS:-120}
+      TRANSLATION_REQUIRE_COMMERCIAL: ${TRANSLATION_REQUIRE_COMMERCIAL:-false}
+      TRANSLATION_ALLOW_DEGRADED: ${TRANSLATION_ALLOW_DEGRADED:-true}
+      NO_PROXY: "*"
+    volumes:
+      - ${TRANSLATION_MODEL_DIR:-../docker_data/translation}:/models/translation
+    mem_limit: 6g
+    memswap_limit: 6g
+    cpus: 4.0
+    logging:
+      driver: json-file
+      options:
+        max-size: "100m"
+        max-file: "5"
+    expose:
+      - "8010"
+    depends_on:
+      translation-worker:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/healthz/live', timeout=2)"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+
+  translation-worker:
+    profiles: ["translation"]
+    build:
+      context: ../../../..
+      dockerfile: runtimes/translation-service/Dockerfile
+    image: registry.example.com:15000/maas/translation-service:0.1.15@sha256:6a7766459786e24e6563cc2ae76483e1c42768a55888723c375f6f6b0c3ffe52
+    container_name: maas-translation-worker
+    command: ["python", "-m", "translation_service.worker"]
+    environment:
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}
+      MAAS_TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}
+      HOME: /models/translation
+      ARGOS_CHUNK_TYPE: MINISBD
+      TRANSLATION_WORKER_PORT: "8010"
+      TRANSLATION_OPUS_THREADS: "4"
+      TRANSLATION_OPUS_BEAMS: "1"
+      NO_PROXY: "*"
+    volumes:
+      - ${TRANSLATION_MODEL_DIR:-../docker_data/translation}:/models/translation
+    mem_limit: 6g
+    memswap_limit: 6g
+    cpus: 4.0
+    logging:
+      driver: json-file
+      options:
+        max-size: "100m"
+        max-file: "5"
+    expose:
+      - "8010"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/healthz/live', timeout=2)"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+
+  translation-llm-worker:
+    profiles: ["translation"]
+    build:
+      context: ../../../..
+      dockerfile: runtimes/translation-llm-worker/Dockerfile
+      args:
+        BASE_IMAGE: ${TRANSLATION_LLM_BASE_IMAGE:-registry.example.com:15000/maas/model-inference-worker:vllm-0.2.15}
+    image: ${TRANSLATION_LLM_IMAGE:-maas/translation-llm-worker:dev}
+    container_name: maas-translation-llm-worker
+    labels:
+      maas.managed: "true"
+      maas.builtin: "true"
+      maas.role: "translation-llm-worker"
+      maas.component_id: "platform:translation-llm-worker"
+    environment:
+      TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}
+      TRANSLATION_LLM_WORKER_PORT: "8000"
+      TRANSLATION_LLM_CACHE_DIR: /data/models
+      TRANSLATION_LLM_TELEMETRY_ENABLED: ${TRANSLATION_LLM_TELEMETRY_ENABLED:-true}
+      TRANSLATION_LLM_STATS_INTERVAL_S: ${TRANSLATION_LLM_STATS_INTERVAL_S:-60}
+      TRANSLATION_LLM_CACHE_MAX_BYTES: ${TRANSLATION_LLM_CACHE_MAX_BYTES:-214748364800}
+      TRANSLATION_LLM_CACHE_BASE_TTL_DAYS: ${TRANSLATION_LLM_CACHE_BASE_TTL_DAYS:-30}
+      TRANSLATION_LLM_CACHE_ADAPTER_TTL_DAYS: ${TRANSLATION_LLM_CACHE_ADAPTER_TTL_DAYS:-7}
+      TRANSLATION_LLM_CACHE_HIGH_WATERMARK: ${TRANSLATION_LLM_CACHE_HIGH_WATERMARK:-85}
+      TRANSLATION_LLM_CACHE_LOW_WATERMARK: ${TRANSLATION_LLM_CACHE_LOW_WATERMARK:-75}
+      TRANSLATION_LLM_CACHE_GC_INTERVAL_S: ${TRANSLATION_LLM_CACHE_GC_INTERVAL_S:-21600}
+      TRANSLATION_LLM_CACHE_GC_ENABLED: ${TRANSLATION_LLM_CACHE_GC_ENABLED:-true}
+      TRANSLATION_LLM_MAX_LOADED_MODELS: ${TRANSLATION_LLM_MAX_LOADED_MODELS:-2}
+      TRANSLATION_LLM_1_8B_VRAM_BUDGET_MIB: ${TRANSLATION_LLM_1_8B_VRAM_BUDGET_MIB:-12288}
+      TRANSLATION_LLM_1_8B_IDLE_TTL_S: ${TRANSLATION_LLM_1_8B_IDLE_TTL_S:-300}
+      TRANSLATION_LLM_7B_VRAM_BUDGET_MIB: ${TRANSLATION_LLM_7B_VRAM_BUDGET_MIB:-24576}
+      TRANSLATION_LLM_7B_IDLE_TTL_S: ${TRANSLATION_LLM_7B_IDLE_TTL_S:-120}
+      TRANSLATION_LLM_GPU_LEASE_ENABLED: ${TRANSLATION_LLM_GPU_LEASE_ENABLED:-true}
+      GPU_LEASE_HTTP_TIMEOUT_S: ${GPU_LEASE_HTTP_TIMEOUT_S:-60}
+      TRANSLATION_LLM_GPU_GOVERNOR_URI: ${TRANSLATION_LLM_GPU_GOVERNOR_URI:-http://maas-gateway:8080}
+      TRANSLATION_LLM_GPU_LEASE_MAX_WAIT_MS: ${TRANSLATION_LLM_GPU_LEASE_MAX_WAIT_MS:-300000}
+      TRANSLATION_LLM_GPU_LEASE_POLL_MS: ${TRANSLATION_LLM_GPU_LEASE_POLL_MS:-2000}
+      TRANSLATION_LLM_GPU_LEASE_TTL_S: ${TRANSLATION_LLM_GPU_LEASE_TTL_S:-600}
+      TRANSLATION_LLM_GPU_LEASE_HEARTBEAT_S: ${TRANSLATION_LLM_GPU_LEASE_HEARTBEAT_S:-60}
+      TRANSLATION_LLM_QOS_ENABLED: ${TRANSLATION_LLM_QOS_ENABLED:-true}
+      TRANSLATION_LLM_QOS_URI: ${TRANSLATION_LLM_QOS_URI:-http://maas-gateway:8080}
+      TRANSLATION_LLM_QOS_TTL_S: ${TRANSLATION_LLM_QOS_TTL_S:-90}
+      TRANSLATION_LLM_QOS_HEARTBEAT_S: ${TRANSLATION_LLM_QOS_HEARTBEAT_S:-15}
+      MAAS_INTERNAL_TOKEN: ${MAAS_INTERNAL_TOKEN:-}
+      MAAS_MINIO_ENDPOINT: ${MANAGEMENT_HOST:-${MAAS_HOST_IP:-minio}}:${MANAGEMENT_S3_PORT:-19000}
+      MAAS_MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
+      MAAS_MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
+      MAAS_MINIO_SECURE: "false"
+      MAAS_TENANT_ID: "0"
+      NO_PROXY: "*"
+    volumes:
+      - maas-model-cache:/data/models
+    mem_limit: 12g
+    memswap_limit: 12g
+    cpus: 4.0
+    logging:
+      driver: json-file
+      options:
+        max-size: "100m"
+        max-file: "5"
+    expose:
+      - "8000"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz/live', timeout=2)"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 60s

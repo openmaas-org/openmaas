@@ -1,0 +1,23 @@
+# AI-MaaS Code Owners
+# 每个文件的默认审查者
+
+# 全局默认所有者
+* @solomonxu
+
+# 前端模块
+maas-web/ @solomonxu
+
+# 后端 Java 服务与网关
+maas-gateway/ @solomonxu
+maas-services/ @solomonxu
+maas-common/ @solomonxu
+
+# Python 运行时
+runtimes/ @solomonxu
+
+# 部署配置
+deploy/ @solomonxu
+
+# 文档
+docs/ @solomonxu
+README.md @solomonxu

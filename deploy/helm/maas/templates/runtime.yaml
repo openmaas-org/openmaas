@@ -1,0 +1,97 @@
+{{- if .Values.runtime.enabled }}
+{{- $root := . -}}
+{{- range $name, $svc := .Values.runtime.workloads }}
+{{- if $svc.enabled }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "maas.fullname" $root }}-{{ $name }}
+  labels:
+    {{- include "maas.labels" $root | nindent 4 }}
+    app.kubernetes.io/component: {{ $name }}
+spec:
+  replicas: {{ $svc.replicas | default 1 }}
+  selector:
+    matchLabels:
+      {{- include "maas.selectorLabels" (dict "root" $root "component" $name) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "maas.selectorLabels" (dict "root" $root "component" $name) | nindent 8 }}
+    spec:
+      {{- with $root.Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $svc.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $svc.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: {{ $name }}
+          image: {{ include "maas.image" (dict "root" $root "image" $svc.image) }}
+          imagePullPolicy: {{ $root.Values.global.imagePullPolicy }}
+          {{- if $svc.port }}
+          ports:
+            - name: health
+              containerPort: {{ $svc.port }}
+          {{- end }}
+          envFrom:
+            - configMapRef:
+                name: {{ include "maas.fullname" $root }}-common
+            - secretRef:
+                name: {{ include "maas.secretName" $root }}
+          env:
+            {{- range $k, $v := $svc.env }}
+            - name: {{ $k }}
+              value: {{ tpl (toString $v) $root | quote }}
+            {{- end }}
+          {{- with $svc.extraVolumeMounts }}
+          volumeMounts:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- if $svc.port }}
+          readinessProbe:
+            httpGet:
+              path: {{ $svc.healthPath | default "/healthz/live" }}
+              port: health
+            initialDelaySeconds: {{ $svc.initialDelaySeconds | default 20 }}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: {{ $svc.healthPath | default "/healthz/live" }}
+              port: health
+            initialDelaySeconds: {{ $svc.initialDelaySeconds | default 20 }}
+            periodSeconds: 20
+          {{- end }}
+          resources:
+            {{- toYaml ($svc.resources | default $root.Values.runtime.defaultResources) | nindent 12 }}
+      {{- with $svc.extraVolumes }}
+      volumes:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- if and $svc.service $svc.service.enabled }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "maas.fullname" $root }}-{{ $name }}
+  labels:
+    {{- include "maas.labels" $root | nindent 4 }}
+    app.kubernetes.io/component: {{ $name }}
+spec:
+  selector:
+    {{- include "maas.selectorLabels" (dict "root" $root "component" $name) | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ $svc.service.port | default $svc.port }}
+      targetPort: health
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

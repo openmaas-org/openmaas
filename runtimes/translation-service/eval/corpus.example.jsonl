@@ -1,0 +1,5 @@
+{"id":"example-1","sourceLang":"en","targetLang":"zh-CN","mode":"fast","source":"Try Jianshe Road for local snacks.","reference":"试试建设路，尝尝本地小吃。","risk":"low"}
+{"id":"example-2","sourceLang":"zh-CN","targetLang":"en","mode":"fast","source":"玉林片区更生活化。","reference":"The Yulin area has a more residential feel.","risk":"low"}
+{"id":"example-3","sourceLang":"en","targetLang":"zh-CN","mode":"standard","source":"How are you today?","reference":"你今天怎么样？","risk":"low"}
+{"id":"example-4","sourceLang":"zh-CN","targetLang":"en","mode":"high","source":"建设路晚上很热闹。","reference":"Jianshe Road is lively in the evening.","risk":"low"}
+{"id":"example-5","sourceLang":"en","targetLang":"fr","mode":"standard","source":"Hello, how are you?","reference":"Bonjour, comment allez-vous ?","risk":"low"}

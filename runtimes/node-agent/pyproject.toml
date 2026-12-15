@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "maas-node-agent"
+version = "0.4.35"
+description = "MaaS 节点代理：环境采集 + GPU 监控 + Docker 组件生命周期 + 日志（M3）"
+requires-python = ">=3.12"
+license = { text = "Apache-2.0" }
+dependencies = [
+    "pydantic>=2.6",
+    "pydantic-settings>=2.2",
+    "docker>=7.0",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8.0"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["node_agent*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

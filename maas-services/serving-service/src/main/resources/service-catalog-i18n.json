@@ -1,0 +1,92 @@
+{
+  "zh-CN": {
+    "title": "图像生成",
+    "desc": "文生图异步任务 · 最大边长 {0}px",
+    "unavailable": "图像生成队列暂不可用"
+  },
+  "zh-TW": {
+    "title": "图像生成",
+    "desc": "文生圖非同步任務 · 最大邊長 {0}px",
+    "unavailable": "影象生成佇列暫不可用"
+  },
+  "en-US": {
+    "title": "Image Generation",
+    "desc": "Async text-to-image · max edge {0}px",
+    "unavailable": "Image generation queue is unavailable"
+  },
+  "fr-FR": {
+    "title": "Génération d'images",
+    "desc": "Texte-vers-image asynchrone · bord max {0}px",
+    "unavailable": "La file de génération d’images est indisponible"
+  },
+  "ja-JP": {
+    "title": "画像生成",
+    "desc": "非同期テキスト画像生成 · 最大辺 {0}px",
+    "unavailable": "画像生成キューは利用できません"
+  },
+  "ko-KR": {
+    "title": "이미지 생성",
+    "desc": "비동기 텍스트-이미지 · 최대 변 {0}px",
+    "unavailable": "이미지 생성 대기열을 사용할 수 없습니다"
+  },
+  "es-ES": {
+    "title": "Generación de imágenes",
+    "desc": "Texto a imagen asíncrono · borde máx. {0}px",
+    "unavailable": "La cola de generación de imágenes no está disponible"
+  },
+  "de-DE": {
+    "title": "Bildgenerierung",
+    "desc": "Asynchrone Text-zu-Bild · max. Kante {0}px",
+    "unavailable": "Bildgenerierungswarteschlange ist nicht verfügbar"
+  },
+  "it-IT": {
+    "title": "Generazione immagini",
+    "desc": "Generazione testo-immagine asincrona · bordo max {0}px",
+    "unavailable": "La coda di generazione immagini non è disponibile"
+  },
+  "pt-BR": {
+    "title": "Geração de imagem",
+    "desc": "Texto para imagem assíncrono · borda máxima {0}px",
+    "unavailable": "A fila de geração de imagens não está disponível"
+  },
+  "nl-NL": {
+    "title": "Afbeeldingsgeneratie",
+    "desc": "Async tekst-naar-afbeelding · max rand {0}px",
+    "unavailable": "Wachtrij voor afbeeldingsgeneratie is niet beschikbaar"
+  },
+  "pl-PL": {
+    "title": "Generowanie obrazów",
+    "desc": "Asynchroniczne generowanie obrazu z tekstu · maks. krawędź {0}px",
+    "unavailable": "Kolejka generowania obrazów jest niedostępna"
+  },
+  "ru-RU": {
+    "title": "Генерация изображений",
+    "desc": "Асинхронное преобразование текста в изображение · макс. сторона {0}px",
+    "unavailable": "Очередь генерации изображений недоступна"
+  },
+  "tr-TR": {
+    "title": "Görsel Üretimi",
+    "desc": "Async metinden görsele · maks. kenar {0}px",
+    "unavailable": "Görsel oluşturma kuyruğu kullanılamıyor"
+  },
+  "vi-VN": {
+    "title": "Tạo hình ảnh",
+    "desc": "Văn bản sang hình ảnh không đồng bộ · cạnh tối đa {0}px",
+    "unavailable": "Hàng đợi tạo hình ảnh không khả dụng"
+  },
+  "th-TH": {
+    "title": "การสร้างภาพ",
+    "desc": "ข้อความสร้างภาพแบบอะซิงโครนัส · ขอบสูงสุด {0}px",
+    "unavailable": "คิวการสร้างภาพไม่พร้อมใช้งาน"
+  },
+  "id-ID": {
+    "title": "Pembuatan Gambar",
+    "desc": "Teks-ke-gambar asinkron · tepi maks {0}px",
+    "unavailable": "Antrean pembuatan gambar tidak tersedia"
+  },
+  "ar-SA": {
+    "title": "توليد الصور",
+    "desc": "نص إلى صورة غير متزامن · الحد الأقصى للحافة {0}px",
+    "unavailable": "قائمة انتظار توليد الصور غير متاحة"
+  }
+}

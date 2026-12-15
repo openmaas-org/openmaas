@@ -1,0 +1,84 @@
+{{- if .Values.infra.minio.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "maas.fullname" . }}-minio
+  labels:
+    {{- include "maas.labels" . | nindent 4 }}
+spec:
+  clusterIP: None
+  selector:
+    {{- include "maas.selectorLabels" (dict "root" . "component" "minio") | nindent 4 }}
+  ports:
+    - name: s3
+      port: 9000
+      targetPort: s3
+    - name: console
+      port: 9001
+      targetPort: console
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "maas.fullname" . }}-minio
+  labels:
+    {{- include "maas.labels" . | nindent 4 }}
+spec:
+  serviceName: {{ include "maas.fullname" . }}-minio
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "maas.selectorLabels" (dict "root" . "component" "minio") | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "maas.selectorLabels" (dict "root" . "component" "minio") | nindent 8 }}
+    spec:
+      containers:
+        - name: minio
+          image: {{ .Values.infra.minio.image | quote }}
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          args: ["server", "/data", "--console-address", ":9001"]
+          ports:
+            - name: s3
+              containerPort: 9000
+            - name: console
+              containerPort: 9001
+          env:
+            - name: MINIO_ROOT_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "maas.secretName" . }}
+                  key: MINIO_ACCESS_KEY
+            - name: MINIO_ROOT_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "maas.secretName" . }}
+                  key: MINIO_SECRET_KEY
+            - name: MINIO_API_CORS_ALLOW_ORIGIN
+              value: "*"
+            - name: TZ
+              value: {{ .Values.global.timezone | quote }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          readinessProbe:
+            httpGet:
+              path: /minio/health/live
+              port: s3
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          resources:
+            {{- toYaml .Values.infra.minio.resources | nindent 12 }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        {{- if .Values.global.storageClass }}
+        storageClassName: {{ .Values.global.storageClass | quote }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.infra.minio.storage | quote }}
+{{- end }}

@@ -1,0 +1,49 @@
+# model-trainer Jetson（L4T）运行时镜像 —— 草案（未发布/未实测）
+# 上下文：仓库根目录；仅用于 Jetson（arm64 + L4T）原生构建，禁止 x86_64/qemu 交叉。
+#
+# 关键约束：
+#   - 版本必须匹配设备已刷 L4T/JetPack；默认 r35.2.1（JetPack 5.1.x，Python 3.8）。
+#   - 上游 l4t-pytorch 自带 Jetson 版 torch（勿再安装 torch）。
+#   - 本仓运行时包 requires-python >=3.12，与 L4T Python 冲突 → Jetson 例外：
+#     安装时使用 --ignore-requires-python（见 docs/plan/platform/jetson-python-baseline.md）。
+#   - 框架版本需与 Python 3.8 兼容（下方已 pin）。
+ARG BASE_IMAGE=nvcr.io/nvidia/l4t-pytorch:r35.2.1-pth2.0-py3
+FROM ${BASE_IMAGE}
+
+ENV PYTHONUNBUFFERED=1 \
+    PIP_INDEX_URL=https://pypi.org/simple \
+    MAAS_JETSON=1 \
+    L4T_VERSION=r35.2.1
+
+# Python 3.8（L4T r35）：升级 pip 并安装 py3.8 兼容的框架栈（torch 由底座提供）
+RUN python3 -m pip install --no-cache-dir "pip<24.1" setuptools wheel \
+ && python3 -m pip install --no-cache-dir --only-binary=:all: \
+      "transformers==4.35.2" \
+      "huggingface-hub==0.20.3" \
+      "accelerate==0.24.1" \
+      "peft==0.6.2" \
+      "datasets==2.14.6" \
+      "safetensors==0.4.5" \
+      "trl==0.7.11" \
+      "pydantic==2.9.2" \
+      "pydantic-settings==2.2.1" \
+      "structlog==24.1.0" \
+      "prometheus-client==0.20.0" \
+      "websockets==12.0" \
+      "typing-extensions==4.12.2" \
+      "fsspec==2023.10.0" \
+      "httpx>=0.24" \
+      "minio>=7.2"
+
+WORKDIR /app
+COPY runtimes/common /app/runtimes/common
+RUN ln -sf "$(command -v python3)" /usr/local/bin/python
+RUN python3 -m pip install --no-cache-dir --no-deps --ignore-requires-python --force-reinstall /app/runtimes/common
+
+COPY runtimes/model-trainer /app/runtimes/model-trainer
+RUN ln -sf "$(command -v python3)" /usr/local/bin/python
+RUN python3 -m pip install --no-cache-dir --no-deps --ignore-requires-python /app/runtimes/model-trainer
+RUN python -c "import model_trainer, torch; print('torch', torch.__version__)"   # 构建期自检（缺依赖快速失败）
+
+WORKDIR /app/runtimes/model-trainer
+CMD ["python", "-m", "model_trainer.job"]

@@ -1,0 +1,68 @@
+# 镜像模块 Prometheus 抓取配置（image-service 自导出文本指标）
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+scrape_configs:
+  - job_name: image-service
+    metrics_path: /internal/images/metrics
+    static_configs:
+      - targets: ["image-service:8092"]
+
+  - job_name: node-service
+    metrics_path: /internal/nodes/metrics
+    static_configs:
+      - targets: ["node-service:8091"]
+
+  - job_name: training-service
+    metrics_path: /internal/training-jobs/metrics
+    static_configs:
+      - targets: ["training-service:8083"]
+  - job_name: maas-java
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets:
+          - "maas-gateway:8080"
+          - "admin-service:8090"
+          - "artifact-service:8084"
+          - "assistant-service:8089"
+          - "compress-service:8087"
+          - "dataset-service:8082"
+          - "eval-service:8086"
+          - "file-service:8094"
+          - "image-service:8092"
+          - "model-service:8081"
+          - "node-service:8091"
+          - "scheduler-service:8088"
+          - "serving-service:8085"
+          - "training-service:8083"
+          - "pipeline-service:8095"
+
+  # App Plane 自定义抓取目标；apps.sh enable/disable 管理文件是否存在
+  - job_name: speech-app
+    metrics_path: /actuator/prometheus
+    file_sd_configs:
+      - files: ["/etc/prometheus/targets/apps/*.json"]
+
+  - job_name: translation-service
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["translation-service:8010"]
+
+  - job_name: translation-1.8b
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["maas-model-inference-worker:8001"]
+
+  - job_name: cadvisor
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["cadvisor:8080"]

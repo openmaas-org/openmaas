@@ -1,0 +1,56 @@
+/**
+ * 深色主题变量覆盖 —— 对照规划文档 §5.1 配色（深色列）
+ *
+ * 由 <html data-theme="dark"> 激活；仅覆盖随主题变化的令牌。
+ */
+
+[data-theme='dark'] {
+  /* 配色 */
+  --color-primary: #3b82f6;
+  --color-primary-hover: #60a5fa;
+  --color-primary-active: #93c5fd;
+  --color-primary-soft: rgba(59, 130, 246, 0.18);
+  --color-success: #22c55e;
+  --color-success-soft: rgba(34, 197, 94, 0.18);
+  --color-warning: #f59e0b;
+  --color-warning-soft: rgba(245, 158, 11, 0.18);
+  --color-danger: #ef4444;
+  --color-danger-soft: rgba(239, 68, 68, 0.18);
+  --color-info: #06b6d4;
+  --color-info-soft: rgba(6, 182, 212, 0.18);
+  --color-neutral: #9ca3af;
+  --chart-loss: #fb923c;
+  --chart-lr: #60a5fa;
+  --chart-grad: #a78bfa;
+  --color-neutral-soft: rgba(156, 163, 175, 0.18);
+  --color-accent: #a78bfa;
+  --color-accent-soft: rgba(167, 139, 250, 0.18);
+  --color-text-inverse: #0f172a;
+
+  /* 文本 */
+  --text-primary: #f9fafb;
+  --text-secondary: #d1d5db;
+  --text-tertiary: #9ca3af;
+
+  /* 背景 */
+  --bg-page: #0f172a;
+  --bg-surface: #111827;
+  --bg-elevated: #1f2937;
+  --bg-hover: #1f2937;
+  --bg-muted: #0d1526;
+  --bg-header: #172033;
+  --bg-row-hover: #1e2a40;
+  --bg-row-selected: rgba(37, 99, 235, 0.22);
+  --bg-skeleton: #1f2937;
+  --overlay: rgba(0, 0, 0, 0.6);
+
+  /* 边框/焦点 */
+  --border: #1f2937;
+  --border-strong: #374151;
+  --focus-ring: rgba(96, 165, 250, 0.45);
+
+  /* 阴影（深色更柔和） */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.42);
+}

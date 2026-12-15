@@ -1,0 +1,8 @@
+[Unit]
+Description=MaaS online runtime slice
+Before=slices.target
+
+[Slice]
+CPUWeight=800
+MemoryMin=4G
+IOWeight=400

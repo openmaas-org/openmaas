@@ -1,0 +1,89 @@
+# dataset-service 配置（M0）
+server:
+  port: 8082                      # 服务端口；经网关统一入口访问
+
+spring:
+  application:
+    name: dataset-service
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+  cloud:
+    nacos:
+      discovery:
+        enabled: ${NACOS_ENABLED:false}       # 服务发现（默认关闭；部署开启）
+        server-addr: ${NACOS_ADDR:localhost:8848}
+  datasource:
+    # 本服务独立库（database-per-service）；stringtype=unspecified 允许 String 写入 jsonb
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/maas?currentSchema=dataset&stringtype=unspecified}
+    username: ${DB_USER:maas}     # 数据库账号
+    password: ${DB_PASSWORD:maas} # 数据库密码
+    driver-class-name: org.postgresql.Driver
+  flyway:
+    enabled: true                 # 启动时执行迁移
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+    schemas: dataset
+    default-schema: dataset
+    create-schemas: true
+  jackson:
+    time-zone: ${MAAS_TZ:Asia/Shanghai}
+    default-property-inclusion: non_null
+  servlet:
+    multipart:
+      max-file-size: 2GB          # 单文件上限；数据集通常较大
+      max-request-size: 2GB
+
+mybatis-plus:
+  global-config:
+    banner: false
+    db-config:
+      id-type: assign_id
+      logic-delete-field: deleted
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+  configuration:
+    map-underscore-to-camel-case: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+# 端到端调试日志（数据集注册/上传/校验链路）
+# 日志：默认 INFO（排障用 LOGGING_LEVEL_COM_MAAS=DEBUG）
+logging:
+  level:
+    com.maas: INFO
+
+maas:
+  events:
+    channel: ${MAAS_EVENTS_CHANNEL:maas:events}
+  hf:
+    endpoint: ${HF_ENDPOINT:https://hf-mirror.com}        # HF 镜像（导入体积估算代理）
+  minio:
+    endpoint: ${MINIO_ENDPOINT:http://localhost:9000}      # MinIO 地址
+    access-key: ${MINIO_ACCESS_KEY:minioadmin}             # AK
+    secret-key: ${MINIO_SECRET_KEY:minioadmin}             # SK
+    secure: false                                          # http
+    bucket: ${MINIO_BUCKET_DATASET:maas-datasets}          # 数据集对象桶
+    public-endpoint: ${MINIO_PUBLIC_ENDPOINT:}             # 浏览器直传预签名用对外地址
+  storage:
+    dataset-prefix: datasets             # 对象键前缀；完整形如 datasets/tenant-0/{id}/v1/xxx.jsonl
+  upload:
+    part-size: 16777216                  # 浏览器分片大小（16MiB）
+    single-threshold: 16777216           # 小于该值走整对象直传
+    presign-expiry-seconds: 3600         # 预签名有效期（秒）
+  import:
+    default-timeout-seconds: 86400       # 导入任务默认超时（秒）
+    default-secret-ref: hf-token         # 默认 HF Token 的 Secret 引用名（不下发明文）
+  runtime:
+    auth-token: ${MAAS_BOOTSTRAP_TOKEN:dev-bootstrap-token}  # dataset-importer 连接鉴权静态 token
+    heartbeat-timeout-seconds: 90
+    heartbeat-interval-seconds: 30
+    auth-timeout-seconds: 10

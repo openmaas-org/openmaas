@@ -1,0 +1,36 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "maas.fullname" . }}-common
+  labels:
+    {{- include "maas.labels" . | nindent 4 }}
+data:
+  TZ: {{ .Values.global.timezone | quote }}
+  MAAS_TZ: {{ .Values.global.timezone | quote }}
+  SPRING_PROFILES_ACTIVE: {{ .Values.global.springProfilesActive | quote }}
+  NACOS_ENABLED: "true"
+  NACOS_ADDR: {{ printf "%s:8848" (include "maas.nacosHost" .) | quote }}
+  NACOS_NAMESPACE: {{ .Values.global.nacosNamespace | quote }}
+  NACOS_GROUP: {{ .Values.global.nacosGroup | quote }}
+  REDIS_HOST: {{ include "maas.redisHost" . | quote }}
+  REDIS_PORT: "6379"
+  DB_USER: {{ .Values.global.dbUser | quote }}
+  MINIO_ENDPOINT: {{ printf "http://%s:9000" (include "maas.minioHost" .) | quote }}
+  MINIO_PUBLIC_ENDPOINT: {{ .Values.global.minioPublicEndpoint | quote }}
+  MAAS_HOST_IP: {{ .Values.global.hostIp | quote }}
+  MAAS_PUBLIC_HOST: {{ .Values.global.publicHost | quote }}
+  MAAS_REGISTRY_HOST: {{ .Values.global.registryHost | quote }}
+  LOGGING_LEVEL_COM_MAAS: {{ .Values.global.logLevel | quote }}
+  # Java 服务统一基线：低初始堆 + G1 周期回收；堆上限随容器 resources.limits.memory
+  # 1G/2G 服务用 50%，3G/4G/5G 重服务在 values.yaml 覆盖为 60%
+  JAVA_TOOL_OPTIONS: "-XX:InitialRAMPercentage=5 -XX:MaxRAMPercentage=50 -XX:MaxHeapFreeRatio=40 -XX:MinHeapFreeRatio=10 -XX:+UseG1GC -XX:MaxGCPauseMillis=200 -XX:G1PeriodicGCInterval=300000 -XX:+G1PeriodicGCInvokesConcurrent -XX:+ExitOnOutOfMemoryError"
+  # 集群内暴露 JVM/Hikari Prometheus 指标
+  MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: "health,info,prometheus"
+  # Hikari 连接预算：全局 6/2；image-service 单独覆盖为 8
+  SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "6"
+  SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: "2"
+  SPRING_DATASOURCE_HIKARI_CONNECTION_TIMEOUT: "10000"
+  SPRING_DATASOURCE_HIKARI_VALIDATION_TIMEOUT: "3000"
+  SPRING_DATASOURCE_HIKARI_IDLE_TIMEOUT: "600000"
+  SPRING_DATASOURCE_HIKARI_MAX_LIFETIME: "1200000"
+  SPRING_DATASOURCE_HIKARI_KEEPALIVE_TIME: "300000"

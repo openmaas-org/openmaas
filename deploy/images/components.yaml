@@ -1,0 +1,194 @@
+# 组件镜像目录（node-service 部署对话框单一事实源）
+# 字段：
+#   role         组件角色（与 preset/运行时类型对应）
+#   repository   本地仓库中的镜像路径（不含 registry 主机，部署时拼 <registry>/<repository>）
+#   defaultTag   默认版本（无 registry 或查询失败时使用）
+#   nameZh       中文名
+#   nameEn       英文名
+#   alias        实例名简写（自动实例名用）
+#   description  说明
+#   required     是否内置必装（true=节点缺该角色时自动补部署）
+version: "2026.10"
+groups:
+  - code: image
+    nameZh: 镜像与构建
+    nameEn: Image & Build
+    order: 10
+  - code: model-asset
+    nameZh: 模型资产
+    nameEn: Model Assets
+    order: 20
+  - code: model-runtime
+    nameZh: 模型运行
+    nameEn: Model Runtime
+    order: 30
+  - code: dataset
+    nameZh: 数据管线
+    nameEn: Data Pipeline
+    order: 40
+  - code: security
+    nameZh: 安全与治理
+    nameEn: Security & Governance
+    order: 50
+components:
+  - role: buildkit
+    group: image
+    order: 10
+    repository: maas/buildkit
+    defaultTag: "0.2.15"
+    required: true
+    nameZh: 镜像构建引擎（BuildKit）
+    nameEn: BuildKit Daemon
+    alias: buildkit
+    description: 多架构构建引擎（privileged；与 image-builder 成对、unix socket）
+  - role: image-builder
+    group: image
+    order: 20
+    repository: maas/image-builder
+    defaultTag: "0.2.15"
+    nameZh: 镜像构建器
+    nameEn: Image Builder
+    alias: builder
+    description: 构建/推送镜像并做内容扫描与签名
+    required: true
+  - role: image-scanner
+    group: image
+    order: 30
+    repository: maas/image-scanner
+    defaultTag: "0.2.4-sec"
+    required: true
+    nameZh: 镜像扫描器
+    nameEn: Image Scanner
+    alias: image-scanner
+    deprecatedAliases: ["scanner"]
+    description: SBOM/漏洞扫描（trivy/syft），只读 registry，无 buildkit/docker.sock
+  - role: model-ollama-worker
+    group: model-runtime
+    order: 10
+    repository: maas/model-ollama-worker
+    defaultTag: "0.2.11"
+    required: true
+    nameZh: Ollama 推理适配
+    nameEn: Ollama Worker
+    alias: model-ollama-worker
+    description: Ollama 模型导入、GPU 租约、OpenAI/SSE 端点
+  - role: model-trainer
+    group: model-runtime
+    order: 30
+    repository: maas/model-trainer
+    defaultTag: "amd-0.2.11@sha256:dd643ca08bed3fd735e3707687253825ca58b78165f72453ee68930db783219e"
+    nameZh: 训练执行
+    nameEn: Trainer
+    alias: trainer
+    description: 执行微调/训练作业
+  - role: model-puller
+    group: model-asset
+    order: 10
+    repository: maas/model-puller
+    defaultTag: "0.2.7"
+    required: true
+    nameZh: 模型拉取
+    nameEn: Model Puller
+    alias: puller
+    description: 从 HuggingFace/ModelScope 拉取模型
+  - role: model-scanner
+    group: model-asset
+    order: 20
+    repository: maas/model-scanner
+    defaultTag: "0.2.5"
+    required: true
+    nameZh: 基模收尾扫描
+    nameEn: Model Scanner
+    alias: model-scanner
+    description: 基模拉取后变体识别/完整性校验/元数据提取
+  - role: dataset-scanner
+    group: dataset
+    order: 20
+    repository: maas/dataset-scanner
+    defaultTag: "0.2.4"
+    required: false
+    nameZh: 数据集收尾扫描
+    nameEn: Dataset Scanner
+    alias: dataset-scanner
+    description: 数据集下载后完整性/格式/split/元数据/许可/统计分析与报告
+  - role: dataset-transformer
+    group: dataset
+    order: 30
+    repository: maas/dataset-transformer
+    defaultTag: "0.2.4"
+    required: false
+    nameZh: 数据集派生处理
+    nameEn: Dataset Transformer
+    alias: dataset-transformer
+    description: 解压/规范化/转换/去重/脱敏/split → 派生新版本（原始不可变）
+  - role: dataset-indexer
+    group: dataset
+    order: 40
+    repository: maas/dataset-indexer
+    defaultTag: "0.2.4"
+    required: false
+    nameZh: 数据集检索索引
+    nameEn: Dataset Indexer
+    alias: dataset-indexer
+    description: 纯 Python BM25 倒排索引构建与检索产物
+  - role: security-clamd
+    group: security
+    order: 10
+    repository: maas/security-clamd
+    defaultTag: "0.2.4"
+    required: false
+    nameZh: ClamAV 沙箱
+    nameEn: ClamAV Sandbox
+    alias: security-clamd
+    deprecatedAliases: ["clamd"]
+    description: 恶意扫描隔离守护进程（断网/只读，与 image-scanner 共享 socket，构建期预置离线病毒库）
+  - role: model-provenance
+    group: security
+    order: 20
+    repository: maas/model-provenance
+    defaultTag: "0.2.4"
+    required: false
+    nameZh: 模型溯源
+    nameEn: Provenance
+    alias: model-provenance
+    deprecatedAliases: ["provenance"]
+    description: 基于 Cisco Model Provenance Kit 的模型血缘识别
+  - role: model-compressor
+    group: model-asset
+    order: 30
+    repository: maas/model-compressor
+    defaultTag: "0.2.16-cap@sha256:9165e96731fad1c2353af59bba173331017a12b6074ee8ab5f6592a3cc8f0055"
+    required: true
+    nameZh: 模型压缩
+    nameEn: Compressor
+    alias: compressor
+    description: 量化/压缩模型
+  - role: dataset-importer
+    group: dataset
+    order: 10
+    repository: maas/dataset-importer
+    defaultTag: "0.2.5"
+    required: true
+    nameZh: 数据导入
+    nameEn: Dataset Importer
+    alias: dataset
+    description: 导入/预处理数据集
+  - role: model-inference-worker
+    group: model-runtime
+    order: 20
+    repository: maas/model-inference-worker
+    defaultTag: "vllm-0.2.15@sha256:53b62dc4504906bb1f69889e7ed982a40554066a65c265b9a536e5979d41c9cf"
+    nameZh: 推理执行
+    nameEn: Inference Worker
+    alias: model-inference-worker
+    deprecatedAliases: ["inference-worker"]
+    description: 分布式推理工作节点
+  - role: imagegen-worker
+    group: model-runtime
+    order: 40
+    repository: maas/imagegen-worker
+    defaultTag: "rocm-0.1.65@sha256:d2d2e56f17974fee636c4a88d2913f6008668ca0fc93b3b1435ac7c907e8cb14"
+    nameZh: 图像生成执行
+    nameEn: ImageGen Worker
+    alias: imagegen-worker
+    description: SDXL/Qwen-Image Diffusers 文生图运行时（单任务串行、LoRA 动态加载）

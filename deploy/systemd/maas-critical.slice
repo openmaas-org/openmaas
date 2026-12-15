@@ -1,0 +1,8 @@
+[Unit]
+Description=MaaS critical management slice
+Before=slices.target
+
+[Slice]
+CPUWeight=1000
+MemoryMin=8G
+IOWeight=500

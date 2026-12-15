@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "maas-provenance-service"
+version = "0.1.0"
+description = "MaaS 溯源 sidecar：基于 Cisco Model Provenance Kit 的模型血缘识别 HTTP 服务"
+requires-python = ">=3.12"
+license = { text = "Apache-2.0" }
+dependencies = [
+    "pydantic>=2.6",
+    "pydantic-settings>=2.2",
+    "minio>=7.2",
+]
+
+[project.optional-dependencies]
+test = [
+    "pytest>=8.0",
+]
+provenancekit = [
+    "cisco-ai-provenance-kit>=1.0.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["provenance_service*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,121 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, master, develop ]
+  pull_request:
+
+jobs:
+  java:
+    name: Java (Maven)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Verify (compile + tests)
+        run: mvn -B -ntp verify
+
+  python:
+    name: Python (runtimes)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install runtime SDK
+        run: pip install -e "runtimes/common[test]"
+      - name: Install model-puller
+        run: pip install -e "runtimes/model-puller[test]"
+      - name: Install model-scanner
+        run: pip install -e "runtimes/model-scanner[test]"
+      - name: Lint (ruff)
+        run: |
+          pip install ruff
+          ruff check runtimes/common runtimes/model-puller runtimes/model-scanner
+      - name: Test (pytest)
+        run: |
+          pytest runtimes/common -q
+          pytest runtimes/model-puller -q
+          pytest runtimes/model-scanner -q
+
+  web:
+    name: Web (Vue)
+    runs-on: ubuntu-latest
+    # maas-web 尚未初始化，初始化后自动启用
+    if: ${{ hashFiles('maas-web/package.json') != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: maas-web/package-lock.json
+      - name: Install
+        working-directory: maas-web
+        run: npm ci
+      - name: Lint & typecheck & build
+        working-directory: maas-web
+        run: |
+          npm run lint --if-present
+          npm run typecheck --if-present
+          npm run lint:drafts --if-present
+          npm run i18n:audit
+          npm run i18n:inline
+          npm run build
+
+  web-spec-smoke:
+    name: Web smoke (spec editor)
+    runs-on: ubuntu-latest
+    needs: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: maas-web/package-lock.json
+      - name: Install
+        working-directory: maas-web
+        run: npm ci
+      - name: Build
+        working-directory: maas-web
+        run: npm run build
+      - name: Install Playwright chromium
+        working-directory: maas-web
+        run: |
+          npm i -D --no-save playwright@1.48.0
+          npx playwright install --with-deps chromium
+      - name: Preview server
+        working-directory: maas-web
+        run: |
+          npx vite preview --port 4173 --strictPort &
+          for i in $(seq 1 30); do curl -sf http://localhost:4173/ >/dev/null && break; sleep 1; done
+      - name: Spec editor smoke
+        working-directory: maas-web
+        env:
+          MAAS_WEB_URL: http://localhost:4173
+        run: npm run e2e:spec
+
+  guards:
+    name: Repo guards (runtime types / agent version)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Runtime types consistency (components.yaml/Java/Python)
+        run: bash deploy/scripts/check-runtime-types.sh
+      - name: No hardcoded node-agent version
+        run: bash deploy/scripts/check-agent-version.sh
+      - name: Image platforms/arch consistency
+        run: bash deploy/scripts/check-image-platforms.sh
+      - name: buildkit/image-builder version lockstep
+        run: bash deploy/scripts/check-buildkit-version.sh
+      - name: Jetson cuda-jetson profile consistency
+        run: bash deploy/scripts/check-jetson-profile.sh
+      - name: GPU workload lease coverage
+        run: bash deploy/scripts/check-gpu-workloads.sh

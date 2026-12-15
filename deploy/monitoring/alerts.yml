@@ -1,0 +1,309 @@
+# 镜像模块告警规则
+groups:
+  - name: runtime-resilience
+    rules:
+      - alert: MaasContainerOOMKilled
+        expr: increase(container_oom_events_total{name=~"/maas-.*"}[15m]) > 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "MaaS 容器发生 OOM {{ $labels.name }}"
+          description: "容器在近 15 分钟内发生 OOMKilled；检查退出日志、内存 limit、JVM/worker 峰值和堆转储。"
+
+      - alert: MaasContainerRestartStorm
+        expr: changes(container_start_time_seconds{name=~"/maas-.*"}[15m]) > 2
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "MaaS 容器频繁重启 {{ $labels.name }}"
+          description: "15 分钟内重启超过 2 次；检查 OOM、健康检查、依赖不可达或崩溃循环。"
+
+      - alert: MaasImageServiceHeapHigh
+        expr: |
+          (jvm_memory_used_bytes{area="heap",job="maas-java",instance=~".*image-service.*"} /
+           clamp_min(jvm_memory_max_bytes{area="heap",job="maas-java",instance=~".*image-service.*"}, 1)) > 0.85
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "image-service 堆使用率 >85%"
+          description: "检查 image 构建/探测负载与堆转储；长期接近上限需分析缓存或扩容。"
+
+  - name: image-service
+    rules:
+      - alert: ImagePullQueueBacklog
+        expr: image_pull_tasks{status="pending"} > 10
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "镜像拉取队列积压 (>10)"
+          description: "pending 拉取任务 {{ $value }}，检查构建器/网络/磁盘。"
+
+      - alert: ImagePullFailureRate
+        expr: rate(image_pull_total{result="failed"}[15m]) / clamp_min(rate(image_pull_total[15m]), 0.001) > 0.2
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "镜像拉取失败率 >20%"
+          description: "近 15 分钟失败率偏高，检查上游可达/凭据/磁盘水位。"
+
+      - alert: ImageBuildFailureRate
+        expr: rate(image_build_total{result="failed"}[15m]) / clamp_min(rate(image_build_total[15m]), 0.001) > 0.2
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "镜像构建失败率 >20%"
+          description: "检查构建器在线与日志。"
+
+      - alert: ImageBuilderOffline
+        expr: image_builders_online < 1
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "无在线镜像构建器"
+          description: "构建与内容扫描将无法执行，请部署/恢复 image-builder 组件。"
+
+      - alert: ImageDiskHigh
+        expr: image_disk_used_percent > 85
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "镜像盘使用率 >85%"
+          description: "本地 registry 磁盘紧张，拉取将被水位拒绝，请清理或扩容。"
+
+      - alert: ImageScanFlagged
+        expr: increase(image_scan_total{result="flagged"}[1h]) > 0
+        for: 5m
+        labels: { severity: info }
+        annotations:
+          summary: "存在策略标记的镜像扫描结果"
+          description: "有镜像命中漏洞阈值或许可证拒绝列表，请复核。"
+
+  - name: node-service
+    rules:
+      - alert: NodeOffline
+        expr: nodes_online < 1
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "无在线算力节点"
+          description: "所有节点离线，训练/推理/组件任务无法调度，请检查节点与网络。"
+
+      - alert: ComponentFailed
+        expr: component_status_count{status="failed"} > 0
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "存在 failed 组件"
+          description: "有组件处于 failed，请查看组件事件与日志排查（详情页控制台）。"
+
+      - alert: ComponentRestartStorm
+        expr: increase(component_action_total{action="restart"}[15m]) > 5
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "组件频繁重启 (>5/15m)"
+          description: "可能存在崩溃循环或资源不足，检查容器日志与资源预留。"
+
+      - alert: ContainerExecFailure
+        expr: increase(component_exec_total{result="failed"}[10m]) > 3
+        for: 5m
+        labels: { severity: info }
+        annotations:
+          summary: "容器命令执行失败增多"
+          description: "近 10 分钟容器 exec 失败 >3 次，检查命令有效性或节点状态。"
+
+  - name: java-runtime
+    rules:
+      - alert: JavaServiceDown
+        expr: up{job="maas-java"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "Java 服务不可达 {{ $labels.instance }}"
+          description: "actuator/prometheus 抓取失败，检查容器状态、端口和日志。"
+
+      - alert: JavaHeapHigh
+        expr: |
+          (jvm_memory_used_bytes{area="heap"} / clamp_min(jvm_memory_max_bytes{area="heap"}, 1)) > 0.85
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "JVM 堆使用率 >85% {{ $labels.instance }}"
+          description: "检查负载/堆上限；必要时分析 heap dump 或临时扩容。"
+
+      - alert: JavaGcPauseHigh
+        expr: rate(jvm_gc_pause_seconds_sum[5m]) > 0.10
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "JVM GC 时间占比 >10% {{ $labels.instance }}"
+          description: "GC 压力偏高，检查堆大小、对象分配速率和构建负载。"
+
+      - alert: JavaContainerRssHigh
+        expr: |
+          (container_memory_working_set_bytes{name=~"/maas-.*"} /
+           clamp_min(container_spec_memory_limit_bytes{name=~"/maas-.*"}, 1)) > 0.85
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "Java 容器 RSS >85% limit {{ $labels.name }}"
+          description: "容器内存接近上限，检查 JVM 堆、直接内存和泄漏风险。"
+
+      - alert: MaasMemoryLimitMissing
+        expr: |
+          (container_memory_working_set_bytes{name=~"/maas-.*"} > 512 * 1024 * 1024)
+          and on(name)
+          (container_spec_memory_limit_bytes{name=~"/maas-.*"} <= 0)
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "MaaS 容器未设置内存上限 {{ $labels.name }}"
+          description: "工作集 >512MiB 但未设置 cgroup limit；请补齐 mem_limit/resources.limits.memory，批处理服务需按峰值评估。"
+
+      - alert: HikariConnectionsPending
+        expr: hikaricp_connections_pending > 0
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "Hikari 连接等待 {{ $labels.instance }}"
+          description: "连接池无空闲连接，检查慢 SQL、连接泄漏或池大小。"
+
+      - alert: HikariConnectionTimeout
+        expr: increase(hikaricp_connections_timeout_total[10m]) > 0
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: "Hikari 连接获取超时 {{ $labels.instance }}"
+          description: "检查 PostgreSQL 可用性、max_connections、网络和慢查询。"
+
+  - name: translation-runtime
+    rules:
+      - alert: TranslationServiceDown
+        expr: up{job="translation-service"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "翻译服务不可达"
+          description: "translation-service /metrics 抓取失败，检查容器和数据库/模型卷。"
+
+      - alert: TranslationFastEndpointDown
+        expr: up{job="translation-1.8b"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "1.8B 翻译 endpoint 不可达"
+          description: "Fast 模式 endpoint /metrics 抓取失败，检查 vLLM 容器和 GPU。"
+
+      - alert: TranslationRequestErrors
+        expr: |
+          sum by (source, target) (rate(translation_requests_total{status="error"}[5m])) > 0.05
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "翻译请求错误率 {{ $labels.source }}->{{ $labels.target }}"
+          description: "检查模式端点、7B/1.8B 可用性、超时和引擎日志。"
+
+      - alert: TranslationQueueBacklog
+        expr: translation_queue_depth > 0
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "翻译请求持续排队"
+          description: "translation_queue_depth 持续 >0，检查模型延迟、GPU 争用和并发上限。"
+
+      - alert: TranslationFallbackHigh
+        expr: rate(translation_requests_total{fallback="true"}[10m]) > 0.01
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "翻译降级比例升高"
+          description: "检查 Standard/High 端点可用性和 7B 资源。"
+
+      - alert: TranslationLatencyHigh
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le, target) (rate(translation_request_seconds_bucket[5m]))) > 5
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "翻译 P95 >5s target={{ $labels.target }}"
+          description: "检查 Fast 1.8B 与 imagegen GPU 争用、模式路由和 LLM 队列。"
+
+  - name: worker-runtime
+    rules:
+      - alert: ImageGenModelIdleResident
+        expr: |
+          max by (worker_id) (maas_worker_idle_seconds{runtime_type="imagegen-worker"}) > 900
+          and on(worker_id)
+          max by (worker_id) (maas_worker_inflight_requests{runtime_type="imagegen-worker"}) == 0
+          and on(worker_id)
+          max by (worker_id) (maas_worker_model_state{runtime_type="imagegen-worker"}) == 2
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "ImageGen 模型空闲驻留 {{ $labels.worker_id }}"
+          description: "worker 已加载模型且无在途任务超过 15 分钟，检查 idle TTL 或手动释放显存。"
+
+      - alert: WorkerContainerRssHigh
+        expr: |
+          (container_memory_working_set_bytes{name=~"/maas-(imagegen-worker|node-agent|model-ollama-worker|model-inference-worker|model-compressor|model-puller|model-scanner|model-trainer|dataset-.*|speech-.*|translation-service).*"} /
+           clamp_min(container_spec_memory_limit_bytes{name=~"/maas-(imagegen-worker|node-agent|model-ollama-worker|model-inference-worker|model-compressor|model-puller|model-scanner|model-trainer|dataset-.*|speech-.*|translation-service).*"}, 1)) > 0.85
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "Python/worker 容器 RSS >85% limit {{ $labels.name }}"
+          description: "检查模型驻留、host allocator、page cache 与批量任务峰值。"
+
+      - alert: WorkerOOMKilled
+        expr: increase(container_oom_events_total{name=~"/maas-.*"}[10m]) > 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "容器发生 OOM {{ $labels.name }}"
+          description: "检查 cgroup limit、模型加载内存与 swap 配置。"
+
+  - name: speech-runtime
+    rules:
+      - alert: SpeechServiceDown
+        expr: up{job="speech-app"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations:
+          summary: "Speech 服务不可达 {{ $labels.instance }}"
+          description: "App Plane speech-service 抓取失败，检查容器、Nacos 与端口。"
+
+      - alert: SpeechWorkerRssHigh
+        expr: |
+          (container_memory_working_set_bytes{name=~"/maas-speech-(asr|tts)-worker"} /
+           clamp_min(container_spec_memory_limit_bytes{name=~"/maas-speech-(asr|tts)-worker"}, 1)) > 0.85
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "Speech worker RSS >85% limit {{ $labels.name }}"
+          description: "检查模型常驻内存、并发与容器 limit。"
+
+  - name: pipeline-service
+    rules:
+      - alert: MaasPipelineRunFailed
+        expr: increase(maas_pipeline_runs_total{status="FAILED"}[15m]) > 0
+        for: 1m
+        labels: { severity: warning }
+        annotations:
+          summary: "AI 流水线运行失败"
+          description: "近 15 分钟出现失败运行；检查运行详情、阶段日志和资源。"
+
+      - alert: MaasPipelineLeaseReclaimed
+        expr: increase(maas_pipeline_lease_reclaimed_total[15m]) > 0
+        for: 1m
+        labels: { severity: warning }
+        annotations:
+          summary: "AI 流水线租约被接管"
+          description: "执行器可能失联或心跳异常；检查 pipeline-service 副本与 lease_until。"
+
+      - alert: MaasPipelineStageFailureSpike
+        expr: increase(maas_pipeline_stage_failed_total[15m]) > 3
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "AI 流水线阶段失败激增"
+          description: "检查失败阶段分布、训练/推理运行时和资源容量。"

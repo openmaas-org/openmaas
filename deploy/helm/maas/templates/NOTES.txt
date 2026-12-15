@@ -1,0 +1,11 @@
+AI-MaaS Helm chart installed.
+
+1. 确认 secrets / 镜像仓库 / Ingress 已按 values.yaml 覆盖。
+2. 查看控制面 Pod：
+   kubectl -n {{ .Release.Namespace }} get pods -l app.kubernetes.io/instance={{ .Release.Name }}
+3. 端口转发网关：
+   kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "maas.fullname" . }}-gateway 18080:8080
+4. 首次登录：admin / <ADMIN_INITIAL_PASSWORD>，登录后强制改密。
+5. 运行时默认关闭；启用 runtime.enabled 后按节点 GPU/设备要求设置 nodeSelector/tolerations/resources。
+
+注意：本 chart 为骨架，未包含 HPA/PDB/NetworkPolicy/ServiceMonitor/备份恢复。

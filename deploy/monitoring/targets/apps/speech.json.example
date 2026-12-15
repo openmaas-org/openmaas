@@ -1,0 +1,6 @@
+[
+  {
+    "targets": ["speech-service:8093"],
+    "labels": { "app": "speech", "plane": "app" }
+  }
+]

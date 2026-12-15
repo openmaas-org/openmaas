@@ -1,0 +1,75 @@
+# =============================================================
+# 可选应用面（App Plane）注册表
+#
+# 原则：
+#   - 默认只启动 Core；这里登记的应用默认不启动。
+#   - Compose 通过 profile 启用；Helm 通过 appPlane.<app>.enabled 启用。
+#   - 新增应用只扩展本文件与对应 Compose/Helm 模板，不修改 Core 启动逻辑。
+# 校验：bash deploy/scripts/check-apps.sh
+# =============================================================
+schemaVersion: 0.1.0
+apps:
+  chat:
+    displayName: 多模态对话示范应用
+    enabledByDefault: false
+    composeProfile: chat
+    helmKey: appPlane.chat
+    featureFlag: MAAS_APP_CHAT_ENABLED
+    services:
+      - chat-service
+    requires:
+      - postgres
+      - redis
+      - minio
+    buckets:
+      outputs: maas-app
+      staging: maas-app
+    monitoring:
+      targetsFile: deploy/monitoring/targets/apps/chat.json
+    resources:
+      chat-service: jvm-light
+    disablePolicy: keep-data
+  speech:
+    displayName: 语音应用
+    enabledByDefault: false
+    composeProfile: speech
+    helmKey: appPlane.speech
+    featureFlag: MAAS_APP_SPEECH_ENABLED
+    services:
+      - speech-service
+      - speech-asr-worker
+      - speech-tts-worker
+    requires:
+      - postgres
+      - redis
+      - minio
+    buckets:
+      outputs: maas-app
+      staging: maas-app
+    monitoring:
+      targetsFile: deploy/monitoring/targets/apps/speech.json
+    resources:
+      speech-service: jvm-light
+      speech-asr-worker: gpu-asr
+      speech-tts-worker: cpu-tts
+    disablePolicy: keep-data
+
+  translation:
+    displayName: 多语种翻译
+    enabledByDefault: false
+    composeProfile: translation
+    helmKey: appPlane.translation
+    featureFlag: MAAS_APP_TRANSLATION_ENABLED
+    services:
+      - translation-service
+      - translation-worker
+      - translation-llm-worker
+    requires:
+      - models
+    monitoring:
+      targetsFile: deploy/monitoring/targets/apps/translation.json
+    resources:
+      translation-service: cpu-light
+      translation-worker: cpu-translation
+      translation-llm-worker: gpu-translation-llm
+    disablePolicy: keep-data

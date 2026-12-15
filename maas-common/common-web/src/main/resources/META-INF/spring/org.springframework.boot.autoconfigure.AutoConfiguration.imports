@@ -1,0 +1,2 @@
+com.maas.common.web.CommonWebAutoConfiguration
+com.maas.common.web.security.CommonSecurityConfig

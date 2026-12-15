@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "maas-model-trainer"
+version = "0.1.82"
+description = "MaaS 训练运行时：接收 TASK_ASSIGN(trainSpec)，M0 以 dry-run 模拟训练并产出占位产物"
+requires-python = ">=3.12"
+license = { text = "Apache-2.0" }
+# maas-runtime-sdk 需先安装 runtimes/common
+dependencies = [
+    "pydantic>=2.6",
+    "pydantic-settings>=2.2",
+]
+
+[project.optional-dependencies]
+test = [
+    "pytest>=8.0",
+    "jsonschema>=4.22",
+]
+# 真实 LoRA 训练依赖（Phase 2）；CPU 冒烟安装 CPU 版 torch 即可
+train = [
+    "torch>=2.1",
+    "transformers>=4.40",
+    "peft>=0.10",
+    "datasets>=2.18",
+    "accelerate>=0.30",
+    "safetensors>=0.4",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["model_trainer*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

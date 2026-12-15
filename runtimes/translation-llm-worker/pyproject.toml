@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "maas-translation-llm-worker"
+version = "0.1.2"
+description = "专用翻译 LLM worker：OpenAI 兼容、按需加载、空闲卸载"
+requires-python = ">=3.12"
+license = { text = "Apache-2.0" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["translation_llm_worker*"]

@@ -1,0 +1,15 @@
+{
+  "name": "maas-e2e",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "description": "AI-MaaS 端到端（Playwright-core）冒烟脚本",
+  "scripts": {
+    "test": "node run.mjs",
+    "test:one": "node run.mjs",
+    "i18n": "node tests/i18n.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.52.0"
+  }
+}

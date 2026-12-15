@@ -1,0 +1,4 @@
+# 测试环境固定初始管理员密码，避免依赖部署环境变量。
+maas:
+  admin:
+    initial-password: Admin@12345

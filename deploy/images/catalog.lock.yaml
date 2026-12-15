@@ -1,0 +1,641 @@
+version: '2026.10'
+updated_at: '2026-10-02T00:00:00Z'
+platform: linux/amd64
+images:
+- name: busybox:1.36
+  sourceRef: docker.io/library/busybox:1.36
+  digest: sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662
+  category: os
+  vendor: cpu
+  platform: linux/amd64,linux/arm64
+  recommended: true
+  license: GPL-2.0
+  description: 极简基础镜像（amd64，调试/ROM）
+- name: alpine:3.20
+  sourceRef: docker.io/library/alpine:3.20
+  digest: sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
+  category: os
+  vendor: cpu
+  platform: linux/amd64,linux/arm64
+  recommended: true
+  license: MIT
+  description: Alpine 3.20 极小基础镜像（amd64）
+- name: alpine:3.21
+  sourceRef: docker.io/library/alpine:3.21
+  digest: sha256:ce64758a109eb420d874a118f87920e625e12d3634e03b4a5573fd9f6e5d3507
+  category: os
+  vendor: cpu
+  platform: linux/amd64,linux/arm64
+  recommended: false
+  license: MIT
+  description: Alpine 3.21 极小基础镜像（amd64）
+- name: ubuntu:22.04
+  sourceRef: docker.io/library/ubuntu:22.04
+  digest: sha256:b1066385161d28ddf6bc7e7b28a9170eec11484c821d1a5150d176cbde41d7f7
+  category: os
+  vendor: cpu
+  platform: linux/amd64,linux/arm64
+  recommended: false
+  license: GPL-3.0
+  description: Ubuntu 22.04 LTS 基础镜像（amd64）
+- name: ubuntu:24.04
+  sourceRef: docker.io/library/ubuntu:24.04
+  digest: sha256:a853f94d226358a79c740cfc7bce0c289748f3fe3488d921d038ccd752c61b60
+  category: os
+  vendor: cpu
+  platform: linux/amd64,linux/arm64
+  recommended: false
+  license: GPL-3.0
+  description: Ubuntu 24.04 LTS 基础镜像（amd64）
+- name: debian:12
+  sourceRef: docker.io/library/debian:12
+  digest: sha256:f37a335e82bca302e955fa39f9dfe28f1be618f016f8a2b56318e5a5111afc26
+  category: os
+  vendor: cpu
+  platform: linux/amd64,linux/arm64
+  recommended: false
+  license: GPL-2.0
+  description: Debian 12 基础镜像（amd64）
+- name: python:3.10-slim
+  sourceRef: docker.io/library/python:3.10-slim
+  digest: sha256:c1aaf3d03e14944a039a1647e0b3f6f34c6bee517bac6ff380215ee099c4e808
+  category: runtime
+  vendor: cpu
+  framework: python
+  platform: linux/amd64,linux/arm64
+  recommended: false
+  license: PSF-2.0
+  description: Python 3.10 slim 运行时（amd64）
+- name: python:3.11-slim
+  sourceRef: docker.io/library/python:3.11-slim
+  digest: sha256:bab1b7ef4b450c81002278d035eff85ebe394ae94df904f7a3ba14f7e16e487b
+  category: runtime
+  vendor: cpu
+  framework: python
+  platform: linux/amd64,linux/arm64
+  recommended: false
+  license: PSF-2.0
+  description: Python 3.11 slim 运行时（amd64）
+- name: python:3.12-slim
+  sourceRef: docker.io/library/python:3.12-slim
+  digest: sha256:dddfd7e07f9d15aeeca61529320492139d21cac7f0070c00609243e51e4e0016
+  category: runtime
+  vendor: cpu
+  framework: python
+  platform: linux/amd64,linux/arm64
+  recommended: true
+  license: PSF-2.0
+  description: Python 3.12 slim 运行时（amd64）
+- name: bash:5.2
+  sourceRef: docker.io/library/bash:5.2
+  digest: sha256:a54fb4422b18f05dd3107c36f39d67b26334fda7ec89f4126052b45e228e2f15
+  category: tool
+  vendor: cpu
+  platform: linux/amd64,linux/arm64
+  recommended: false
+  license: GPL-3.0
+  description: Bash 5.2（amd64）
+- name: cuda:11.8-runtime
+  sourceRef: docker.io/nvidia/cuda:11.8.0-runtime-ubuntu22.04
+  digest: sha256:eaaccb3528ceca110601131434ab467e41d694a41e8c9bf280fb27ac18fcb29b
+  category: runtime
+  vendor: nvidia
+  accelerator: cuda
+  framework: cuda
+  platform: linux/amd64
+  recommended: false
+  license: NVIDIA
+  description: CUDA 11.8 runtime（Ubuntu 22.04，amd64）
+- name: cuda:11.8-cudnn8-runtime
+  sourceRef: docker.io/nvidia/cuda:11.8.0-cudnn8-runtime-ubuntu22.04
+  digest: sha256:85fb7ac694079fff1061a0140fd5b5a641997880e12112d92589c3bbb1e8b7ca
+  category: runtime
+  vendor: nvidia
+  accelerator: cuda
+  framework: cuda
+  platform: linux/amd64
+  recommended: false
+  license: NVIDIA
+  description: CUDA 11.8 + cuDNN8 runtime（amd64）
+- name: cuda:12.1-runtime
+  sourceRef: docker.io/nvidia/cuda:12.1.0-runtime-ubuntu22.04
+  digest: sha256:402700b179eb764da6d60d99fe106aa16c36874f7d7fb3e122251ff6aea8b2f7
+  category: runtime
+  vendor: nvidia
+  accelerator: cuda
+  framework: cuda
+  platform: linux/amd64
+  recommended: false
+  license: NVIDIA
+  description: CUDA 12.1 runtime（amd64）
+- name: cuda:12.1-devel
+  sourceRef: docker.io/nvidia/cuda:12.1.0-devel-ubuntu22.04
+  digest: sha256:e3a8f7b933e77ecee74731198a2a5483e965b585cea2660675cf4bb152237e9b
+  category: runtime
+  vendor: nvidia
+  accelerator: cuda
+  framework: cuda
+  platform: linux/amd64
+  recommended: false
+  license: NVIDIA
+  description: CUDA 12.1 devel（amd64）
+- name: cuda:12.1-cudnn8-runtime
+  sourceRef: docker.io/nvidia/cuda:12.1.0-cudnn8-runtime-ubuntu22.04
+  digest: sha256:f3a7fb39fa3ffbe54da713dd2e93063885e5be2f4586a705c39031b8284d379a
+  category: runtime
+  vendor: nvidia
+  accelerator: cuda
+  framework: cuda
+  platform: linux/amd64
+  recommended: false
+  license: NVIDIA
+  description: CUDA 12.1 + cuDNN8 runtime（amd64）
+- name: cuda:12.4-runtime
+  sourceRef: docker.io/nvidia/cuda:12.4.1-runtime-ubuntu22.04
+  digest: sha256:517da2300c184c9999ec203c2665244bdebd3578d12fcc7065e83667932643d9
+  category: runtime
+  vendor: nvidia
+  accelerator: cuda
+  framework: cuda
+  platform: linux/amd64
+  recommended: false
+  license: NVIDIA
+  description: CUDA 12.4 runtime（amd64）
+- name: cuda:12.4-devel
+  sourceRef: docker.io/nvidia/cuda:12.4.1-devel-ubuntu22.04
+  digest: sha256:da6791294b0b04d7e65d87b7451d6f2390b4d36225ab0701ee7dfec5769829f5
+  category: runtime
+  vendor: nvidia
+  accelerator: cuda
+  framework: cuda
+  platform: linux/amd64
+  recommended: false
+  license: NVIDIA
+  description: CUDA 12.4 devel（amd64）
+- name: cuda:12.4-cudnn-runtime
+  sourceRef: docker.io/nvidia/cuda:12.4.1-cudnn-runtime-ubuntu22.04
+  digest: sha256:2fcc4280646484290cc50dce5e65f388dd04352b07cbe89a635703bd1f9aedb6
+  category: runtime
+  vendor: nvidia
+  accelerator: cuda
+  framework: cuda
+  platform: linux/amd64
+  recommended: false
+  license: NVIDIA
+  description: CUDA 12.4 + cuDNN runtime（amd64）
+- name: rocm-terminal
+  sourceRef: docker.io/rocm/rocm-terminal:latest
+  digest: sha256:72b323c5d56c511ea75f7353d0fee04e637390dd4874d414020284627a658014
+  category: runtime
+  vendor: amd
+  accelerator: rocm
+  framework: rocm
+  platform: linux/amd64
+  recommended: true
+  license: MIT
+  description: ROCm 终端基础镜像（amd64）
+- name: rocm-dev
+  sourceRef: docker.io/rocm/dev-ubuntu-22.04:latest
+  digest: sha256:7430d7e64e787399de89b307fb2eb9c4acadafe2b9e4af3d592e96fec5e44aee
+  category: runtime
+  vendor: amd
+  accelerator: rocm
+  framework: rocm
+  platform: linux/amd64
+  recommended: false
+  license: MIT
+  description: ROCm 开发镜像（Ubuntu 22.04，amd64）
+- name: rocm-pytorch
+  sourceRef: docker.io/rocm/pytorch:latest
+  digest: sha256:a3867e22ca44c458b1feda92026c6dc289e7e447093cf55914d1fd56ef6d7372
+  category: training
+  vendor: amd
+  accelerator: rocm
+  framework: pytorch
+  platform: linux/amd64
+  recommended: false
+  license: MIT
+  description: ROCm + PyTorch（amd64，体积大）
+- name: rocm-tensorflow
+  sourceRef: docker.io/rocm/tensorflow:latest
+  digest: sha256:3ed1ade56a3eb3645082933e293ade4c804adb92a206bea85e277b13a6edc5c2
+  category: training
+  vendor: amd
+  accelerator: rocm
+  framework: tensorflow
+  platform: linux/amd64
+  recommended: false
+  license: MIT
+  description: ROCm + TensorFlow（amd64）
+- name: pytorch:2.4-cuda12.1-runtime
+  sourceRef: docker.io/pytorch/pytorch:2.4.0-cuda12.1-cudnn9-runtime
+  digest: sha256:68c022c2f4627943a6f3e574cfd2c8ae4256210d5f66ae2b117942e0a8d4fa9d
+  category: training
+  vendor: nvidia
+  accelerator: cuda
+  framework: pytorch
+  platform: linux/amd64
+  recommended: true
+  license: BSD-3-Clause
+  description: PyTorch 2.4 + CUDA 12.1 runtime（amd64）
+- name: pytorch:2.4-cuda12.1-devel
+  sourceRef: docker.io/pytorch/pytorch:2.4.0-cuda12.1-cudnn9-devel
+  digest: sha256:a55ff10111eb11f998884327d37361592e632899edd24fce99886b69289e33e6
+  category: training
+  vendor: nvidia
+  accelerator: cuda
+  framework: pytorch
+  platform: linux/amd64
+  recommended: false
+  license: BSD-3-Clause
+  description: PyTorch 2.4 + CUDA 12.1 devel（amd64）
+- name: pytorch:2.4-cuda12.4-runtime
+  sourceRef: docker.io/pytorch/pytorch:2.4.0-cuda12.4-cudnn9-runtime
+  digest: sha256:393fa73fbcfd290b46483cebc29a284fcc10d5be493e3d4844f9781152c2daa4
+  category: training
+  vendor: nvidia
+  accelerator: cuda
+  framework: pytorch
+  platform: linux/amd64
+  recommended: false
+  license: BSD-3-Clause
+  description: PyTorch 2.4 + CUDA 12.4 runtime（amd64）
+- name: pytorch:2.3.1-cuda11.8-runtime
+  sourceRef: docker.io/pytorch/pytorch:2.3.1-cuda11.8-cudnn8-runtime
+  digest: sha256:ff97981d417f43767865c977591c29e1ce35b076398d5c5122bdca4d2a454e1b
+  category: training
+  vendor: nvidia
+  accelerator: cuda
+  framework: pytorch
+  platform: linux/amd64
+  recommended: false
+  license: BSD-3-Clause
+  description: PyTorch 2.3.1 + CUDA 11.8 runtime（amd64）
+- name: pytorch:2.3-cuda12.1-runtime
+  sourceRef: docker.io/pytorch/pytorch:2.3.0-cuda12.1-cudnn8-runtime
+  digest: sha256:0279f7aa29974bf64e61d0ff6e979b41a249b3662a46e30778dbf80b8c99c361
+  category: training
+  vendor: nvidia
+  accelerator: cuda
+  framework: pytorch
+  platform: linux/amd64
+  recommended: false
+  license: BSD-3-Clause
+  description: PyTorch 2.3 + CUDA 12.1 runtime（amd64）
+- name: pytorch:2.2-cuda12.1-runtime
+  sourceRef: docker.io/pytorch/pytorch:2.2.2-cuda12.1-cudnn8-runtime
+  digest: sha256:923f687790bec78081c357e71dcd5dcef80b0cc00f6c34484902a5e83362c854
+  category: training
+  vendor: nvidia
+  accelerator: cuda
+  framework: pytorch
+  platform: linux/amd64
+  recommended: false
+  license: BSD-3-Clause
+  description: PyTorch 2.2 + CUDA 12.1 runtime（amd64）
+- name: pytorch:2.1-cuda12.1-runtime
+  sourceRef: docker.io/pytorch/pytorch:2.1.2-cuda12.1-cudnn8-runtime
+  digest: sha256:3387e598cb94fc248d82e712a65b10931a990cea3a2e76362ca30d135f565de4
+  category: training
+  vendor: nvidia
+  accelerator: cuda
+  framework: pytorch
+  platform: linux/amd64
+  recommended: false
+  license: BSD-3-Clause
+  description: PyTorch 2.1 + CUDA 12.1 runtime（amd64）
+- name: pytorch:2.0-cuda11.7-runtime
+  sourceRef: docker.io/pytorch/pytorch:2.0.1-cuda11.7-cudnn8-runtime
+  digest: sha256:82e0d379a5dedd6303c89eda57bcc434c40be11f249ddfadfd5673b84351e806
+  category: training
+  vendor: nvidia
+  accelerator: cuda
+  framework: pytorch
+  platform: linux/amd64
+  recommended: false
+  license: BSD-3-Clause
+  description: PyTorch 2.0 + CUDA 11.7 runtime（amd64）
+- name: transformers-pytorch-gpu
+  sourceRef: docker.io/huggingface/transformers-pytorch-gpu:latest
+  digest: sha256:4c7317881a534b22e18add49c925096fa902651fb0571c69f3cad58af3ea2c0f
+  category: training
+  vendor: nvidia
+  accelerator: cuda
+  framework: transformers
+  platform: linux/amd64
+  recommended: false
+  license: Apache-2.0
+  description: HuggingFace Transformers (GPU)（amd64）
+- name: transformers-pytorch-cpu
+  sourceRef: docker.io/huggingface/transformers-pytorch-cpu:latest
+  digest: sha256:20aadaf3ff86077cc7022a558efcc71680a38c249285150757ce0e6201210ac9
+  category: training
+  vendor: cpu
+  framework: transformers
+  platform: linux/amd64,linux/arm64
+  recommended: false
+  license: Apache-2.0
+  description: HuggingFace Transformers (CPU)（amd64）
+- name: golang:1.23
+  sourceRef: docker.io/library/golang:1.23
+  digest: sha256:60deed95d3888cc5e4d9ff8a10c54e5edc008c6ae3fba6187be6fb592e19e8c0
+  category: runtime
+  vendor: cpu
+  framework: go
+  platform: linux/amd64,linux/arm64
+  recommended: false
+  license: BSD-3-Clause
+  description: Go 1.23 构建运行时（amd64）
+- name: unsloth
+  sourceRef: docker.io/unsloth/unsloth:latest
+  digest: sha256:78474017d0bc8642e998ef4ae683a31523203a24de54de2c8b144b7ec717d30f
+  category: training
+  vendor: nvidia
+  accelerator: cuda
+  framework: unsloth
+  platform: linux/amd64
+  recommended: false
+  license: Apache-2.0
+  description: Unsloth 高效微调（amd64）
+- name: vllm-openai
+  sourceRef: docker.io/vllm/vllm-openai:latest
+  digest: sha256:8a69ffad015f138d7170c4ddc429e230a3bc1c1719f67e14324749df200a4b90
+  category: inference
+  vendor: nvidia
+  accelerator: cuda
+  framework: vllm
+  platform: linux/amd64
+  recommended: true
+  license: Apache-2.0
+  description: vLLM OpenAI 兼容推理（amd64）
+- name: vllm-openai-rocm
+  sourceRef: docker.io/vllm/vllm-openai-rocm:latest
+  digest: sha256:2e7da1ad1c66836802072588adea75f9f4991da5f9545b4318e91d422c22ce6a
+  category: inference
+  vendor: amd
+  accelerator: rocm
+  framework: vllm
+  platform: linux/amd64
+  recommended: false
+  license: Apache-2.0
+  description: vLLM OpenAI 兼容推理（ROCm，amd64）
+- name: sglang
+  sourceRef: docker.io/lmsysorg/sglang:latest
+  digest: sha256:b1259f3ea3275f66237c498ea388919729018bc9f01c3d638391e06e2cf3f469
+  category: inference
+  vendor: nvidia
+  accelerator: cuda
+  framework: sglang
+  platform: linux/amd64
+  recommended: false
+  license: Apache-2.0
+  description: SGLang 推理（amd64）
+- name: ollama
+  sourceRef: docker.io/ollama/ollama:latest
+  digest: sha256:292ee7945dfc3d5840a181f3ab86fedb1e66703e02c8af98b50f4da56b7e278c
+  category: inference
+  vendor: nvidia
+  accelerator: cuda
+  framework: ollama
+  platform: linux/amd64
+  recommended: false
+  license: MIT
+  description: Ollama 本地推理（amd64）
+- name: node:22-slim
+  sourceRef: docker.io/library/node:22-slim
+  digest: sha256:43ac6c60b8f89723f746e8a92ce91abd5017e627ce1ddfe4238355d3a30b772c
+  category: runtime
+  vendor: cpu
+  framework: node
+  platform: linux/amd64,linux/arm64
+  recommended: false
+  license: MIT
+  description: Node.js 22 slim 运行时（amd64）
+- name: llama.cpp-full
+  sourceRef: ghcr.io/ggml-org/llama.cpp:full
+  digest: sha256:eecd2fa8525f683721848bf21df479515636bfd4f4448c3c85af1fec6ade7a13
+  category: inference
+  vendor: cpu
+  framework: llama.cpp
+  platform: linux/amd64,linux/arm64
+  recommended: false
+  license: MIT
+  description: llama.cpp full（CPU）
+- name: llama.cpp-full-cuda
+  sourceRef: ghcr.io/ggml-org/llama.cpp:full-cuda
+  digest: sha256:d4e6e6971b816f622c7af3bd427b860f4e45353a4ee487a14d8ef6006eb3039e
+  category: inference
+  vendor: nvidia
+  accelerator: cuda
+  framework: llama.cpp
+  platform: linux/amd64
+  recommended: false
+  license: MIT
+  description: llama.cpp full（CUDA）
+- name: llama.cpp-full-rocm
+  sourceRef: ghcr.io/ggml-org/llama.cpp:full-rocm
+  digest: sha256:389a78bde59dc229cb7c204f577ee9e979b2fe289cb3b1e8a450b631a9649557
+  category: inference
+  vendor: amd
+  accelerator: rocm
+  framework: llama.cpp
+  platform: linux/amd64
+  recommended: false
+  license: MIT
+  description: llama.cpp full（ROCm）
+- name: llama.cpp-server-cuda
+  sourceRef: ghcr.io/ggml-org/llama.cpp:server-cuda
+  digest: sha256:d87b02aafa74797a2d599b281c50468704bd0bcdc57bfcf31b570d593f1d285b
+  category: inference
+  vendor: nvidia
+  accelerator: cuda
+  framework: llama.cpp
+  platform: linux/amd64
+  recommended: false
+  license: MIT
+  description: llama.cpp server（CUDA）
+- name: nginx
+  sourceRef: docker.io/library/nginx:1.27
+  digest: sha256:6784fb0834aa7dbbe12e3d7471e69c290df3e6ba810dc38b34ae33d3c1c05f7d
+  category: tool
+  vendor: cpu
+  platform: linux/amd64,linux/arm64
+  recommended: false
+  license: BSD-2-Clause
+  description: Nginx 1.27（amd64）
+- name: redis
+  sourceRef: docker.io/library/redis:7.4
+  digest: sha256:c6eabf748fc7a61dbb5a705c78bcf3d6377b1127a97d0ce965c11c44ba46896f
+  category: tool
+  vendor: cpu
+  platform: linux/amd64,linux/arm64
+  recommended: false
+  license: BSD-3-Clause
+  description: Redis 7.4（amd64）
+- name: minio-mc
+  sourceRef: docker.io/minio/mc:latest
+  digest: sha256:a7fe349ef4bd8521fb8497f55c6042871b2ae640607cf99d9bede5e9bdf11727
+  category: tool
+  vendor: cpu
+  platform: linux/amd64,linux/arm64
+  recommended: false
+  license: AGPL-3.0
+  description: MinIO 客户端（amd64）
+- name: alpine-git
+  sourceRef: docker.io/alpine/git:latest
+  digest: sha256:832b1cd1a271509f3d5272a1a62d4cb2ab1a53426ebde1f6c2cb7349f907dc6f
+  category: tool
+  vendor: cpu
+  platform: linux/amd64,linux/arm64
+  recommended: false
+  license: MIT
+  description: Alpine + git（amd64）
+- name: curl
+  sourceRef: docker.io/curlimages/curl:latest
+  digest: sha256:58adaa4e8dca9c988bae2aba4ab3434a0bb2da16bbe3f92dec39ec7785166777
+  category: tool
+  vendor: cpu
+  platform: linux/amd64,linux/arm64
+  recommended: false
+  license: MIT
+  description: curl 工具镜像（amd64）
+- name: trivy
+  sourceRef: docker.io/aquasec/trivy:latest
+  digest: sha256:af6acf9a6b85dfe389a1941505c0ce9efef52a4719635e1a962f022a3d855daa
+  category: tool
+  vendor: cpu
+  platform: linux/amd64,linux/arm64
+  recommended: false
+  license: Apache-2.0
+  description: Trivy 漏洞/SBOM 扫描（amd64）
+- name: cosign
+  sourceRef: docker.io/bitnami/cosign:latest
+  digest: sha256:31ae3954f19edfc3e102c5622812b3f3eb2c43dc645d9f553a940f872995ead9
+  category: tool
+  vendor: cpu
+  platform: linux/amd64,linux/arm64
+  recommended: false
+  license: Apache-2.0
+  description: Cosign 签名（amd64）
+- name: trivy-db
+  sourceRef: docker.io/aquasec/trivy-db:2
+  digest: sha256:5fe58817ecce13d4c84ac494db9428052b46c0a87a4343ea8b02ae136856843e
+  category: tool
+  vendor: cpu
+  platform: linux/amd64
+  recommended: true
+  license: Apache-2.0
+  description: Trivy 漏洞库（离线 DB；随环境拉取入内网 public/base/tool/trivy-db）
+- name: trivy-java-db
+  sourceRef: docker.io/aquasec/trivy-java-db:1
+  digest: sha256:62b111b718ce2c8bdb79ee4230ac5020e09d7cceb7972ddf123e6b2a981bfa8c
+  category: tool
+  vendor: cpu
+  platform: linux/amd64
+  recommended: true
+  license: Apache-2.0
+  description: Trivy Java 漏洞库（离线 DB；public/base/tool/trivy-java-db）
+- name: buildkit
+  sourceRef: docker.io/moby/buildkit:buildx-stable-1
+  digest: sha256:cec9f139f45e93c5c69c60f8b07cfad9f43f4ef6b6a6cd917527fea5ff2e3dea
+  category: tool
+  vendor: cpu
+  platform: linux/amd64,linux/arm64
+  recommended: false
+  license: Apache-2.0
+  description: BuildKit 构建器（amd64）
+- name: engine/vllm-openai:v0.20.1
+  sourceRef: docker.io/vllm/vllm-openai:v0.20.1
+  digest: sha256:9eff9734a30b6713a8566217d36f8277630fd2d31cec7f0a0292835901a23aa4
+  category: engine
+  vendor: nvidia
+  platform: linux/amd64
+  recommended: true
+  license: Apache-2.0
+  description: vLLM OpenAI 兼容推理引擎（CUDA）
+- name: engine/vllm-openai-rocm:latest
+  sourceRef: docker.io/vllm/vllm-openai-rocm:latest
+  digest: sha256:28e8cf652657198bda134f79255c4fbf31009752ed318ab6dfcc531d3c7d43ce
+  category: engine
+  vendor: amd
+  platform: linux/amd64
+  recommended: false
+  license: Apache-2.0
+  description: vLLM ROCm 推理引擎
+- name: engine/ollama:latest
+  sourceRef: docker.io/ollama/ollama:latest
+  digest: sha256:8262851b2846b87c649eddf3e76beb270c52f4d1bc94559f47efde16b0841551
+  category: engine
+  vendor: cpu
+  platform: linux/amd64,linux/arm64
+  recommended: true
+  license: MIT
+  description: Ollama 推理引擎
+- name: engine/llama.cpp:full
+  sourceRef: ghcr.io/ggml-org/llama.cpp:full
+  digest: sha256:f9c7815efe7ac3fddfc4d162f8b353f01752dc61896681810f3a5c430b96c3de
+  category: engine
+  vendor: cpu
+  platform: linux/amd64
+  recommended: false
+  license: MIT
+  description: llama.cpp 全量镜像（CPU）
+- name: engine/llama.cpp:full-cuda
+  sourceRef: ghcr.io/ggml-org/llama.cpp:full-cuda
+  digest: sha256:1aad3db5957334a7633afe51889d9dbf5cacdfe3570ade633daf5958a92cb3df
+  category: engine
+  vendor: nvidia
+  platform: linux/amd64
+  recommended: false
+  license: MIT
+  description: llama.cpp 全量镜像（CUDA）
+- name: engine/llama.cpp:full-rocm
+  sourceRef: ghcr.io/ggml-org/llama.cpp:full-rocm
+  digest: sha256:32d6fed0198945c5e676cf7ac94ba0a58f247ce6abd5e0e3cfbc2c84ab7b5ce2
+  category: engine
+  vendor: amd
+  platform: linux/amd64
+  recommended: false
+  license: MIT
+  description: llama.cpp 全量镜像（ROCm）
+- name: python-torch:3.12-2.4.0-cpu
+  sourceRef: registry.example.com:15000/public/base/runtime/python-torch:3.12-2.4.0-cpu
+  digest: sha256:3d4e56fb84c201a31e8e905e0ce6e332c29b10418964f128a98b07de037c1fd8
+  category: runtime
+  vendor: cpu
+  framework: pytorch
+  platform: linux/amd64,linux/arm64
+  recommended: true
+  license: BSD-3-Clause
+  description: Python 3.12 + PyTorch 2.4.0 (CPU) 受治理底座（多架构）
+- name: ascend-pytorch
+  sourceRef: docker.io/ascend/pytorch:24.0.0-7.0.0
+  digest: ""
+  category: training
+  vendor: huawei
+  framework: pytorch
+  platform: linux/arm64,linux/amd64
+  recommended: false
+  license: Apache-2.0
+  description: Ascend PyTorch 底座（占位，待验证）
+- name: intel-ipex
+  sourceRef: docker.io/intel/intel-extension-for-pytorch:2.4.0-xpu
+  digest: ""
+  category: training
+  vendor: intel
+  framework: pytorch
+  platform: linux/amd64
+  recommended: false
+  license: Apache-2.0
+  description: Intel Extension for PyTorch 底座（占位，待验证）
+- name: cann:9.1.1-910b-ubuntu22.04-py3.12
+  sourceRef: registry.example.com:15000/public/base/os/cann:9.1.1-910b-ubuntu22.04-py3.12
+  digest: sha256:225f243792b67aa3ae888e67702733c0ce7f7cbc812ac7ccca3697e2f737c3d9
+  category: os
+  vendor: huawei
+  framework: cann
+  platform: linux/amd64
+  recommended: false
+  license: Huawei-Ascend
+  description: Huawei CANN 9.1.1 (910B, Ubuntu22.04, Python3.12) 底座
+resolved: 63

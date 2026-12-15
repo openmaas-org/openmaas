@@ -1,0 +1,22 @@
+# Docker 构建上下文排除项（构建上下文为仓库根目录）
+.git
+.github
+.workflow
+openspec
+# 构建产物与缓存
+**/target
+**/__pycache__
+**/.pytest_cache
+**/*.egg-info
+**/.ruff_cache
+.venv
+venv
+node_modules
+dist
+build
+# 本地数据/环境
+.env
+*.log
+# compose 生产持久化目录（bind mount，含 root 属主文件，避免进入构建上下文）
+deploy/docker-compose/docker_data
+**/docker_data

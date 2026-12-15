@@ -1,0 +1,201 @@
+# MaaS 引擎清单（P0 骨架，随发行版捆绑）
+#
+# 说明：
+#   - 结构遵循 docs/protocol/runtime/engine-manifest.schema.json（schema v1）。
+#   - 平台仅按本清单渲染启动参数并判定；不感知具体引擎实现（ADR-0001 / ADR-0002）。
+#   - 镜像必须固定 digest；此处 digest 为占位（TODO: 发布时替换为真实 sha256）。
+#   - 支持等级：official / community / experimental；必须由实测背书。
+#   - 替代方案（alternatives）为“re-plan”，非透明降级，可能需模型重格式化与重新评估。
+#   - 平台推理运行时封装镜像 maas/model-inference-worker:vllm-rocm 基于本清单同版本 vLLM ROCm
+#     release 构建；compose 的 INFER_GPU_BASE_IMAGE 必须与本清单 vLLM 版本保持同步。
+
+schema_version: "1"
+manifest_version: "0.1.0"
+updated_at: "2026-10-01T00:00:00Z"
+
+engines:
+  # ---------------------------------------------------------------------------
+  # vLLM：启动即加载型；官方 OpenAI 兼容端点；高吞吐 GPU 推理（CUDA/ROCm）
+  # ---------------------------------------------------------------------------
+  - id: vllm
+    display_name: "vLLM"
+    description: "高性能推理引擎，PagedAttention + 连续批处理，OpenAI 兼容"
+    model_formats: [safetensors, pytorch, awq, gptq, fp8]
+    features: [tensor-parallel, pipeline-parallel, lora, quantization]
+    images:
+      cuda:
+        # digest 经镜像站校验一致（vLLM v0.20.1，与实测 ROCm 版本对应）
+        image: "public/engine/vllm-openai:v0.20.1@sha256:9eff9734a30b6713a8566217d36f8277630fd2d31cec7f0a0292835901a23aa4"
+        source: mirror
+        license: "Apache-2.0"
+        platforms: [linux/amd64]
+      rocm:
+        # P0-3 实测（AMD gfx1151 / ROCm 7.2.2 / vLLM 0.20.1）通过，digest 取自实测镜像。
+        # 平台封装镜像 model-inference-worker:vllm-rocm 使用同版本 vLLM ROCm release 作为底座。
+        image: "public/engine/vllm-openai-rocm:latest@sha256:28e8cf652657198bda134f79255c4fbf31009752ed318ab6dfcc531d3c7d43ce"
+        source: mirror
+        license: "Apache-2.0"
+        platforms: [linux/amd64]
+      cuda-jetson:
+        # Jetson L4T 占位（未实测）：与通用 cuda-amd64 隔离；digest 为占位（全零），发布时替换
+        # 底座：nvcr.io/nvidia/l4t-pytorch（匹配设备已刷 L4T，如 r35.2.1 = JetPack 5.1.x）
+        image: "public/engine/vllm-openai-jetson:r35.2.1-pth2.0-py3@sha256:0000000000000000000000000000000000000000000000000000000000000000"
+        source: self-built
+        license: "Apache-2.0"
+        platforms: [linux/arm64]
+    requirements:
+      vendor: [nvidia, amd]
+      arch:
+        nvidia: [sm_80, sm_86, sm_89, sm_90]
+        amd: [gfx90a, gfx942, gfx1100]     # gfx1151 未列入：见 known_limits
+      min_driver:
+        nvidia: "535"
+        amd: "6.0"
+      min_vram_gib: 16                     # 引擎自身最小要求（模型相关需求见模型元数据）
+      runtime: [docker, containerd]
+      devices:
+        amd: ["/dev/kfd", "/dev/dri/renderD128"]
+    launch:
+      args_template:
+        - "--model"
+        - "{{model_path}}"
+        - "--served-model-name"
+        - "{{served_model_name}}"
+        - "--port"
+        - "{{port}}"
+        - "--gpu-memory-utilization"
+        - "{{gpu_memory_utilization}}"
+        - "--max-model-len"
+        - "{{max_model_len}}"
+        - "--tensor-parallel-size"
+        - "{{tensor_parallel_size}}"
+      env_template:
+        HF_HOME: "/models/.cache"
+      port: 8000
+      health_path: "/health"
+      readiness_path: "/v1/models"
+      metrics_path: "/metrics"
+      startup_timeout_seconds: 900
+      shm_size: "2gb"
+      ipc: host
+    support_level:
+      nvidia: official
+      amd: experimental
+    alternatives:
+      - engine: ollama
+        condition: "artifact_format != safetensors && artifact_format != pytorch"
+        requires_reformat: true
+        requires_reevaluation: true
+        notes: "vLLM 不接受 GGUF；需先转换格式"
+      - engine: llama-cpp
+        condition: "vram_or_ram_insufficient"
+        requires_reformat: true
+        requires_reevaluation: true
+        notes: "低显存/统一内存场景改用 GGUF 量化"
+    known_limits:
+      - "AMD iGPU（gfx1151）已于 ROCm 7.2.2 + vLLM 0.20.1 实测可用（无需 HSA_OVERRIDE）；仍为单点验证，维持 experimental"
+      - "张量并行需单容器多卡（单进程多 GPU）"
+      - "平台封装镜像 registry.example.com:15000/maas/model-inference-worker:vllm-0.2.15@sha256:53b62dc4504906bb1f69889e7ed982a40554066a65c265b9a536e5979d41c9cf；由 deploy/scripts/build-inference-vllm.sh 发布，升级 vLLM 需同步 digest"
+      - "Jetson（L4T，arm64）为占位：使用 cuda-jetson 镜像（l4t-pytorch 底座，匹配设备已刷 L4T），需 arm64 原生构建/运行，未实测前维持 experimental"
+    notes: "启动即加载；换模型=换容器"
+
+  # ---------------------------------------------------------------------------
+  # Ollama：模型管理器型；GGUF；跨厂商与 CPU 兜底友好
+  # ---------------------------------------------------------------------------
+  - id: ollama
+    display_name: "Ollama"
+    description: "模型管理与推理一体，按需拉取/加载，GGUF，跨厂商/CPU 友好"
+    model_formats: [gguf]
+    features: [lora, vision, multi-modal, cpu-offloading]
+    images:
+      default:
+        # P0-3 实测（Ollama 0.34.4）通过，digest 取自实测镜像
+        image: "public/engine/ollama:latest@sha256:8262851b2846b87c649eddf3e76beb270c52f4d1bc94559f47efde16b0841551"
+        source: mirror
+        license: "MIT"
+        platforms: [linux/amd64, linux/arm64]
+    requirements:
+      vendor: [nvidia, amd, intel, apple, cpu]
+      min_vram_gib: 0                      # 可 CPU-only
+      runtime: [docker, containerd]
+      devices:
+        amd: ["/dev/kfd", "/dev/dri/renderD128"]
+    launch:
+      env_template:
+        OLLAMA_HOST: "0.0.0.0:{{port}}"
+      port: 11434
+      health_path: "/"
+      readiness_path: "/v1/models"
+      startup_timeout_seconds: 120
+    support_level:
+      amd: official
+      nvidia: official
+      cpu: official
+      intel: community
+      apple: community
+    alternatives:
+      - engine: llama-cpp
+        requires_reformat: false
+        requires_reevaluation: false
+        notes: "同为 GGUF，制品可复用；但运行时行为不同，评测需确认"
+    known_limits:
+      - "单实例内多模型按需加载，显存占用动态，调度需按峰值估算"
+    notes: "模型管理器型：模型可在运行期拉取/加载"
+
+  # ---------------------------------------------------------------------------
+  # llama.cpp：GGUF；覆盖 CPU/Apple/低端 GPU 的通用兜底
+  # ---------------------------------------------------------------------------
+  - id: llama-cpp
+    display_name: "llama.cpp"
+    description: "GGUF 推理，CPU/Apple/低端 GPU 通用兜底"
+    model_formats: [gguf]
+    features: [quantization, cpu-offloading]
+    images:
+      cpu:
+        # P0-3 实测源（ghcr.io/ggml-org），digest 取自实际镜像
+        image: "public/engine/llama.cpp:full@sha256:4abafb26735ba9a220b58ccf8de4cfe7f72d720833b9e607aa17999e113fa78b"
+        source: self-built
+        license: "MIT"
+        platforms: [linux/amd64, linux/arm64]
+      cuda:
+        image: "public/engine/llama.cpp:full-cuda@sha256:0a7b3b1cf87e1632bb2b366d3ab140ab2f6af2588ba8ac01cc56d6169f87af49"
+        source: self-built
+        license: "MIT"
+        platforms: [linux/amd64]
+      rocm:
+        image: "public/engine/llama.cpp:full-rocm@sha256:6e4be15490d005f54c63007d1807f7369cfed9aa92870f8726ef032ac64efb2f"
+        source: self-built
+        license: "MIT"
+        platforms: [linux/amd64]
+      cuda-jetson:
+        # Jetson L4T 占位（未实测）：Jetson 上 llama.cpp(CUDA) 是更务实的低风险选择；digest 为占位
+        image: "public/engine/llama.cpp:full-cuda-jetson-r35.2.1@sha256:0000000000000000000000000000000000000000000000000000000000000000"
+        source: self-built
+        license: "MIT"
+        platforms: [linux/arm64]
+    requirements:
+      vendor: [nvidia, amd, intel, apple, cpu]
+      min_vram_gib: 0
+      runtime: [docker, containerd]
+    launch:
+      args_template:
+        - "--model"
+        - "{{model_path}}"
+        - "--port"
+        - "{{port}}"
+        - "--ctx-size"
+        - "{{max_model_len}}"
+      port: 8080
+      health_path: "/health"
+      readiness_path: "/v1/models"
+      metrics_path: "/metrics"
+      startup_timeout_seconds: 300
+    support_level:
+      cpu: official
+      amd: official
+      nvidia: community
+      apple: community
+    alternatives: []
+    known_limits:
+      - "吞吐低于 vLLM；适合小规模/兜底"
+    notes: "终极兜底引擎（CPU/Apple 可用）"

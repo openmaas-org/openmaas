@@ -1,0 +1,1 @@
+"""MaaS Speech TTS Worker。"""

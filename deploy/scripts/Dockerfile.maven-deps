@@ -1,0 +1,26 @@
+# syntax=docker/dockerfile:1
+# Maven 依赖基础镜像（两阶段之第一阶段，少变）：把全部依赖与插件预热进镜像内 ~/.m2
+# 构建：bash deploy/scripts/build-maven-deps.sh [--tag 0.1.0] [--platform ...] [--registry ...] [--push]
+# 应用 Java 镜像基于本镜像，构建时基本无需联网下载依赖。
+ARG MAVEN_BASE=maven:3.9-eclipse-temurin-17
+FROM ${MAVEN_BASE}
+
+ARG MAVEN_MIRROR_URL=https://maven.aliyun.com/repository/public
+ENV MAVEN_MIRROR_URL=${MAVEN_MIRROR_URL}
+WORKDIR /build
+COPY deploy/scripts/maven-settings.xml /build/.mvn/settings.xml
+
+# 仅拷贝所有 pom（保留目录结构，不含源码）→ 依赖层不会因源码变更而失效
+COPY --parents pom.xml maas-common/pom.xml maas-common/*/pom.xml maas-services/*/pom.xml maas-gateway/pom.xml ./
+
+# 父 POM + 预装 maas-common（编译并 install 到本地仓库）→ 服务构建可省略 -am，仅编译自身
+RUN mvn -B -q -s /build/.mvn/settings.xml -N install -DskipTests
+COPY maas-common ./maas-common
+RUN mvn -B -s /build/.mvn/settings.xml -f maas-common/pom.xml install -DskipTests
+
+# 逐个模块预热依赖与插件（含各服务/测试作用域）→ 应用镜像可离线构建
+RUN for d in maas-gateway maas-services/*; do \
+      [ -f "$d/pom.xml" ] && mvn -B -q -s /build/.mvn/settings.xml -f "$d/pom.xml" dependency:go-offline -DskipTests || true; \
+    done
+
+WORKDIR /build
