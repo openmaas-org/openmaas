@@ -1,6 +1,6 @@
 -- AI-MaaS - AI Model as a Service Platform
 -- Copyright (c) 2026 清如许 <solomonxu@163.com>
--- SPDX-License-Identifier: Apache-2.0
+-- SPDX-License-Identifier: MIT
 --
 -- V22：运行时任务上下文快照；用于 GPU 租约页展示任务、实际显存和耗时
 

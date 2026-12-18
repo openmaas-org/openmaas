@@ -8,7 +8,7 @@ ENV="$ROOT/deploy/docker-compose/.env"
 COMPONENTS="$ROOT/deploy/images/components.yaml"
 
 cur="$(grep -E '^MAAS_RELEASE_TAG=' "$ENV" | head -1 | cut -d= -f2- || true)"
-cur="${cur:-0.2.0}"
+cur="${cur:-0.2.1}"
 IFS='.' read -r major minor patch <<< "$cur"
 major="${major:-0}"; minor="${minor:-0}"; patch="${patch:-0}"
 next=$((patch + 1))

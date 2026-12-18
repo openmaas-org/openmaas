@@ -20,6 +20,7 @@ import { useToast } from '@/composables/useToast'
 import { useLocale } from '@/composables/useLocale'
 import type { BaseModel } from '@/api/types'
 import { tt } from '@/utils/i18nText'
+import { getTenant } from '@/utils/token'
 import { useDraftFields } from '@/composables/useDraftForm'
 import { resolvePuller, usePullerMetrics } from '@/composables/usePullerInfo'
 import PullerDetailDialog from '@/components/basemodel/PullerDetailDialog.vue'
@@ -137,7 +138,7 @@ const estimateStatus = computed(() => {
 
 /** 目标路径只读预览。 */
 const targetPath = computed(() => {
-  const tenant = localStorage.getItem('maas.tenant') || '0'
+  const tenant = getTenant()
   const repo = repoId.value.trim() || '{org}/{model}'
   const rev = revision.value.trim() || 'main'
   return `s3://maas-models/base-models/tenant-${tenant}/${repo}/${rev}/`

@@ -1,16 +1,18 @@
+[English](./CONTRIBUTING.md) | [简体中文](./CONTRIBUTING.zh-CN.md)
+
 # Contributing to OpenMaas
 
-感谢参与 OpenMaas。
+Thank you for contributing to OpenMaas.
 
 ## Before you start
 
-- 小改动可以直接提交 Pull Request。
-- 较大功能、协议或架构变更请先开 Issue 讨论。
-- 不要提交真实密钥、客户数据、内网地址、模型权重或训练数据。
+- Small changes can be submitted directly as a Pull Request.
+- For larger features, protocol, or architecture changes, please open an Issue for discussion first.
+- Do not submit real secrets, customer data, internal addresses, model weights, or training data.
 
 ## Development environment
 
-推荐：
+Recommended:
 
 ```text
 Java 17
@@ -29,19 +31,19 @@ cd maas-web && npm ci && npm run typecheck && npm run i18n:audit
 python3 -m pytest runtimes/common -q
 ```
 
-更完整的构建与 Quickstart 说明见仓库根 `QUICKSTART.md`。
+For more complete build and Quickstart instructions, see `QUICKSTART.md` in the repository root.
 
 ## Pull requests
 
-- 一个 PR 解决一个问题。
-- 描述变更原因、影响范围、验证方式。
-- UI 变更请附截图或说明。
-- 协议、数据库、部署变更请同步文档。
-- 不要 force-push 已评审的公共分支。
+- One PR solves one problem.
+- Describe the reason for the change, the scope of impact, and how it was verified.
+- For UI changes, include screenshots or an explanation.
+- Synchronize documentation for protocol, database, or deployment changes.
+- Do not force-push reviewed public branches.
 
 ## Commit style
 
-示例：
+Examples:
 
 ```text
 feat(serving): add endpoint wake-up
@@ -51,4 +53,4 @@ docs(release): update quickstart
 
 ## License
 
-提交代码即表示同意以 Apache-2.0 许可证贡献，除非另有明确说明。
+By submitting code, you agree to contribute under the Apache-2.0 license unless explicitly stated otherwise.

@@ -13,6 +13,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.maas.common.core.error.ErrorCode;
 import com.maas.common.core.exception.BizException;
 import com.maas.image.app.port.RegistryTransfer;
+import com.maas.image.app.support.ImageRegistryPublicUrl;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -59,6 +60,7 @@ public class ImageMirrorService {
     private final String localUser;
     private final String localPassword;
     private final String repositoryPrefix;
+    private final String publicUrl;
     private final String publicHost;
     private final List<String> pullPlatforms;
 
@@ -75,6 +77,7 @@ public class ImageMirrorService {
         this.localUser = localUser;
         this.localPassword = localPassword;
         this.repositoryPrefix = repositoryPrefix;
+        this.publicUrl = publicUrl == null ? "" : publicUrl;
         this.publicHost = publicUrl != null && !publicUrl.isBlank() ? hostOf(publicUrl) : hostOf(this.localUrl);
         this.pullPlatforms = parsePlatforms(platformsCsv);
     }
@@ -196,7 +199,8 @@ public class ImageMirrorService {
             for (Leaf leaf : plan.leaves()) {
                 selectedPlatforms.add(leaf.platform());
             }
-            String localRef = publicHost + "/" + targetRepo + ":" + tag + "@" + localDigest;
+            String displayHost = ImageRegistryPublicUrl.resolve(publicUrl, publicHost);
+            String localRef = displayHost + "/" + targetRepo + ":" + tag + "@" + localDigest;
             if (progress != null) {
                 progress.onLog("INFO", "本地化完成 " + localRef + " platforms=" + selectedPlatforms);
             }

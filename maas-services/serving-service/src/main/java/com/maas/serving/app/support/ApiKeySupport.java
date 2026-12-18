@@ -20,15 +20,25 @@ public final class ApiKeySupport {
 
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final String PREFIX = "maas_";
+    private static final String OPENAI_PREFIX = "sk-maas_";
 
     private ApiKeySupport() {
     }
 
-    /** 生成新 Key（明文）。 */
+    /** 生成新端点 Key（明文）。 */
     public static String generate() {
+        return generate(PREFIX);
+    }
+
+    /** 生成租户级 OpenAI 兼容入口 Key（明文）。 */
+    public static String generateOpenAi() {
+        return generate(OPENAI_PREFIX);
+    }
+
+    private static String generate(String prefix) {
         byte[] bytes = new byte[32];
         RANDOM.nextBytes(bytes);
-        return PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        return prefix + Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
     /** 展示前缀（不含完整密钥）。 */

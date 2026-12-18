@@ -174,7 +174,7 @@ public class SpeechJobService {
         }
         try {
             // 复用 worker 预签名读取路径；探测结果不落库。
-            String inputUrl = minio.presignGet(inputBucket, objectKey, 900);
+            String inputUrl = minio.presignGetInternal(inputBucket, objectKey, 900);
             SpeechAsrWorkerClient.DetectResult result = asrWorker.detect(inputUrl);
             return new com.maas.speech.adapter.web.dto.SpeechDetectResponse(
                     result.language(), result.probability(), result.audioSeconds());
@@ -254,7 +254,7 @@ public class SpeechJobService {
         }
         try {
             minio.ensureBucket(outputBucket);
-            String outputUrl = minio.presignPut(outputBucket, objectKey, 900);
+            String outputUrl = minio.presignPutInternal(outputBucket, objectKey, 900);
             var result = ttsWorker.submit(String.valueOf(jobId), normalized, voice, rate, outputUrl,
                     job.getRequestId(), job.getTraceId());
             repository.attachWorkerJob(jobId, result.jobId(),
@@ -301,7 +301,7 @@ public class SpeechJobService {
         }
         try {
             String text = secretCipher.decrypt(job.getTtsTextCipher());
-            String outputUrl = minio.presignPut(job.getOutputBucket(),
+            String outputUrl = minio.presignPutInternal(job.getOutputBucket(),
                     job.getOutputObjectKey(), 900);
             var result = ttsWorker.submit(String.valueOf(job.getId()), text,
                     job.getVoiceId(), job.getSpeed(), outputUrl,

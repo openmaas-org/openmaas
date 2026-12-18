@@ -1,3 +1,5 @@
+[简体中文](./04-config-startup.md) | [English](./04-config-startup.en.md)
+
 # 04 配置与启动
 
 > 覆盖：`.env`、Compose、端口、密码、profile、权限。
@@ -77,6 +79,50 @@ Get-Process -Id <PID>
 ### 处置
 
 修改 `.env.quickstart` 中的宿主机端口映射后重启。
+
+## 4.3.1 非 localhost 访问
+
+Quickstart 会自动检测宿主机 IP 并写入 `.env.quickstart`：
+
+- 本机浏览器 / SSH 隧道 / IDE 端口转发：`http://localhost:5173`
+- 局域网或云主机桌面浏览器：`http://<宿主机IP>:5173`
+- Gateway API/健康检查：`http://<宿主机IP>:18080/actuator/health`（不是 Web 登录页）
+
+> 文件预览/下载会直连 MinIO 预签名地址（默认 `19000`）；远程访问需同时放行/转发 `19000`，MinIO 控制台为 `19001`。
+
+### 防火墙与访问方式
+
+- 仅本机使用：`MAAS_HOST_IP=127.0.0.1 bash deploy/scripts/quickstart.sh`
+- 指定 IP：`bash deploy/scripts/quickstart.sh --host-ip 192.0.2.20`
+- Windows + WSL2 优先打开 `http://localhost:5173`；若自动检测到的 WSL2 IP 在 Windows 浏览器不可达，使用 `MAAS_HOST_IP=127.0.0.1 bash deploy/scripts/quickstart.sh`。
+- 局域网访问需在防火墙/云安全组放行 TCP `5173`（Web）与 `19000`（文件预览）；`18080/19001` 仅在需要 API/控制台时放行。
+- 远程环境推荐使用 SSH 端口转发（不暴露公网）：
+
+```bash
+ssh -N -L 5173:127.0.0.1:5173 \
+  -L 19000:127.0.0.1:19000 \
+  -L 18080:127.0.0.1:18080 \
+  -L 19001:127.0.0.1:19001 <user>@<host>
+```
+
+VS Code Remote / 云端 IDE 可在 Ports 面板转发同样端口。
+
+### 自动配置的字段
+
+Quickstart 会按检测到的 IP 更新：
+
+```text
+MAAS_HOST_IP
+MAAS_PUBLIC_HOST
+MAAS_WEB_BASE_URL
+VITE_ALLOWED_HOSTS
+MINIO_PUBLIC_ENDPOINT / MINIO_SERVER_URL / MINIO_BROWSER_REDIRECT_URL
+MINIO_API_CORS_ALLOW_ORIGIN
+```
+
+手工 Compose 时若访问 `http://<宿主机IP>:5173` 出现 403 `Blocked request`，检查 `VITE_ALLOWED_HOSTS` 是否包含该 IP/域名；若文件预览/上传失败，检查 MinIO 地址与 CORS 配置。
+
+**安全提醒**：`18080/19000/19001` 属于管理与数据面，不要直接暴露公网；公网访问请使用反向代理 + TLS，并修改初始管理员密码。详见 [FAQ 08 安全与访问](./08-security-access.md)。
 
 ## 4.4 管理员密码在哪里
 

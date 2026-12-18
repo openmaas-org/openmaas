@@ -22,6 +22,7 @@ import { useToast } from '@/composables/useToast'
 import { copyText } from '@/utils/clipboard'
 import { newIdempotencyKey } from '@/utils/id'
 import { getTenant, getToken } from '@/utils/token'
+import { getRuntimeConfig } from '@/config/runtimeConfig'
 import { tt } from '@/utils/i18nText'
 import { serviceDisplayName } from '@/utils/modelServiceMeta'
 
@@ -571,7 +572,7 @@ function stopImagePolling(): void {
 type RunEnv = 'host' | 'container'
 type ExampleLang = 'curl' | 'python'
 const runEnv = ref<RunEnv>('host')
-const hostGateway = ref(`${window.location.protocol}//${window.location.hostname}:18080`)
+const hostGateway = ref(getRuntimeConfig().gatewayBaseUrl)
 const exampleLang = ref<ExampleLang>('curl')
 
 const baseUrl = computed(() => runEnv.value === 'host'

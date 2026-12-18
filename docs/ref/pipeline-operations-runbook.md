@@ -1,3 +1,5 @@
+[简体中文](./pipeline-operations-runbook.md) | [English](./pipeline-operations-runbook.en.md)
+
 # AI 流水线运维 Runbook
 
 > 关联：ADR-0027、`docs/records/platform/2026-11-10-pipeline-p2-resource-cost.md`

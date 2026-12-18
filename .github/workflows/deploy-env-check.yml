@@ -19,3 +19,5 @@ jobs:
         run: bash deploy/scripts/check-env.sh
       - name: fix-docker-insecure-registry test
         run: bash deploy/scripts/tests/test-fix-docker-insecure.sh
+      - name: Helm lint + template check
+        run: bash deploy/scripts/check-helm.sh

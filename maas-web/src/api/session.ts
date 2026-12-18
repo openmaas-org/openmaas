@@ -6,11 +6,14 @@
 
 import axios from 'axios'
 import {
+  authStorageKey,
   getTenant,
+  getToken,
   getUser,
   isRemembered,
   saveSession
 } from '@/utils/token'
+import { getRuntimeConfig } from '@/config/runtimeConfig'
 
 /**
  * Refresh Session 客户端：独立于业务 axios 实例，避免 401 拦截器递归。
@@ -29,10 +32,19 @@ export interface RefreshResult {
 
 const baseURL = import.meta.env.VITE_API_BASE || '/api/v1'
 const refreshClient = axios.create({ baseURL, timeout: 15000, withCredentials: true })
-const LOCK_KEY = 'maas.auth.refresh.lock'
 const LOCK_TTL_MS = 20_000
 const TAB_ID = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
-const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('maas-auth') : null
+let channel: BroadcastChannel | null = null
+
+function lockKey(): string {
+  return authStorageKey('auth.refresh.lock')
+}
+
+function authChannel(): BroadcastChannel | null {
+  if (channel || typeof BroadcastChannel === 'undefined') return channel
+  channel = new BroadcastChannel(`maas-auth-${getRuntimeConfig().instanceId}`)
+  return channel
+}
 let refreshPromise: Promise<RefreshResult> | null = null
 
 /** 从 JWT 读取 exp（毫秒）；解析失败返回 0。 */
@@ -59,13 +71,13 @@ function applyToken(token: string, expiresAt: number): void {
 export function storeAccessToken(token: string, expiresIn: number): number {
   const expiresAt = Date.now() + Math.max(1, expiresIn) * 1000
   applyToken(token, expiresAt)
-  channel?.postMessage({ type: 'token', token, expiresAt })
+  authChannel()?.postMessage({ type: 'token', token, expiresAt })
   return expiresAt
 }
 
 function readLock(): { owner: string; expiresAt: number } | null {
   try {
-    const raw = localStorage.getItem(LOCK_KEY)
+    const raw = localStorage.getItem(lockKey())
     return raw ? JSON.parse(raw) as { owner: string; expiresAt: number } : null
   } catch {
     return null
@@ -76,7 +88,7 @@ function acquireLock(): boolean {
   const current = readLock()
   if (current && current.owner !== TAB_ID && current.expiresAt > Date.now()) return false
   try {
-    localStorage.setItem(LOCK_KEY, JSON.stringify({
+    localStorage.setItem(lockKey(), JSON.stringify({
       owner: TAB_ID,
       expiresAt: Date.now() + LOCK_TTL_MS
     }))
@@ -88,7 +100,7 @@ function acquireLock(): boolean {
 
 function releaseLock(): void {
   try {
-    if (readLock()?.owner === TAB_ID) localStorage.removeItem(LOCK_KEY)
+    if (readLock()?.owner === TAB_ID) localStorage.removeItem(lockKey())
   } catch {
     // ignore
   }
@@ -102,7 +114,7 @@ function waitForPeerToken(knownToken: string, timeoutMs = 8000): Promise<Refresh
       if (done) return
       done = true
       clearTimeout(timer)
-      channel?.removeEventListener('message', onMessage)
+      authChannel()?.removeEventListener('message', onMessage)
       window.removeEventListener('storage', onStorage)
       resolve(value)
     }
@@ -119,13 +131,13 @@ function waitForPeerToken(knownToken: string, timeoutMs = 8000): Promise<Refresh
       if (event.data?.type === 'token') accept(event.data.token, Number(event.data.expiresAt))
     }
     const onStorage = (event: StorageEvent): void => {
-      if (event.key !== 'maas.tokenExp') return
-      const token = localStorage.getItem('maas.token') || ''
-      const expiresAt = Number(localStorage.getItem('maas.tokenExp') || 0)
+      if (event.key !== authStorageKey('tokenExp')) return
+      const token = getToken()
+      const expiresAt = Number(localStorage.getItem(authStorageKey('tokenExp')) || 0)
       accept(token, expiresAt)
     }
     const timer = setTimeout(() => finish(null), timeoutMs)
-    channel?.addEventListener('message', onMessage)
+    authChannel()?.addEventListener('message', onMessage)
     window.addEventListener('storage', onStorage)
   })
 }
@@ -133,7 +145,7 @@ function waitForPeerToken(knownToken: string, timeoutMs = 8000): Promise<Refresh
 /** 刷新 access token；跨标签只允许一个刷新者。 */
 export async function refreshAccessToken(): Promise<RefreshResult> {
   if (refreshPromise) return refreshPromise
-  const knownToken = localStorage.getItem('maas.token') || sessionStorage.getItem('maas.token') || ''
+  const knownToken = getToken()
   const lock = readLock()
   if (lock && lock.owner !== TAB_ID && lock.expiresAt > Date.now()) {
     const peer = await waitForPeerToken(knownToken)

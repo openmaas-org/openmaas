@@ -12,7 +12,7 @@
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { PhArrowLeft, PhCopy, PhDownloadSimple, PhSpinnerGap, PhWarningCircle } from '@phosphor-icons/vue'
+import { PhArrowLeft, PhCopy, PhDownloadSimple, PhPlugsConnected, PhSpinnerGap, PhWarningCircle } from '@phosphor-icons/vue'
 import { ConfirmDialog, DetailTabs, ErrorState, LineChart, LogPanel, PageHeader, StatCard, StatusTag, type DetailTab, type LineSeries } from '@/components/common'
 import { useToast } from '@/composables/useToast'
 import { useLocale } from '@/composables/useLocale'
@@ -516,6 +516,9 @@ onBeforeUnmount(() => {
       <template #actions>
         <StatusTag v-if="instance" :status="instance.engine" type="engine" />
         <StatusTag v-if="instance" :status="displayStatus" type="inference" />
+        <button class="btn" type="button" @click="router.push('/inference/openai')">
+          <PhPlugsConnected :size="15" /> {{ tt('inference.openaiAccess', 'OpenAI 接入') }}
+        </button>
         <button class="btn" type="button" @click="router.push('/inference')">
           <PhArrowLeft :size="15" /> {{ tt('inferenceDetail.backToList', '返回列表') }}
         </button>
@@ -586,12 +589,21 @@ onBeforeUnmount(() => {
       <section class="panel">
         <h3 class="panel__title">{{ tt('inferenceDetail.connectionInfo', '连接信息') }}</h3>
         <div class="conn">
-          <span class="conn__label">{{ tt('inferenceDetail.endpointUrl', '端点地址') }}</span>
-          <template v-if="instance.endpointUrl">
-            <code class="conn__value">{{ instance.endpointUrl }}</code>
-            <button class="btn" type="button" @click="copy(instance.endpointUrl || '')">
+          <span class="conn__label">{{ tt('inferenceDetail.openaiBaseUrl', 'OpenAI Base URL') }}</span>
+          <template v-if="instance.publicEndpointUrl || instance.endpointUrl">
+            <code class="conn__value">{{ instance.publicEndpointUrl || instance.endpointUrl }}</code>
+            <button class="btn" type="button" @click="copy(instance.publicEndpointUrl || instance.endpointUrl || '')">
               <PhCopy :size="14" /> {{ tt('inferenceDetail.copyEndpoint', '复制端点') }}
             </button>
+            <button class="btn" type="button" @click="router.push('/inference/openai')">
+              <PhPlugsConnected :size="14" /> {{ tt('inferenceDetail.openaiManage', '管理 OpenAI 接入') }}
+            </button>
+            <span v-if="instance.endpointUrl && instance.publicEndpointUrl" class="conn__hint">
+              {{ tt('inferenceDetail.internalEndpoint', '内部地址：{url}', { url: instance.endpointUrl }) }}
+            </span>
+            <span class="conn__hint">
+              {{ tt('inferenceDetail.openaiHint', '使用租户级推理 API Key 与模型别名调用 /v1/chat/completions；下方端点 Key 仅用于旧版 /api/v1/inference/chat') }}
+            </span>
           </template>
           <span v-else class="muted">{{ tt('inferenceDetail.endpointPending', '端点将在部署完成后生成') }}</span>
         </div>
@@ -600,6 +612,7 @@ onBeforeUnmount(() => {
           <code class="conn__value">{{ instance.apiKeyPrefix || '—' }}</code>
           <div class="conn__actions">
             <span class="conn__hint">{{ tt('inferenceDetail.apiKeyOnceHint', '完整 Key 仅在创建或轮换时显示一次') }}</span>
+            <span class="conn__hint">{{ tt('inferenceDetail.legacyKeyHint', '端点级 Key 仅用于旧版 /api/v1/inference/chat') }}</span>
             <button class="btn" type="button" @click="keyAction = 'rotate'">
               {{ tt('inferenceDetail.rotateKey', '轮换 Key') }}
             </button>

@@ -55,12 +55,12 @@ public class FileBundleService {
                 .orElseThrow(() -> new BizException(ErrorCode.NOT_FOUND, "打包任务不存在"));
     }
 
-    /** 下载地址。 */
-    public String downloadUrl(FileExportJob job) {
+    /** 下载地址（按当前请求解析浏览器可达 MinIO endpoint）。 */
+    public String downloadUrl(FileExportJob job, String publicEndpoint) {
         if (!"succeeded".equals(job.status()) || job.bucket() == null || job.objectKey() == null) {
             return null;
         }
-        return minio.presignGet(job.bucket(), job.objectKey(), EXPIRE_SECONDS);
+        return minio.presignGetPublic(job.bucket(), job.objectKey(), EXPIRE_SECONDS, publicEndpoint);
     }
 
     /** 异步打包。 */

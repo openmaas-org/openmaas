@@ -9,6 +9,7 @@
 interface ImportMetaEnv {
   readonly VITE_GATEWAY_URL: string
   readonly VITE_API_BASE: string
+  readonly VITE_FILE_SERVICE_URL?: string
   readonly VITE_USE_POLLING: string
 }
 

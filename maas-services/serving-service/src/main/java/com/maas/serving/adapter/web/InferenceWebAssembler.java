@@ -33,13 +33,19 @@ public final class InferenceWebAssembler {
 
     /** 实例 → 响应（可附带一次性明文 Key）。 */
     public static InferenceResponse toResponse(InferenceInstance instance, long tenantId, String apiKeyOnce) {
+        return toResponse(instance, tenantId, apiKeyOnce, null);
+    }
+
+    /** 实例 → 响应（附带内部地址、公共入口地址与一次性明文 Key）。 */
+    public static InferenceResponse toResponse(InferenceInstance instance, long tenantId,
+                                               String apiKeyOnce, String publicEndpointUrl) {
         return new InferenceResponse(
                 instance.getId(), tenantId, instance.getName(), instance.getArtifactId(),
                 instance.getBaseModelId(),
                 instance.getEngine() == null ? null : instance.getEngine().wire(),
                 instance.getPrecision(), instance.getDevice(),
                 instance.getMaxLoras(), instance.getMaxLoraRank(), instance.getLoraName(),
-                instance.getDeploymentType(), instance.getEndpointUrl(),
+                instance.getDeploymentType(), instance.getEndpointUrl(), publicEndpointUrl,
                 instance.getApiKeyPrefix(), instance.getApiKeyCreatedAt(), instance.getApiKeyRevokedAt(),
                 instance.getAuthMode(), instance.getAuthDisabledUntil(),
                 apiKeyOnce, instance.getOpenaiCompatible(),

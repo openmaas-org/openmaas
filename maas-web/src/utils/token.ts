@@ -11,40 +11,52 @@
  * 记住我 = false → sessionStorage（关闭标签页即失效）
  *
  * 读取时优先 sessionStorage，再回退 localStorage（兼容旧数据）。
- * key 约定：maas.token / maas.user / maas.tenant / maas.remember
+ * key 约定：maas.token / maas.user / maas.tenant / maas.remember；
+ * 多实例同源部署时按 runtimeConfig.instanceId 加命名空间。
  */
+import { getRuntimeConfig } from '@/config/runtimeConfig'
 
-const TOKEN_KEY = 'maas.token'
-const USER_KEY = 'maas.user'
-const TENANT_KEY = 'maas.tenant'
-const REMEMBER_KEY = 'maas.remember'
-const EXPIRES_KEY = 'maas.tokenExp'
+/** 当前实例的认证存储键。 */
+export function authStorageKey(name: string): string {
+  const instanceId = getRuntimeConfig().instanceId
+  return instanceId && instanceId !== 'default' ? `maas.${instanceId}.${name}` : `maas.${name}`
+}
+
+const TOKEN_KEY = 'token'
+const USER_KEY = 'user'
+const TENANT_KEY = 'tenant'
+const REMEMBER_KEY = 'remember'
+const EXPIRES_KEY = 'tokenExp'
 
 /** 读取 token（session 优先）。 */
 export function getToken(): string {
-  return sessionStorage.getItem(TOKEN_KEY) || localStorage.getItem(TOKEN_KEY) || ''
+  const key = authStorageKey(TOKEN_KEY)
+  return sessionStorage.getItem(key) || localStorage.getItem(key) || ''
 }
 
 /** 读取用户名（session 优先）。 */
 export function getUser(): string {
-  return sessionStorage.getItem(USER_KEY) || localStorage.getItem(USER_KEY) || ''
+  const key = authStorageKey(USER_KEY)
+  return sessionStorage.getItem(key) || localStorage.getItem(key) || ''
 }
 
 /** 读取租户 ID（session 优先），默认 0。 */
 export function getTenant(): string {
-  return sessionStorage.getItem(TENANT_KEY) || localStorage.getItem(TENANT_KEY) || '0'
+  const key = authStorageKey(TENANT_KEY)
+  return sessionStorage.getItem(key) || localStorage.getItem(key) || '0'
 }
 
 /** 读取 access token 到期时间（epoch millis）。 */
 export function getTokenExpiresAt(): number {
-  const raw = sessionStorage.getItem(EXPIRES_KEY) || localStorage.getItem(EXPIRES_KEY) || '0'
+  const key = authStorageKey(EXPIRES_KEY)
+  const raw = sessionStorage.getItem(key) || localStorage.getItem(key) || '0'
   const value = Number(raw)
   return Number.isFinite(value) ? value : 0
 }
 
 /** 是否勾选“记住我”。 */
 export function isRemembered(): boolean {
-  return localStorage.getItem(REMEMBER_KEY) === 'true'
+  return localStorage.getItem(authStorageKey(REMEMBER_KEY)) === 'true'
 }
 
 /** 保存会话：按“记住我”写入对应存储。 */
@@ -56,20 +68,22 @@ export function saveSession(
   expiresAt = 0
 ): void {
   clearSession()
-  localStorage.setItem(REMEMBER_KEY, String(remember))
+  const tokenKey = authStorageKey(TOKEN_KEY)
+  const userKey = authStorageKey(USER_KEY)
+  const tenantKey = authStorageKey(TENANT_KEY)
+  const expiresKey = authStorageKey(EXPIRES_KEY)
+  localStorage.setItem(authStorageKey(REMEMBER_KEY), String(remember))
   const storage = remember ? localStorage : sessionStorage
-  storage.setItem(TOKEN_KEY, token)
-  storage.setItem(USER_KEY, user)
-  storage.setItem(TENANT_KEY, String(tenantId))
-  storage.setItem(EXPIRES_KEY, String(expiresAt))
+  storage.setItem(tokenKey, token)
+  storage.setItem(userKey, user)
+  storage.setItem(tenantKey, String(tenantId))
+  storage.setItem(expiresKey, String(expiresAt))
 }
 
 /** 清除会话（保留 remember 偏好）。 */
 export function clearSession(): void {
+  const keys = [TOKEN_KEY, USER_KEY, TENANT_KEY, EXPIRES_KEY].map(authStorageKey)
   for (const storage of [sessionStorage, localStorage]) {
-    storage.removeItem(TOKEN_KEY)
-    storage.removeItem(USER_KEY)
-    storage.removeItem(TENANT_KEY)
-    storage.removeItem(EXPIRES_KEY)
+    for (const key of keys) storage.removeItem(key)
   }
 }

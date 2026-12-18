@@ -21,8 +21,17 @@ global:
   dbUser: "maas"
   hostIp: "192.0.2.10"
   publicHost: "maas.example.com:18080"
+  publicPort: "18080"
+  # 可选：反向代理/标准域名对外地址；空=按当前请求 Host + publicPort 派生
+  publicBaseUrl: ""
+  # 平台实例标识（多实例同源部署时隔离会话/存储）
+  platformInstanceId: "default"
   registryHost: "registry.example.com:15000"
-  minioPublicEndpoint: "http://minio.example.com:19000"
+  registryPublicUrl: ""
+  registryPort: "15000"
+  # 可选：显式 MinIO 公网地址；空=按请求 Host + minioPublicPort 派生
+  minioPublicEndpoint: ""
+  minioPublicPort: "19000"
   logLevel: "INFO"
   storageClass: ""
   # 外部基础设施（留空=使用 chart 内置 Service 名）
@@ -132,6 +141,7 @@ controlPlane:
         GATEWAY_AUTH_REMEMBER_SECONDS: "604800"
         GATEWAY_AUTH_COOKIE_SECURE: "false"
         GATEWAY_AUTH_COOKIE_SAME_SITE: "Lax"
+        GATEWAY_AUTH_REFRESH_COOKIE: "maas_refresh_{{ .Values.global.platformInstanceId }}"
         GATEWAY_RATELIMIT_ENABLED: "true"
         GATEWAY_RATELIMIT_EXCLUDE_PATHS: "/ws/,/actuator,/internal"
         GATEWAY_STATIC_ROLE: "PLATFORM_ADMIN"
@@ -221,7 +231,8 @@ controlPlane:
         SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "8"
         DB_URL: "jdbc:postgresql://{{ include \"maas.postgresHost\" . }}:5432/maas?currentSchema=image&stringtype=unspecified"
         MAAS_REGISTRY_URL: "http://{{ .Values.global.registryHost }}"
-        MAAS_REGISTRY_PUBLIC_URL: "{{ .Values.global.registryHost }}"
+        MAAS_REGISTRY_PUBLIC_URL: "{{ .Values.global.registryPublicUrl }}"
+        MAAS_REGISTRY_PORT: "{{ .Values.global.registryPort }}"
         MAAS_MINIO_ENDPOINT: "http://{{ include \"maas.minioHost\" . }}:9000"
         MAAS_IMAGE_INDEX_BUCKET: "maas-images"
         MAAS_IMAGE_CATALOG_STRICT: "false"

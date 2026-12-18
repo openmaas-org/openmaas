@@ -27,5 +27,6 @@ public record PipelineTriggerResponse(
         @Schema(description = "是否启用") Boolean enabled,
         @Schema(description = "下一次触发时间") OffsetDateTime nextRunAt,
         @Schema(description = "最近触发时间") OffsetDateTime lastRunAt,
-        @Schema(description = "创建时间") OffsetDateTime createdAt) {
+        @Schema(description = "创建时间") OffsetDateTime createdAt,
+        @Schema(description = "当前实例可用的完整 Webhook 地址") String webhookUrl) {
 }

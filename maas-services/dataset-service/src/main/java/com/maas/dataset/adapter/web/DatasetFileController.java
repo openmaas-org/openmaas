@@ -18,6 +18,7 @@ import com.maas.dataset.adapter.web.dto.ParquetPreviewResponse;
 import com.maas.common.minio.MinioTemplate;
 import com.maas.common.minio.ParquetPreview;
 import com.maas.common.minio.StoragePathSupport;
+import com.maas.common.web.MinioPublicEndpointResolver;
 import com.maas.dataset.adapter.web.dto.DatasetFileTreeResponse;
 import com.maas.dataset.adapter.web.dto.FileChunkResponse;
 import com.maas.dataset.adapter.web.dto.FileUrlResponse;
@@ -33,6 +34,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import jakarta.servlet.http.HttpServletRequest;
 
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -60,15 +62,18 @@ public class DatasetFileController {
     private final DatasetRepository datasetRepository;
     private final DatasetImportTaskRepository importTaskRepository;
     private final MinioTemplate minioTemplate;
+    private final MinioPublicEndpointResolver publicEndpointResolver;
     private final ObjectMapper objectMapper;
 
     public DatasetFileController(DatasetRepository datasetRepository,
                                  DatasetImportTaskRepository importTaskRepository,
                                  MinioTemplate minioTemplate,
+                                 MinioPublicEndpointResolver publicEndpointResolver,
                                  ObjectMapper objectMapper) {
         this.datasetRepository = datasetRepository;
         this.importTaskRepository = importTaskRepository;
         this.minioTemplate = minioTemplate;
+        this.publicEndpointResolver = publicEndpointResolver;
         this.objectMapper = objectMapper;
     }
 
@@ -189,7 +194,8 @@ public class DatasetFileController {
     public Result<FileUrlResponse> url(
             @Parameter(description = "数据集 ID") @PathVariable Long id,
             @Parameter(description = "文件名") @RequestParam String name,
-            @Parameter(description = "有效秒数") @RequestParam(defaultValue = "3600") long expiry) {
+            @Parameter(description = "有效秒数") @RequestParam(defaultValue = "3600") long expiry,
+            HttpServletRequest request) {
         Dataset dataset = requireDataset(id);
         String prefix = resolvePrefix(dataset);
         if (prefix == null) {
@@ -211,7 +217,8 @@ public class DatasetFileController {
             String[] ref = referenceSource(prefix, safe);
             String bucket = ref == null ? parsed[0] : ref[0];
             String objectKey = ref == null ? key : ref[1];
-            String url = minioTemplate.presignGet(bucket, objectKey, exp);
+            String url = minioTemplate.presignGetPublic(bucket, objectKey, exp,
+                    publicEndpointResolver.resolve(request));
             return Result.ok(new FileUrlResponse(safe, url, exp));
         } catch (Exception ex) {
             throw new BizException(ErrorCode.NOT_FOUND, "文件不存在或不可读");

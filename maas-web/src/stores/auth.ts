@@ -9,6 +9,7 @@ import { computed, ref } from 'vue'
 import { validateToken } from '@/api/auth'
 import { refreshAccessToken, revokeRemoteSession } from '@/api/session'
 import {
+  authStorageKey,
   clearSession,
   getTenant,
   getToken,
@@ -28,7 +29,7 @@ export const useAuthStore = defineStore('auth', () => {
   const tenantId = ref<number>(Number(getTenant() || 0))
   const remember = ref<boolean>(isRemembered())
   /** 是否需强制修改初始密码（登录取自网关）。 */
-  const mustChangePassword = ref<boolean>(localStorage.getItem('maas.mustChange') === '1')
+  const mustChangePassword = ref<boolean>(localStorage.getItem(authStorageKey('mustChange')) === '1')
   const expiresAt = ref<number>(getTokenExpiresAt())
 
   const isAuthenticated = computed(() => !!token.value)
@@ -42,7 +43,7 @@ export const useAuthStore = defineStore('auth', () => {
     remember.value = keep
     mustChangePassword.value = mustChange
     expiresAt.value = Date.now() + Math.max(1, expiresIn) * 1000
-    localStorage.setItem('maas.mustChange', mustChange ? '1' : '0')
+    localStorage.setItem(authStorageKey('mustChange'), mustChange ? '1' : '0')
     saveSession(newToken, user, tenant, keep, expiresAt.value)
   }
 
@@ -53,7 +54,7 @@ export const useAuthStore = defineStore('auth', () => {
     username.value = ''
     tenantId.value = 0
     mustChangePassword.value = false
-    localStorage.removeItem('maas.mustChange')
+    localStorage.removeItem(authStorageKey('mustChange'))
     expiresAt.value = 0
     clearSession()
   }

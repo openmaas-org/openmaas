@@ -419,6 +419,8 @@ export interface PipelineTrigger {
   triggerType: 'CRON' | 'WEBHOOK'
   cronExpr?: string | null
   webhookToken: string
+  /** 后端按当前请求解析出的 Webhook 完整地址。 */
+  webhookUrl?: string
   pipelineId?: string | number | null
   configJson: string
   enabled: boolean

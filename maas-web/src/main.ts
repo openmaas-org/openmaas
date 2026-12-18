@@ -9,10 +9,11 @@ import { createPinia } from 'pinia'
 import App from './App.vue'
 import router from './router'
 import i18n, { initialLocale, setI18nLocale } from './i18n'
+import { loadRuntimeConfig } from './config/runtimeConfig'
 
 /** 启动：先加载语言包（含 <html lang>），再挂载应用。 */
 async function bootstrap() {
-  await setI18nLocale(initialLocale())
+  await Promise.all([setI18nLocale(initialLocale()), loadRuntimeConfig()])
   createApp(App).use(createPinia()).use(router).use(i18n).mount('#app')
 }
 

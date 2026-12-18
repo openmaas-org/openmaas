@@ -84,12 +84,13 @@ public class DatasetDirectUploadService {
      * @param size      文件字节数
      * @return 初始化结果
      */
-    public InitResult init(Long datasetId, String path, long size) {
+    public InitResult init(Long datasetId, String path, long size, String publicEndpoint) {
         Dataset dataset = requireDataset(datasetId);
         String key = buildKey(dataset, path);
         String[] parsed = MinioTemplate.parseUri("s3://" + bucket() + "/" + key);
         if (size > 0 && size < singleThreshold) {
-            String url = minioTemplate.presignPut(parsed[0], parsed[1], presignExpiry);
+            String url = minioTemplate.presignPutPublic(parsed[0], parsed[1], presignExpiry,
+                    publicEndpoint);
             return new InitResult(key, "put", url, null, 0, 0);
         }
         int partCount = size > 0 ? (int) ((size + partSize - 1) / partSize) : 1;
@@ -100,10 +101,12 @@ public class DatasetDirectUploadService {
     }
 
     /** 某分片预签名 URL。 */
-    public String presignPart(Long datasetId, String key, String uploadId, int partNumber) {
+    public String presignPart(Long datasetId, String key, String uploadId, int partNumber,
+                               String publicEndpoint) {
         assertKeyOwned(datasetId, key);
         String[] parsed = MinioTemplate.parseUri("s3://" + bucket() + "/" + key);
-        return minioTemplate.presignPart(parsed[0], parsed[1], uploadId, partNumber, presignExpiry);
+        return minioTemplate.presignPartPublic(parsed[0], parsed[1], uploadId, partNumber,
+                presignExpiry, publicEndpoint);
     }
 
     /** 完成分片上传。 */

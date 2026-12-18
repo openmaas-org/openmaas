@@ -16,6 +16,7 @@ import com.maas.common.core.tenant.TenantContext;
 import com.maas.image.domain.entity.BuildTask;
 import com.maas.image.domain.entity.ImageSpec;
 import com.maas.image.app.port.RegistryClient;
+import com.maas.image.app.support.ImageRegistryPublicUrl;
 import com.maas.image.domain.repository.BuildTaskEventRepository;
 import com.maas.image.domain.repository.BuildTaskRepository;
 import com.maas.image.domain.repository.ImageArtifactRepository;
@@ -67,6 +68,7 @@ public class BuildTaskService {
     private final com.maas.image.app.port.NodeCatalog nodeCatalog;
     private final ImageDispositionService dispositionService;
     private final ImageDependencyRepository dependencyRepository;
+    private final String publicUrl;
     private final String registryHost;
 
     public BuildTaskService(BuildTaskRepository taskRepository,
@@ -107,6 +109,7 @@ public class BuildTaskService {
         this.nodeCatalog = nodeCatalog;
         this.dispositionService = dispositionService;
         this.dependencyRepository = dependencyRepository;
+        this.publicUrl = publicUrl == null ? "" : publicUrl;
         this.registryHost = hostOf(publicUrl == null || publicUrl.isBlank() ? registryUrl : publicUrl);
     }
 
@@ -153,7 +156,8 @@ public class BuildTaskService {
                 String name = root.path("metadata").path("name").asText("image");
                 String app = name.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9-]", "-");
                 long tenantId = TenantContext.getTenantId();
-                String repo = (registryHost.isBlank() ? "" : registryHost + "/") + "private/" + tenantId + "/" + app;
+                String displayHost = ImageRegistryPublicUrl.resolve(publicUrl, registryHost);
+                String repo = (displayHost.isBlank() ? "" : displayHost + "/") + "private/" + tenantId + "/" + app;
                 output.put("repository", repo);
                 if (output.path("tag").asText("").isBlank()) {
                     output.put("tag", "v0.0.0");

@@ -119,3 +119,10 @@ jobs:
         run: bash deploy/scripts/check-jetson-profile.sh
       - name: GPU workload lease coverage
         run: bash deploy/scripts/check-gpu-workloads.sh
+      - name: Docs bilingual manifest
+        run: |
+          if [[ -f docs/i18n-manifest.json && -f deploy/scripts/check-docs-i18n.py ]]; then
+            python3 deploy/scripts/check-docs-i18n.py
+          else
+            echo "docs i18n manifest not present in this checkout; skipping"
+          fi

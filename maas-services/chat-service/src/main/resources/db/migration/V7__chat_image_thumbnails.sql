@@ -1,6 +1,6 @@
 -- AI-MaaS - AI Model as a Service Platform
 -- Copyright (c) 2026 清如许 <solomonxu@163.com>
--- SPDX-License-Identifier: Apache-2.0
+-- SPDX-License-Identifier: MIT
 --
 -- V7：图片缩略图（真人上传/AI 配图共用）
 

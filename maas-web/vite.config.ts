@@ -28,9 +28,10 @@ export default defineConfig(({ mode }) => {
       // 容器/虚拟机 bind mount 场景下 inotify 可能不触发，用 VITE_USE_POLLING=true 开启轮询监听
       watch: { usePolling: env.VITE_USE_POLLING === 'true' },
       proxy: {
-        '/api': { target: gateway, changeOrigin: true },
-        '/ws': { target: gateway, ws: true, changeOrigin: true },
-        '/actuator': { target: gateway, changeOrigin: true }
+        // 保留浏览器 Host，供后端按当前访问地址生成预签名/公共地址
+        '/api': { target: gateway, changeOrigin: false, xfwd: true },
+        '/ws': { target: gateway, ws: true, changeOrigin: false, xfwd: true },
+        '/actuator': { target: gateway, changeOrigin: false, xfwd: true }
       }
     }
   }

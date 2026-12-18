@@ -1,3 +1,5 @@
+[简体中文](./06-build-images.md) | [English](./06-build-images.en.md)
+
 # 06 构建与镜像
 
 > 覆盖：Maven 依赖、基础镜像、BuildKit、多架构、registry、构建缓存。

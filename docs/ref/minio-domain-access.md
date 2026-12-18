@@ -1,3 +1,5 @@
+[简体中文](./minio-domain-access.md) | [English](./minio-domain-access.en.md)
+
 # MinIO 域名访问（LAN/VPN）
 
 > 目标：浏览器通过 `web.example.com` 访问平台，通过 `minio.example.com` 直读/直传 MinIO。

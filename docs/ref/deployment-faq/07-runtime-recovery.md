@@ -1,3 +1,5 @@
+[简体中文](./07-runtime-recovery.md) | [English](./07-runtime-recovery.en.md)
+
 # 07 运行与恢复
 
 > 覆盖：启动顺序、健康检查、网关、OOM、数据库恢复、迁移、节点离线。

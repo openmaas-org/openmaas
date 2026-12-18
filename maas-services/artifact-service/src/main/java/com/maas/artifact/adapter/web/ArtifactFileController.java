@@ -20,6 +20,7 @@ import com.maas.artifact.adapter.web.dto.ParquetPreviewResponse;
 import com.maas.common.minio.MinioTemplate;
 import com.maas.common.minio.ParquetPreview;
 import com.maas.common.minio.StoragePathSupport;
+import com.maas.common.web.MinioPublicEndpointResolver;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -28,6 +29,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import jakarta.servlet.http.HttpServletRequest;
 
 import java.io.InputStream;
 import java.util.Base64;
@@ -52,11 +54,14 @@ public class ArtifactFileController {
 
     private final ModelArtifactRepository artifactRepository;
     private final MinioTemplate minioTemplate;
+    private final MinioPublicEndpointResolver publicEndpointResolver;
 
     public ArtifactFileController(ModelArtifactRepository artifactRepository,
-                                  MinioTemplate minioTemplate) {
+                                  MinioTemplate minioTemplate,
+                                  MinioPublicEndpointResolver publicEndpointResolver) {
         this.artifactRepository = artifactRepository;
         this.minioTemplate = minioTemplate;
+        this.publicEndpointResolver = publicEndpointResolver;
     }
 
     /** 制品存储目录：单文件 URI 自动取父目录。 */
@@ -153,7 +158,8 @@ public class ArtifactFileController {
     public Result<FileUrlResponse> url(
             @Parameter(description = "制品 ID") @PathVariable Long id,
             @Parameter(description = "文件名") @RequestParam String name,
-            @Parameter(description = "有效秒数") @RequestParam(defaultValue = "900") long expiry) {
+            @Parameter(description = "有效秒数") @RequestParam(defaultValue = "900") long expiry,
+            HttpServletRequest request) {
         ModelArtifact artifact = artifactRepository.findById(id)
                 .orElseThrow(() -> new BizException(ErrorCode.NOT_FOUND, "制品不存在"));
         String uri = resolveUri(artifact);
@@ -170,7 +176,8 @@ public class ArtifactFileController {
         String key = FilePreviewSupport.resolveKey(parsed[1], safe);
         long exp = Math.max(300, Math.min(expiry, 900));
         try {
-            String url = minioTemplate.presignGet(parsed[0], key, exp);
+            String url = minioTemplate.presignGetPublic(parsed[0], key, exp,
+                    publicEndpointResolver.resolve(request));
             return Result.ok(new FileUrlResponse(safe, url, exp));
         } catch (Exception ex) {
             throw new BizException(ErrorCode.NOT_FOUND, "文件不存在或不可读");

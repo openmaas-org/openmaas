@@ -1,6 +1,6 @@
 -- AI-MaaS - AI Model as a Service Platform
 -- Copyright (c) 2026 清如许 <solomonxu@163.com>
--- SPDX-License-Identifier: Apache-2.0
+-- SPDX-License-Identifier: MIT
 --
 -- V3：成本单位由「分」统一为「元」（含历史数据换算：分 → 元）
 

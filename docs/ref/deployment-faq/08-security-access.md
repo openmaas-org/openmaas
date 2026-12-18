@@ -1,3 +1,5 @@
+[简体中文](./08-security-access.md) | [English](./08-security-access.en.md)
+
 # 08 安全与访问
 
 > 覆盖：密钥、密码、TLS、CORS、公网暴露、RBAC、审计。

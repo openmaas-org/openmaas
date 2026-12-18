@@ -17,9 +17,15 @@ data:
   DB_USER: {{ .Values.global.dbUser | quote }}
   MINIO_ENDPOINT: {{ printf "http://%s:9000" (include "maas.minioHost" .) | quote }}
   MINIO_PUBLIC_ENDPOINT: {{ .Values.global.minioPublicEndpoint | quote }}
+  MINIO_PUBLIC_PORT: {{ .Values.global.minioPublicPort | quote }}
   MAAS_HOST_IP: {{ .Values.global.hostIp | quote }}
   MAAS_PUBLIC_HOST: {{ .Values.global.publicHost | quote }}
+  MAAS_PUBLIC_PORT: {{ .Values.global.publicPort | quote }}
+  MAAS_PUBLIC_BASE_URL: {{ .Values.global.publicBaseUrl | quote }}
+  MAAS_PLATFORM_INSTANCE_ID: {{ .Values.global.platformInstanceId | quote }}
   MAAS_REGISTRY_HOST: {{ .Values.global.registryHost | quote }}
+  MAAS_REGISTRY_PUBLIC_URL: {{ .Values.global.registryPublicUrl | quote }}
+  MAAS_REGISTRY_PORT: {{ .Values.global.registryPort | quote }}
   LOGGING_LEVEL_COM_MAAS: {{ .Values.global.logLevel | quote }}
   # Java 服务统一基线：低初始堆 + G1 周期回收；堆上限随容器 resources.limits.memory
   # 1G/2G 服务用 50%，3G/4G/5G 重服务在 values.yaml 覆盖为 60%

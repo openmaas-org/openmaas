@@ -22,19 +22,24 @@ public final class PublicUrlResolver {
      * @return host[:port]
      */
     public static String host(String configured, HttpServletRequest request) {
+        if (request != null) {
+            String xfHost = first(request.getHeader("X-Forwarded-Host"));
+            if (xfHost != null) {
+                return xfHost;
+            }
+            String fwdHost = forwardedParam(request.getHeader("Forwarded"), "host");
+            if (fwdHost != null) {
+                return fwdHost;
+            }
+            String host = first(request.getHeader("Host"));
+            if (host != null) {
+                return host;
+            }
+        }
         if (configured != null && !configured.isBlank()) {
             return configured.trim();
         }
-        String xfHost = first(request.getHeader("X-Forwarded-Host"));
-        if (xfHost != null) {
-            return xfHost;
-        }
-        String fwdHost = forwardedParam(request.getHeader("Forwarded"), "host");
-        if (fwdHost != null) {
-            return fwdHost;
-        }
-        String host = first(request.getHeader("Host"));
-        return host != null ? host : "localhost:18080";
+        return "localhost:18080";
     }
 
     /**
@@ -44,6 +49,9 @@ public final class PublicUrlResolver {
      * @return http/https
      */
     public static String scheme(HttpServletRequest request) {
+        if (request == null) {
+            return "http";
+        }
         String xf = first(request.getHeader("X-Forwarded-Proto"));
         if (xf != null) {
             return xf;

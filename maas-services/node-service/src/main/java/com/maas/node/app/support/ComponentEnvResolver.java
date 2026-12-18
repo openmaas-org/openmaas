@@ -77,6 +77,15 @@ public class ComponentEnvResolver {
         return colon > 0 ? s.substring(0, colon) : s;
     }
 
+    /** 组件环境中使用的 registry host；未显式配置时从管理面 host 派生。 */
+    private String effectiveRegistryHost() {
+        if (registryHost != null && !registryHost.isBlank()) {
+            return registryHost;
+        }
+        String host = managementHost();
+        return host.isBlank() || "localhost".equals(host) ? "" : host + ":15000";
+    }
+
     /** 角色对应的 hub WebSocket 路径；未知/null 表示无 hub（如 image-builder）。 */
     static String hubPath(String role) {
         if (role == null) {
@@ -149,15 +158,16 @@ public class ComponentEnvResolver {
         if ("image-builder".equals(role)) {
             env.put("MAAS_IMAGE_URL", imagePublicUrl != null && !imagePublicUrl.isBlank()
                     ? imagePublicUrl : "http://" + host + ":18092");
-            if (registryHost != null && !registryHost.isBlank()) {
-                env.put("MAAS_REGISTRY_URL", registryHost);
+            String effectiveRegistry = effectiveRegistryHost();
+            if (!effectiveRegistry.isBlank()) {
+                env.put("MAAS_REGISTRY_URL", effectiveRegistry);
             }
             env.put("MAAS_BUILDER_NODE_ID", nodeId);
             // 构建缓存：默认启用 registry 远程缓存（跨节点/持久复用层，避免重复下载基础镜像层）
             String cacheRef = builderCacheRef != null && !builderCacheRef.isBlank()
                     ? builderCacheRef
-                    : (registryHost != null && !registryHost.isBlank()
-                        ? registryHost + "/maas/cache/builder:buildcache" : "");
+                    : (!effectiveRegistry.isBlank()
+                        ? effectiveRegistry + "/maas/cache/builder:buildcache" : "");
             if (!cacheRef.isBlank()) {
                 env.put("MAAS_BUILDER_CACHE_REF", cacheRef);
             }
@@ -170,10 +180,11 @@ public class ComponentEnvResolver {
         if ("image-scanner".equals(role) || "scanner".equals(role)) {
             env.put("MAAS_IMAGE_URL", imagePublicUrl != null && !imagePublicUrl.isBlank()
                     ? imagePublicUrl : "http://" + host + ":18092");
-            if (registryHost != null && !registryHost.isBlank()) {
-                env.put("MAAS_REGISTRY_URL", registryHost);
-                env.put("TRIVY_DB_REPOSITORY", registryHost + "/public/base/tool/trivy-db:2");
-                env.put("TRIVY_JAVA_DB_REPOSITORY", registryHost + "/public/base/tool/trivy-java-db:1");
+            String effectiveRegistry = effectiveRegistryHost();
+            if (!effectiveRegistry.isBlank()) {
+                env.put("MAAS_REGISTRY_URL", effectiveRegistry);
+                env.put("TRIVY_DB_REPOSITORY", effectiveRegistry + "/public/base/tool/trivy-db:2");
+                env.put("TRIVY_JAVA_DB_REPOSITORY", effectiveRegistry + "/public/base/tool/trivy-java-db:1");
                 env.put("TRIVY_INSECURE", "true");
             }
             env.put("MAAS_SCANNER_NAME", componentName == null ? "" : componentName);

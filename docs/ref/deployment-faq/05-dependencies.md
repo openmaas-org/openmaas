@@ -1,3 +1,5 @@
+[简体中文](./05-dependencies.md) | [English](./05-dependencies.en.md)
+
 # 05 依赖组件
 
 > 覆盖：PostgreSQL、MinIO、Nacos、Redis、Gateway、image-scanner、ClamAV。

@@ -63,7 +63,7 @@ public class SpeechJobDispatcher {
             return;
         }
         try {
-            String inputUrl = minio.presignGet(job.getInputBucket(), job.getInputObjectKey(), 900);
+            String inputUrl = minio.presignGetInternal(job.getInputBucket(), job.getInputObjectKey(), 900);
             var result = worker.submit(String.valueOf(job.getId()), inputUrl, job.getLanguage(),
                     job.getRequestId(), job.getTraceId());
             repository.attachWorkerJob(job.getId(), result.jobId(),

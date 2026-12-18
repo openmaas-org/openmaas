@@ -1,6 +1,6 @@
 -- AI-MaaS - AI Model as a Service Platform
 -- Copyright (c) 2026 清如许 <solomonxu@163.com>
--- SPDX-License-Identifier: Apache-2.0
+-- SPDX-License-Identifier: MIT
 --
 -- V1：管理面表结构：租户 / 用户 / 角色 / 用户角色 / 审计日志 / 系统设置
 

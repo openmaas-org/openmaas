@@ -12,6 +12,7 @@ import com.maas.common.core.result.Result;
 import com.maas.common.minio.ArchiveLister;
 import com.maas.common.minio.MinioTemplate;
 import com.maas.common.minio.ParquetPreview;
+import com.maas.common.web.MinioPublicEndpointResolver;
 import com.maas.file.storage.StorageResolver;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import jakarta.servlet.http.HttpServletRequest;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -55,10 +57,13 @@ public class FileContentController {
 
     private final StorageResolver resolver;
     private final MinioTemplate minio;
+    private final MinioPublicEndpointResolver publicEndpointResolver;
 
-    public FileContentController(StorageResolver resolver, MinioTemplate minio) {
+    public FileContentController(StorageResolver resolver, MinioTemplate minio,
+                                 MinioPublicEndpointResolver publicEndpointResolver) {
         this.resolver = resolver;
         this.minio = minio;
+        this.publicEndpointResolver = publicEndpointResolver;
     }
 
     @Operation(summary = "压缩包列目录")
@@ -179,19 +184,21 @@ public class FileContentController {
     @Operation(summary = "导出清单（预签名直链，避免管理面打包）")
     @GetMapping("/export-bundle")
     public Result<List<Map<String, Object>>> exportBundle(@RequestParam String domain, @RequestParam long id,
-                                                          @RequestParam(defaultValue = "3600") long expiry) {
+                                                          @RequestParam(defaultValue = "3600") long expiry,
+                                                          HttpServletRequest request) {
         String uri = resolver.resolveUri(domain, id);
         String prefix = uri.startsWith("s3://") ? uri.substring(5) : uri;
         int slash = prefix.indexOf('/');
         String bucket = prefix.substring(0, slash);
         String base = prefix.substring(slash + 1);
         List<Map<String, Object>> files = new ArrayList<>();
+        String publicEndpoint = publicEndpointResolver.resolve(request);
         for (MinioTemplate.ObjectEntry e : minio.listObjects(bucket, base)) {
             if (e.size() == 0) {
                 continue;
             }
             files.add(Map.of("name", e.name(),
-                    "url", minio.presignGet(bucket, e.objectKey(), expiry),
+                    "url", minio.presignGetPublic(bucket, e.objectKey(), expiry, publicEndpoint),
                     "expiresInSeconds", expiry));
             if (files.size() >= MAX_EXPORT_FILES) {
                 break;

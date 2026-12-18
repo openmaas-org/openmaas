@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="720" viewBox="0 0 1120 720" role="img" aria-labelledby="title desc" font-family="'Inter', 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', Arial, sans-serif">
+<title id="title">OpenMaas Capability Map</title>
+<desc id="desc">One self-hosted platform from data assets to delivered applications</desc>
+<rect x="0.5" y="0.5" width="1119" height="719" rx="20" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="40" y="28" width="104" height="24" rx="12" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1"/><text x="92" y="44.5" font-size="10.5" font-weight="700" fill="#2563eb" text-anchor="middle" letter-spacing="1.1">OPENMAAS</text><text x="40" y="78" font-size="30" font-weight="800" fill="#0f172a" text-anchor="start">OpenMaas Capability Map</text><text x="40" y="104" font-size="14" font-weight="400" fill="#64748b" text-anchor="start">One self-hosted platform from data assets to delivered applications</text><text x="1080" y="44.5" font-size="10.5" font-weight="600" fill="#94a3b8" text-anchor="end" letter-spacing="0.8">SELF-HOSTED · BASE-MODEL AGNOSTIC</text>
+<rect x="37" y="126" width="248" height="450" rx="16" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1"/>
+<rect x="53" y="142" width="38" height="38" rx="10" fill="#2563eb"/>
+<g transform="translate(62,151)" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="10" cy="4.5" rx="7" ry="3"/><path d="M3 4.5v5.5c0 1.7 3.1 3 7 3s7-1.3 7-3V4.5"/><path d="M3 10v5.5c0 1.7 3.1 3 7 3s7-1.3 7-3V10"/></g>
+<text x="103" y="164" font-size="19" font-weight="700" fill="#1d4ed8" text-anchor="start">Data Assets</text>
+<text x="103" y="183" font-size="9.8" font-weight="600" fill="#2563eb" text-anchor="start" letter-spacing="0.7">FOUNDATION</text>
+<rect x="51" y="196" width="220" height="80" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="63" y="216" width="3" height="40" rx="1.5" fill="#2563eb"/>
+<text x="76" y="228" font-size="15.5" font-weight="700" fill="#0f172a" text-anchor="start">Base Models</text>
+<text x="76" y="252" font-size="11.8" font-weight="400" fill="#64748b" text-anchor="start">Register · Pull · Scan</text>
+<rect x="51" y="286" width="220" height="80" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="63" y="306" width="3" height="40" rx="1.5" fill="#2563eb"/>
+<text x="76" y="318" font-size="15.5" font-weight="700" fill="#0f172a" text-anchor="start">Datasets</text>
+<text x="76" y="342" font-size="11.8" font-weight="400" fill="#64748b" text-anchor="start">Import · Version · Lineage</text>
+<rect x="51" y="376" width="220" height="80" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="63" y="396" width="3" height="40" rx="1.5" fill="#2563eb"/>
+<text x="76" y="408" font-size="15.5" font-weight="700" fill="#0f172a" text-anchor="start">Model Variants</text>
+<text x="76" y="432" font-size="11.8" font-weight="400" fill="#64748b" text-anchor="start">Minimal deployable units</text>
+<rect x="51" y="466" width="220" height="80" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="63" y="486" width="3" height="40" rx="1.5" fill="#2563eb"/>
+<text x="76" y="498" font-size="15.5" font-weight="700" fill="#0f172a" text-anchor="start">Runtime Images</text>
+<text x="76" y="522" font-size="11.8" font-weight="400" fill="#64748b" text-anchor="start">Build · Publish · Offline</text>
+<path d="M 290.5 359.5 L 297.5 366 L 290.5 372.5" fill="none" stroke="#64748b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="303" y="126" width="248" height="450" rx="16" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1"/>
+<rect x="319" y="142" width="38" height="38" rx="10" fill="#7c3aed"/>
+<g transform="translate(328,151)" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3h4M9 3v5.2l-4.6 7.4A2 2 0 0 0 6.1 19h7.8a2 2 0 0 0 1.7-3.4L11 8.2V3"/><path d="M6.8 13.5h6.4"/></g>
+<text x="369" y="164" font-size="19" font-weight="700" fill="#6d28d9" text-anchor="start">Model R&amp;D</text>
+<text x="369" y="183" font-size="9.8" font-weight="600" fill="#7c3aed" text-anchor="start" letter-spacing="0.7">BUILD &amp; EVALUATE</text>
+<rect x="317" y="196" width="220" height="80" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="329" y="216" width="3" height="40" rx="1.5" fill="#7c3aed"/>
+<text x="342" y="228" font-size="15.5" font-weight="700" fill="#0f172a" text-anchor="start">Training</text>
+<text x="342" y="252" font-size="11.8" font-weight="400" fill="#64748b" text-anchor="start">LoRA / QLoRA · Multi-paradigm</text>
+<rect x="317" y="286" width="220" height="80" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="329" y="306" width="3" height="40" rx="1.5" fill="#7c3aed"/>
+<text x="342" y="318" font-size="15.5" font-weight="700" fill="#0f172a" text-anchor="start">Compression</text>
+<text x="342" y="342" font-size="11.8" font-weight="400" fill="#64748b" text-anchor="start">Quantize · Prune · Distill</text>
+<rect x="317" y="376" width="220" height="80" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="329" y="396" width="3" height="40" rx="1.5" fill="#7c3aed"/>
+<text x="342" y="408" font-size="15.5" font-weight="700" fill="#0f172a" text-anchor="start">Evaluation</text>
+<text x="342" y="432" font-size="11.8" font-weight="400" fill="#64748b" text-anchor="start">Golden sets · Quality gates</text>
+<rect x="317" y="466" width="220" height="80" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="329" y="486" width="3" height="40" rx="1.5" fill="#7c3aed"/>
+<text x="342" y="498" font-size="15.5" font-weight="700" fill="#0f172a" text-anchor="start">Pipeline</text>
+<text x="342" y="522" font-size="11.8" font-weight="400" fill="#64748b" text-anchor="start">Preflight · Stages · Recovery</text>
+<path d="M 556.5 359.5 L 563.5 366 L 556.5 372.5" fill="none" stroke="#64748b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="569" y="126" width="248" height="450" rx="16" fill="#f0fdfa" stroke="#99f6e4" stroke-width="1"/>
+<rect x="585" y="142" width="38" height="38" rx="10" fill="#0d9488"/>
+<g transform="translate(594,151)" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2.2l7.2 4.1v7.4L10 17.8 2.8 13.7V6.3z"/><path d="M2.8 6.3L10 10.4l7.2-4.1M10 10.4v7.4"/></g>
+<text x="635" y="164" font-size="19" font-weight="700" fill="#0f766e" text-anchor="start">Delivery &amp; Runtime</text>
+<text x="635" y="183" font-size="9.8" font-weight="600" fill="#0d9488" text-anchor="start" letter-spacing="0.7">SERVE &amp; DELIVER</text>
+<rect x="583" y="196" width="220" height="80" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="595" y="216" width="3" height="40" rx="1.5" fill="#0d9488"/>
+<text x="608" y="228" font-size="15.5" font-weight="700" fill="#0f172a" text-anchor="start">Model Artifacts</text>
+<text x="608" y="252" font-size="11.8" font-weight="400" fill="#64748b" text-anchor="start">Register · Promote · Model Card</text>
+<rect x="583" y="286" width="220" height="80" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="595" y="306" width="3" height="40" rx="1.5" fill="#0d9488"/>
+<text x="608" y="318" font-size="15.5" font-weight="700" fill="#0f172a" text-anchor="start">Inference Services</text>
+<text x="608" y="342" font-size="11.8" font-weight="400" fill="#64748b" text-anchor="start">Multi-engine · OpenAI API</text>
+<rect x="583" y="376" width="220" height="80" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="595" y="396" width="3" height="40" rx="1.5" fill="#0d9488"/>
+<text x="608" y="408" font-size="15.5" font-weight="700" fill="#0f172a" text-anchor="start">Runtime Components</text>
+<text x="608" y="432" font-size="11.8" font-weight="400" fill="#64748b" text-anchor="start">Nodes · Workers · Runtimes</text>
+<rect x="583" y="466" width="220" height="80" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="595" y="486" width="3" height="40" rx="1.5" fill="#0d9488"/>
+<text x="608" y="498" font-size="15.5" font-weight="700" fill="#0f172a" text-anchor="start">Playground</text>
+<text x="608" y="522" font-size="11.8" font-weight="400" fill="#64748b" text-anchor="start">Chat · Compare · Quotas</text>
+<path d="M 822.5 359.5 L 829.5 366 L 822.5 372.5" fill="none" stroke="#64748b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="835" y="126" width="248" height="450" rx="16" fill="#fffbeb" stroke="#fde68a" stroke-width="1"/>
+<rect x="851" y="142" width="38" height="38" rx="10" fill="#d97706"/>
+<g transform="translate(860,151)" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.8" y="2.8" width="5.8" height="5.8" rx="1.4"/><rect x="11.4" y="2.8" width="5.8" height="5.8" rx="1.4"/><rect x="2.8" y="11.4" width="5.8" height="5.8" rx="1.4"/><rect x="11.4" y="11.4" width="5.8" height="5.8" rx="1.4"/></g>
+<text x="901" y="164" font-size="19" font-weight="700" fill="#b45309" text-anchor="start">App Center</text>
+<text x="901" y="183" font-size="9.8" font-weight="600" fill="#d97706" text-anchor="start" letter-spacing="0.7">APP CENTER · OPTIONAL</text>
+<rect x="849" y="196" width="220" height="80" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="861" y="216" width="3" height="40" rx="1.5" fill="#d97706"/>
+<text x="874" y="228" font-size="15.5" font-weight="700" fill="#0f172a" text-anchor="start">Chat</text>
+<text x="874" y="252" font-size="11.8" font-weight="400" fill="#64748b" text-anchor="start">Multilingual · Media jobs</text>
+<rect x="849" y="286" width="220" height="80" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="861" y="306" width="3" height="40" rx="1.5" fill="#d97706"/>
+<text x="874" y="318" font-size="15.5" font-weight="700" fill="#0f172a" text-anchor="start">Image Generation</text>
+<text x="874" y="342" font-size="11.8" font-weight="400" fill="#64748b" text-anchor="start">Text-to-image · Reference · Queue</text>
+<rect x="849" y="376" width="220" height="80" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="861" y="396" width="3" height="40" rx="1.5" fill="#d97706"/>
+<text x="874" y="408" font-size="15.5" font-weight="700" fill="#0f172a" text-anchor="start">Speech Center</text>
+<text x="874" y="432" font-size="11.8" font-weight="400" fill="#64748b" text-anchor="start">ASR · TTS · Multilingual</text>
+<rect x="849" y="466" width="220" height="80" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1"/>
+<rect x="861" y="486" width="3" height="40" rx="1.5" fill="#d97706"/>
+<text x="874" y="498" font-size="15.5" font-weight="700" fill="#0f172a" text-anchor="start">Translation</text>
+<text x="874" y="522" font-size="11.8" font-weight="400" fill="#64748b" text-anchor="start">Language routing · Quality</text>
+<rect x="37" y="596" width="1046" height="88" rx="16" fill="#0f172a"/>
+<text x="58" y="632" font-size="17" font-weight="700" fill="#f8fafc" text-anchor="start">Governance Foundation</text>
+<text x="58" y="655" font-size="11.5" font-weight="400" fill="#94a3b8" text-anchor="start">Spans assets, R&amp;D, delivery, and apps</text>
+<rect x="276" y="625" width="149" height="30" rx="15.0" fill="#1e293b" stroke="#334155" stroke-width="1"/><text x="350.5" y="644.32" font-size="12" font-weight="500" fill="#e2e8f0" text-anchor="middle">Multi-tenant &amp; RBAC</text><rect x="435" y="625" width="122" height="30" rx="15.0" fill="#1e293b" stroke="#334155" stroke-width="1"/><text x="496.0" y="644.32" font-size="12" font-weight="500" fill="#e2e8f0" text-anchor="middle">Audit &amp; Security</text><rect x="567" y="625" width="150" height="30" rx="15.0" fill="#1e293b" stroke="#334155" stroke-width="1"/><text x="642.0" y="644.32" font-size="12" font-weight="500" fill="#e2e8f0" text-anchor="middle">GPU Leases &amp; Queues</text><rect x="727" y="625" width="108" height="30" rx="15.0" fill="#1e293b" stroke="#334155" stroke-width="1"/><text x="781.0" y="644.32" font-size="12" font-weight="500" fill="#e2e8f0" text-anchor="middle">Release Gates</text><rect x="845" y="625" width="119" height="30" rx="15.0" fill="#1e293b" stroke="#334155" stroke-width="1"/><text x="904.5" y="644.32" font-size="12" font-weight="500" fill="#e2e8f0" text-anchor="middle">Cost &amp; Capacity</text><rect x="974" y="625" width="103" height="30" rx="15.0" fill="#1e293b" stroke="#334155" stroke-width="1"/><text x="1025.5" y="644.32" font-size="12" font-weight="500" fill="#e2e8f0" text-anchor="middle">Observability</text>
+</svg>

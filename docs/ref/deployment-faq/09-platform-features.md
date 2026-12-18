@@ -1,3 +1,5 @@
+[简体中文](./09-platform-features.md) | [English](./09-platform-features.en.md)
+
 # 09 平台功能
 
 > 本章当前只做占位，部署与启动问题优先看前 8 章。
@@ -16,8 +18,6 @@
 
 相关：
 
-- [模型拉取规划](../../plan/base-model/base-model-post-pull-plan.md)
-- [基座模型拉取体验](../../plan/ui/base-model-pull-ux.md)
 
 ## 9.2 数据集导入（占位）
 
@@ -64,7 +64,6 @@
 相关：
 
 - [流水线运维](../pipeline-operations-runbook.md)
-- [流水线预检](../pipeline-preflight.md)
 
 ## 9.6 文件预览（占位）
 

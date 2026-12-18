@@ -144,7 +144,8 @@ services:
       MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
       MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
       MINIO_BUCKET: ${MINIO_BUCKET:-maas-models}
-      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:-http://${MAAS_HOST_IP:-192.0.2.10}:19000}  # 浏览器直读预签名
+      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:-}  # 空=按请求 Host 派生；反向代理可显式覆盖
+      MINIO_PUBLIC_PORT: ${MINIO_PUBLIC_PORT:-19000}       # MinIO 公网端口（配合请求 Host 派生）
       REDIS_HOST: ${REDIS_HOST:-redis}                    # 事件总线（SSE 推送）
       REDIS_PORT: ${REDIS_PORT:-6379}
       LOGGING_LEVEL_COM_MAAS: ${LOGGING_LEVEL_COM_MAAS:-INFO}   # 排障：设为 DEBUG 查看业务链路日志
@@ -187,7 +188,8 @@ services:
       MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
       MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
       MINIO_BUCKET_DATASET: ${MINIO_BUCKET_DATASET:-maas-datasets}
-      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:-http://${MAAS_HOST_IP:-192.0.2.10}:19000}  # 浏览器直传预签名
+      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:-}  # 空=按请求 Host 派生；反向代理可显式覆盖
+      MINIO_PUBLIC_PORT: ${MINIO_PUBLIC_PORT:-19000}       # MinIO 公网端口（配合请求 Host 派生）
       MAAS_BOOTSTRAP_TOKEN: ${MAAS_BOOTSTRAP_TOKEN:-dev-bootstrap-token}
     depends_on:
       postgres:
@@ -376,7 +378,8 @@ services:
       MAAS_MINIO_SECRET_KEY: ${MAAS_MINIO_SECRET_KEY:-minioadmin}
       MAAS_IMAGE_INDEX_BUCKET: ${MAAS_IMAGE_INDEX_BUCKET:-maas-images}
       MAAS_REGISTRY_URL: ${MAAS_REGISTRY_URL:-http://zot:5000}
-      MAAS_REGISTRY_PUBLIC_URL: ${MAAS_REGISTRY_PUBLIC_URL:-${MAAS_HOST_IP}:15000}
+      MAAS_REGISTRY_PUBLIC_URL: ${MAAS_REGISTRY_PUBLIC_URL:-}  # 空=按请求 Host 派生；反向代理可显式覆盖
+      MAAS_REGISTRY_PORT: ${MAAS_REGISTRY_PORT:-15000}        # registry 公网端口
       MAAS_IMAGE_MIRROR_PREFIX: ${MAAS_IMAGE_MIRROR_PREFIX:-public/base}
       MAAS_IMAGE_PULL_CONCURRENCY: ${MAAS_IMAGE_PULL_CONCURRENCY:-2}
       MAAS_IMAGE_PULL_PLATFORMS: ${MAAS_IMAGE_PULL_PLATFORMS:-linux/amd64,linux/arm64/v8}
@@ -434,7 +437,8 @@ services:
       MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
       MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
       ARTIFACT_BUCKET: ${ARTIFACT_BUCKET:-maas-artifacts}
-      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:-http://${MAAS_HOST_IP:-192.0.2.10}:19000}  # 浏览器直读预签名
+      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:-}  # 空=按请求 Host 派生；反向代理可显式覆盖
+      MINIO_PUBLIC_PORT: ${MINIO_PUBLIC_PORT:-19000}       # MinIO 公网端口（配合请求 Host 派生）
       TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}                             # 时区（默认上海；可用 TZ 覆盖）
     depends_on:
       postgres:
@@ -468,7 +472,8 @@ services:
       MINIO_ENDPOINT: http://minio:9000
       MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:-minioadmin}
       MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-minioadmin}
-      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:-http://${MAAS_HOST_IP:-192.0.2.10}:19000}
+      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:-}  # 空=按请求 Host 派生；反向代理可显式覆盖
+      MINIO_PUBLIC_PORT: ${MINIO_PUBLIC_PORT:-19000}       # MinIO 公网端口（配合请求 Host 派生）
       GATEWAY_JWT_SECRET: ${GATEWAY_JWT_SECRET:-maas-gateway-secret-please-change-32bytes}
       MAAS_FILE_CORS_ORIGINS: ${MAAS_FILE_CORS_ORIGINS:-*}
       ADMIN_URI: http://admin-service:8090
@@ -782,6 +787,9 @@ services:
       MAAS_GATEWAY_INTERNAL_URI: ${MAAS_GATEWAY_INTERNAL_URI:-http://maas-gateway:8080}
       MAAS_INTERNAL_TOKEN: ${MAAS_INTERNAL_TOKEN:-}
       MAAS_SECRET_KEY: ${MAAS_SECRET_KEY:-${MAAS_ADMIN_SECRET:-${MAAS_ASSISTANT_SECRET:-dev-maas-secret-change-me}}}   # 统一密钥
+      MAAS_PUBLIC_BASE_URL: ${MAAS_PUBLIC_BASE_URL:-}                  # 可选：反向代理对外基础地址；空=按请求 Host + MAAS_PUBLIC_PORT 派生
+      MAAS_PUBLIC_PORT: ${MAAS_PUBLIC_PORT:-18080}                    # 控制面对外端口（配合请求 Host 派生）
+      MAAS_PLATFORM_INSTANCE_ID: ${MAAS_PLATFORM_INSTANCE_ID:-default} # 多实例隔离标识（前端 runtime config）
       TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}                             # 时区（默认上海；可用 TZ 覆盖）
     ports:
       - "18090:8090"                       # 平台设置内部接口（组件运行时读取；不经网关）
@@ -816,7 +824,7 @@ services:
       MAAS_BOOTSTRAP_TOKEN: ${MAAS_BOOTSTRAP_TOKEN:-dev-bootstrap-token}
       MAAS_PUBLIC_HOST: ${MAAS_PUBLIC_HOST:-${MAAS_HOST_IP}:18080}     # 控制面对外地址（默认由 MAAS_HOST_IP 派生）
       MAAS_INSTALL_SCRIPT_BASE: ${MAAS_INSTALL_SCRIPT_BASE:-}          # 留空=控制面托管 install-script
-      MAAS_REGISTRY_HOST: ${MAAS_REGISTRY_HOST:-${MAAS_HOST_IP}:15000}  # 组件镜像 registry（默认由 MAAS_HOST_IP 派生）
+      MAAS_REGISTRY_HOST: ${MAAS_REGISTRY_HOST:-}  # 空=按当前请求 Host 派生 <host>:15000；可显式覆盖
       MAAS_REGISTRY_SCHEME: ${MAAS_REGISTRY_SCHEME:-http}              # registry 协议：http（默认）/https（TLS）
       MAAS_INTERNAL_TOKEN: ${MAAS_INTERNAL_TOKEN:-}                    # 内部接口令牌（F1）
       MAAS_NODE_INTERNAL_TOKEN: ${MAAS_INTERNAL_TOKEN:-}              # 组件 env 注入（ComponentEnvResolver）
@@ -928,6 +936,7 @@ services:
       GATEWAY_AUTH_REMEMBER_SECONDS: ${GATEWAY_AUTH_REMEMBER_SECONDS:-604800}
       GATEWAY_AUTH_COOKIE_SECURE: ${GATEWAY_AUTH_COOKIE_SECURE:-false}
       GATEWAY_AUTH_COOKIE_SAME_SITE: ${GATEWAY_AUTH_COOKIE_SAME_SITE:-Lax}
+      GATEWAY_AUTH_REFRESH_COOKIE: ${GATEWAY_AUTH_REFRESH_COOKIE:-maas_refresh}
       GATEWAY_JWT_SECRET: ${GATEWAY_JWT_SECRET:-maas-gateway-secret-please-change-32bytes}
       GATEWAY_USER: ${GATEWAY_USER:-admin}
       GATEWAY_PASSWORD: ${GATEWAY_PASSWORD:-}

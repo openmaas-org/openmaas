@@ -1,6 +1,6 @@
 -- AI-MaaS - AI Model as a Service Platform
 -- Copyright (c) 2026 清如许 <solomonxu@163.com>
--- SPDX-License-Identifier: Apache-2.0
+-- SPDX-License-Identifier: MIT
 --
 -- V5：知识库 i18n 种子（阶段B 批次2：inference/dataset/quota/assistant/platform，16 条 × 17 语种）
 -- 说明：id = entry_id*1000 + 语言序号（zh-CN=1 已存在于 V2；training/gpu 批次见 V4）

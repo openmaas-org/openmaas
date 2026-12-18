@@ -15,18 +15,24 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class PublicUrlResolverTest {
 
     @Test
-    void configuredWins() {
+    void requestHostWinsOverConfigured() {
         var req = new MockHttpServletRequest();
-        req.addHeader("Host", "maas-gateway:8080");
-        assertEquals("maas.example.com:18080", PublicUrlResolver.host("maas.example.com:18080", req));
+        req.addHeader("Host", "192.0.2.20:18080");
+        assertEquals("192.0.2.20:18080", PublicUrlResolver.host("192.0.2.30:18080", req));
+    }
+
+    @Test
+    void configuredFallbackWithoutRequestHost() {
+        var req = new MockHttpServletRequest();
+        assertEquals("192.0.2.30:18080", PublicUrlResolver.host("192.0.2.30:18080", req));
     }
 
     @Test
     void forwardedHeaderFallback() {
         var req = new MockHttpServletRequest();
         req.addHeader("Host", "maas-gateway:8080");
-        req.addHeader("Forwarded", "proto=http;host=\"maas.example.com:18080\";for=\"1.2.3.4\"");
-        assertEquals("maas.example.com:18080", PublicUrlResolver.host("", req));
+        req.addHeader("Forwarded", "proto=http;host=\"192.0.2.30:18080\";for=\"1.2.3.4\"");
+        assertEquals("192.0.2.30:18080", PublicUrlResolver.host("", req));
         assertEquals("http", PublicUrlResolver.scheme(req));
     }
 
@@ -34,7 +40,7 @@ class PublicUrlResolverTest {
     void xForwardedHostWinsOverForwarded() {
         var req = new MockHttpServletRequest();
         req.addHeader("X-Forwarded-Host", "10.0.0.5:18080");
-        req.addHeader("Forwarded", "host=\"maas.example.com:18080\"");
+        req.addHeader("Forwarded", "host=\"192.0.2.30:18080\"");
         assertEquals("10.0.0.5:18080", PublicUrlResolver.host(null, req));
     }
 }

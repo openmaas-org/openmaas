@@ -1061,6 +1061,7 @@ export interface InferenceInstance {
   loraName?: string
   deploymentType?: string
   endpointUrl?: string
+  publicEndpointUrl?: string
   nodeName?: string
   apiKeyPrefix?: string
   apiKeyOnce?: string
@@ -1097,6 +1098,7 @@ export interface RawInferenceInstance {
   loraName?: string
   deploymentType?: string
   endpointUrl?: string
+  publicEndpointUrl?: string
   nodeName?: string
   apiKeyPrefix?: string
   apiKeyOnce?: string
@@ -1134,6 +1136,7 @@ export function normalizeInferenceInstance(raw: RawInferenceInstance): Inference
     loraName: raw.loraName,
     deploymentType: raw.deploymentType,
     endpointUrl: raw.endpointUrl,
+    publicEndpointUrl: raw.publicEndpointUrl || raw.endpointUrl,
     nodeName: raw.nodeName,
     apiKeyPrefix: raw.apiKeyPrefix,
     apiKeyOnce: raw.apiKeyOnce,

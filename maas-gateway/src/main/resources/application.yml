@@ -18,6 +18,8 @@ spring:
         enabled: ${NACOS_ENABLED:false}       # 服务发现（默认关闭；nacos profile/环境开启）
         server-addr: ${NACOS_ADDR:localhost:8848}
     gateway:
+      default-filters:
+        - PreserveHostHeader
       # WebSocket 单帧上限（浏览器/终端文件分块需 > 64KB 默认值）
       httpclient:
         websocket:
@@ -76,7 +78,11 @@ spring:
         - id: serving-rest
           uri: ${MAAS_GATEWAY_SERVING_URI:http://localhost:8085}
           predicates:
-            - Path=/api/v1/inference-instances/**,/api/v1/inference-endpoints/**,/api/v1/inference-routes/**,/api/v1/inference-capabilities,/api/v1/inference/**,/api/v1/model-services/**,/api/v1/serving-runtime/**
+            - Path=/api/v1/inference-instances/**,/api/v1/inference-endpoints/**,/api/v1/inference-routes/**,/api/v1/inference-capabilities,/api/v1/inference/**,/api/v1/inference-model-aliases/**,/api/v1/inference-api-keys/**,/api/v1/model-services/**,/api/v1/serving-runtime/**
+        - id: openai-rest
+          uri: ${MAAS_GATEWAY_SERVING_URI:http://localhost:8085}
+          predicates:
+            - Path=/v1/**
         - id: speech-rest
           uri: ${MAAS_GATEWAY_SPEECH_URI:http://localhost:8093}
           predicates:
@@ -147,6 +153,10 @@ spring:
           predicates:
             - Path=/api/v1/chat/**
         # 管理面（用户/角色/审计）
+        - id: system-rest
+          uri: ${MAAS_GATEWAY_ADMIN_URI:http://localhost:8090}
+          predicates:
+            - Path=/api/v1/system/**
         - id: admin-rest
           uri: ${MAAS_GATEWAY_ADMIN_URI:http://localhost:8090}
           predicates:

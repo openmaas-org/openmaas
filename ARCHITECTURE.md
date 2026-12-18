@@ -1,17 +1,12 @@
+[English](./ARCHITECTURE.md) | [简体中文](./ARCHITECTURE.zh-CN.md)
+
 # OpenMaas Architecture
 
 OpenMaas is a self-hosted, base-model-agnostic platform for model training, inference, evaluation and governance.
 
-```mermaid
-flowchart TB
-  UI[Vue 3 Web] --> GW[Spring Cloud Gateway]
-  GW --> SVC[Java services]
-  SVC --> PS[pipeline-service]
-  SVC --> RT[Python runtimes]
-  RT --> INFRA[PostgreSQL · MinIO · Redis · Nacos]
-  PS --> INFRA
-  SVC --> DOMAIN[Base model · Dataset · Training · Artifact · Serving · Eval]
-```
+![OpenMaas Deployment & Runtime Topology](./docs/public-assets/readme/openmaas-runtime-topology.en.svg)
+
+The topology covers single-host Compose, split management/runtime deployment, and Helm/K8s. The management plane connects to Python runtimes through Runtime Hub over WebSocket, with runtimes scheduled by node and compute resources.
 
 ## Main layers
 

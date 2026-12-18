@@ -25,6 +25,8 @@ import java.io.InputStream;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * MinIO 客户端薄封装。
@@ -40,26 +42,53 @@ public class MinioTemplate {
     private final MinioClient client;
     private final MinioClient presignClient;
     private final io.minio.MinioAsyncClient asyncClient;
+    private final String region;
+    private final String accessKey;
+    private final String secretKey;
+    private final Map<String, MinioClient> publicPresignClients = new ConcurrentHashMap<>();
 
     public MinioTemplate(MinioProperties properties) {
-        this.client = MinioClient.builder()
-                .endpoint(properties.getEndpoint())
-                .region(properties.getRegion())
-                .credentials(properties.getAccessKey(), properties.getSecretKey())
-                .build();
+        this.region = properties.getRegion();
+        this.accessKey = properties.getAccessKey();
+        this.secretKey = properties.getSecretKey();
+        this.client = buildClient(properties.getEndpoint(), region, accessKey, secretKey);
         this.asyncClient = io.minio.MinioAsyncClient.builder()
                 .endpoint(properties.getEndpoint())
-                .region(properties.getRegion())
-                .credentials(properties.getAccessKey(), properties.getSecretKey())
+                .region(region)
+                .credentials(accessKey, secretKey)
                 .build();
         String pub = properties.getPublicEndpoint();
         if (pub != null && !pub.isBlank()) {
-            this.presignClient = MinioClient.builder().endpoint(pub)
-                    .region(properties.getRegion())
-                    .credentials(properties.getAccessKey(), properties.getSecretKey()).build();
+            this.presignClient = buildClient(stripSlash(pub), region, accessKey, secretKey);
         } else {
             this.presignClient = this.client;
         }
+    }
+
+    private static MinioClient buildClient(String endpoint, String region, String accessKey, String secretKey) {
+        return MinioClient.builder()
+                .endpoint(endpoint)
+                .region(region)
+                .credentials(accessKey, secretKey)
+                .build();
+    }
+
+    private static String stripSlash(String endpoint) {
+        String value = endpoint == null ? "" : endpoint.trim();
+        while (value.endsWith("/")) {
+            value = value.substring(0, value.length() - 1);
+        }
+        return value;
+    }
+
+    /** 按显式公网 endpoint 获取/缓存预签名客户端；空值回落到启动时配置。 */
+    private MinioClient presignClientFor(String publicEndpoint) {
+        if (publicEndpoint == null || publicEndpoint.isBlank()) {
+            return presignClient;
+        }
+        String endpoint = stripSlash(publicEndpoint);
+        return publicPresignClients.computeIfAbsent(endpoint,
+                ep -> buildClient(ep, region, accessKey, secretKey));
     }
 
     /**
@@ -311,8 +340,22 @@ public class MinioTemplate {
 
     /** 生成整对象预签名 PUT URL（小文件直传）。 */
     public String presignPut(String bucket, String objectKey, long expirySeconds) {
+        return presignPutWith(presignClient, bucket, objectKey, expirySeconds);
+    }
+
+    /** 生成浏览器可达公网预签名 PUT URL。 */
+    public String presignPutPublic(String bucket, String objectKey, long expirySeconds, String publicEndpoint) {
+        return presignPutWith(presignClientFor(publicEndpoint), bucket, objectKey, expirySeconds);
+    }
+
+    /** 生成内部服务可达预签名 PUT URL（worker/系统任务使用）。 */
+    public String presignPutInternal(String bucket, String objectKey, long expirySeconds) {
+        return presignPutWith(client, bucket, objectKey, expirySeconds);
+    }
+
+    private String presignPutWith(MinioClient signer, String bucket, String objectKey, long expirySeconds) {
         try {
-            return presignClient.getPresignedObjectUrl(io.minio.GetPresignedObjectUrlArgs.builder()
+            return signer.getPresignedObjectUrl(io.minio.GetPresignedObjectUrlArgs.builder()
                     .method(Method.PUT).bucket(bucket).object(objectKey)
                     .expiry((int) Math.min(expirySeconds, 7 * 24 * 3600)).build());
         } catch (Exception ex) {
@@ -327,6 +370,22 @@ public class MinioTemplate {
 
     /** 生成整对象预签名 GET URL，并指定响应 Content-Type（利于浏览器内联渲染）。 */
     public String presignGet(String bucket, String objectKey, long expirySeconds, String contentType) {
+        return presignGetWith(presignClient, bucket, objectKey, expirySeconds, contentType);
+    }
+
+    /** 生成浏览器可达公网预签名 GET URL。 */
+    public String presignGetPublic(String bucket, String objectKey, long expirySeconds, String publicEndpoint) {
+        return presignGetWith(presignClientFor(publicEndpoint), bucket, objectKey, expirySeconds,
+                contentTypeOf(objectKey));
+    }
+
+    /** 生成内部服务可达预签名 GET URL（worker/系统任务使用）。 */
+    public String presignGetInternal(String bucket, String objectKey, long expirySeconds) {
+        return presignGetWith(client, bucket, objectKey, expirySeconds, contentTypeOf(objectKey));
+    }
+
+    private String presignGetWith(MinioClient signer, String bucket, String objectKey,
+                                  long expirySeconds, String contentType) {
         try {
             io.minio.GetPresignedObjectUrlArgs.Builder builder =
                     io.minio.GetPresignedObjectUrlArgs.builder()
@@ -335,7 +394,7 @@ public class MinioTemplate {
             if (contentType != null && !contentType.isBlank()) {
                 builder.extraQueryParams(java.util.Map.of("response-content-type", contentType));
             }
-            return presignClient.getPresignedObjectUrl(builder.build());
+            return signer.getPresignedObjectUrl(builder.build());
         } catch (Exception ex) {
             throw new IllegalStateException("failed to presign get " + objectKey, ex);
         }
@@ -389,8 +448,26 @@ public class MinioTemplate {
     /** 生成某分片预签名 PUT URL。 */
     public String presignPart(String bucket, String objectKey, String uploadId, int partNumber,
                               long expirySeconds) {
+        return presignPartWith(presignClient, bucket, objectKey, uploadId, partNumber, expirySeconds);
+    }
+
+    /** 生成浏览器可达公网分片预签名 PUT URL。 */
+    public String presignPartPublic(String bucket, String objectKey, String uploadId, int partNumber,
+                                    long expirySeconds, String publicEndpoint) {
+        return presignPartWith(presignClientFor(publicEndpoint), bucket, objectKey, uploadId,
+                partNumber, expirySeconds);
+    }
+
+    /** 生成内部服务可达分片预签名 PUT URL。 */
+    public String presignPartInternal(String bucket, String objectKey, String uploadId, int partNumber,
+                                      long expirySeconds) {
+        return presignPartWith(client, bucket, objectKey, uploadId, partNumber, expirySeconds);
+    }
+
+    private String presignPartWith(MinioClient signer, String bucket, String objectKey, String uploadId,
+                                   int partNumber, long expirySeconds) {
         try {
-            return presignClient.getPresignedObjectUrl(io.minio.GetPresignedObjectUrlArgs.builder()
+            return signer.getPresignedObjectUrl(io.minio.GetPresignedObjectUrlArgs.builder()
                     .method(Method.PUT).bucket(bucket).object(objectKey)
                     .extraQueryParams(java.util.Map.of("uploadId", uploadId,
                             "partNumber", String.valueOf(partNumber)))

@@ -251,7 +251,7 @@ function save(): void {
 
 async function checkHealth(): Promise<void> {
   try {
-    const res = await fetch('/actuator/health')
+    const res = await fetch('/api/v1/system/public-config')
     health.value = res.ok ? 'up' : 'down'
   } catch {
     health.value = 'down'

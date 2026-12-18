@@ -1,3 +1,5 @@
+[简体中文](./multi-arch-build.md) | [English](./multi-arch-build.en.md)
+
 # 多架构镜像构建（节点组件）
 
 > 解决：ARM64 等非 amd64 计算节点无法更新 node-agent / 运行节点组件的问题。

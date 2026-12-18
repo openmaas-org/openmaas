@@ -1,3 +1,5 @@
+[简体中文](./README.md) | [English](./README.en.md)
+
 # E2E 冒烟（Playwright-core）
 
 训练创建向导与相关接口的端到端冒烟脚本（不引入第三方 UI/测试框架，仅用 `playwright-core`）。

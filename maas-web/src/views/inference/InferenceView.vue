@@ -21,6 +21,7 @@ import {
   PhLightning,
   PhPencil,
   PhPlay,
+  PhPlugsConnected,
   PhPlus,
   PhStop,
   PhTrash
@@ -117,7 +118,7 @@ const columns: ColumnDef<InferenceInstance>[] = [
   { key: 'loraName', label: tt('inference.loraArtifact', 'LoRA'), width: 150, formatter: (v) => (v ? String(v) : '—') },
   { key: 'engine', label: tt('inference.backend', '后端'), width: 110, align: 'center', sortable: true },
   { key: 'status', label: tt('common.status', '状态'), width: 110, align: 'center', sortable: true },
-  { key: 'endpointUrl', label: tt('inference.endpoint', '端点地址'), width: 260, formatter: (v) => (v ? String(v) : '—') },
+  { key: 'publicEndpointUrl', label: tt('inference.endpoint', '端点地址'), width: 260, formatter: (v) => (v ? String(v) : '—') },
   { key: 'gpuCount', label: tt('createInference.gpuCount', 'GPU'), width: 80, align: 'right', sortable: true },
   { key: 'createdAt', label: tt('training.createdAt', '创建时间'), width: 140, align: 'center', sortable: true, formatter: (v) => formatDate(v as string) },
   { key: 'actions', label: tt('common.actions', '操作'), width: 400, fixed: 'right', align: 'right' }
@@ -333,6 +334,10 @@ function onSaved(): void {
           <PhArrowsLeftRight :size="16" />
           {{ tt('inferenceRoute.entry', '灰度发布') }}
         </button>
+        <button class="btn" type="button" @click="router.push('/inference/openai')">
+          <PhPlugsConnected :size="16" />
+          {{ tt('inference.openaiAccess', 'OpenAI 接入') }}
+        </button>
         <button class="btn btn--primary" type="button" @click="openCreate">
           <PhPlus :size="16" weight="bold" />
           {{ tt('inference.create', '创建推理服务') }}
@@ -376,7 +381,7 @@ function onSaved(): void {
         <template #cell-status="{ row }">
           <StatusTag :status="displayStatus(row)" type="inference" />
         </template>
-        <template #cell-endpointUrl="{ value }">
+        <template #cell-publicEndpointUrl="{ value }">
           <code v-if="value" class="endpoint">{{ value }}</code>
           <span v-else>—</span>
         </template>

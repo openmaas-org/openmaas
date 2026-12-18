@@ -24,7 +24,7 @@ echo "[verify] 生成/校验 Quickstart 配置"
 bash "$ROOT/deploy/scripts/quickstart.sh" --dry-run
 
 VERSION="$(grep -E '^MAAS_RELEASE_TAG=' "$ENV_FILE" | head -1 | cut -d= -f2- || true)"
-VERSION="${VERSION:-0.2.0}"
+VERSION="${VERSION:-0.2.1}"
 
 echo "[verify] 构建 Maven 依赖基础镜像"
 bash "$ROOT/deploy/scripts/build-maven-deps.sh" --tag "$VERSION"

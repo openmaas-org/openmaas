@@ -121,6 +121,18 @@ runtime:
 
 ## 7. 校验
 
+永久校验入口（不要求预先安装 Helm）：
+
+```bash
+bash deploy/scripts/check-helm.sh
+```
+
+脚本会优先使用系统 `helm` / `HELM_BIN`，否则由 `ensure-helm.sh` 下载固定版本
+`3.16.4` 到本地缓存 `~/.cache/openmaas/helm/` 并校验 sha256，执行 `helm lint` 与
+`helm template`（含 runtime workload 与 ingress 渲染）。
+
+等价的显式命令：
+
 ```bash
 helm lint . --set secrets.dbPassword=x --set secrets.minioSecretKey=x \
   --set secrets.jwtSecret=x --set secrets.maasSecretKey=x \

@@ -242,6 +242,12 @@ const router = createRouter({
           meta: { title: '灰度路由详情', titleKey: 'nav.inference' }
         },
         {
+          path: 'inference/openai',
+          name: 'inferenceOpenAi',
+          component: () => import('@/views/inference/InferenceOpenAiView.vue'),
+          meta: { title: 'OpenAI 兼容接入', titleKey: 'inferenceOpenAi.title' }
+        },
+        {
           path: 'inference/:id',
           name: 'inferenceDetail',
           component: () => import('@/views/inference/InferenceDetailView.vue'),

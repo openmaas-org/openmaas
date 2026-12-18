@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
-# Helm 骨架校验：lint + template 可渲染。未安装 helm 时跳过（不阻断本地）。
+# Helm 骨架校验：lint + template 可渲染。
+# 未安装 helm 时由 ensure-helm.sh 自动下载到本地缓存，避免每次环境准备成为障碍。
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 CHART="$ROOT/deploy/helm/maas"
-if ! command -v helm >/dev/null 2>&1; then
-  echo "[check-helm] helm 未安装，跳过"
-  exit 0
-fi
+HELM="$(bash "$ROOT/deploy/scripts/ensure-helm.sh")"
+echo "[check-helm] helm=$("$HELM" version --short 2>/dev/null || echo "$HELM")"
 SECRETS=(
   --set secrets.dbPassword=check-only
   --set secrets.minioSecretKey=check-only
@@ -15,8 +14,8 @@ SECRETS=(
   --set secrets.bootstrapToken=check-only
   --set secrets.adminInitialPassword=Admin@12345
 )
-helm lint "$CHART" "${SECRETS[@]}"
-helm template maas "$CHART" -n maas "${SECRETS[@]}" >/tmp/maas-helm-render.yaml
+"$HELM" lint "$CHART" "${SECRETS[@]}"
+"$HELM" template maas "$CHART" -n maas "${SECRETS[@]}" >/tmp/maas-helm-render.yaml
 python3 - <<'PY'
 import yaml
 docs = [d for d in yaml.safe_load_all(open('/tmp/maas-helm-render.yaml')) if d]
@@ -24,7 +23,7 @@ if not docs:
     raise SystemExit('helm render empty')
 print(f'[check-helm] rendered objects={len(docs)}')
 PY
-helm template maas "$CHART" -n maas "${SECRETS[@]}" \
+"$HELM" template maas "$CHART" -n maas "${SECRETS[@]}" \
   --set runtime.enabled=true \
   --set runtime.workloads.model-puller.enabled=true \
   --set runtime.workloads.model-inference-worker.enabled=true \

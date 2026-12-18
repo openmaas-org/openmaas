@@ -11,6 +11,8 @@ import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import FloatingPanel from '@/components/common/FloatingPanel.vue'
 import { useToast } from '@/composables/useToast'
 import { tt } from '@/utils/i18nText'
+import { getRuntimeConfig } from '@/config/runtimeConfig'
+import { getToken } from '@/utils/token'
 
 const props = defineProps<{ visible: boolean; componentId: string; componentName?: string; nodeName?: string; status?: string }>()
 const emit = defineEmits<{ (e: 'close'): void }>()
@@ -287,8 +289,9 @@ function pushTerm(tab: TermTab, s: string): void {
 function connectTab(tab: TermTab): void {
   if (tab.ws || !runnable()) return
   const proto = location.protocol === 'https:' ? 'wss' : 'ws'
-  const token = localStorage.getItem('maas.token') || ''
-  const ws = new WebSocket(`${proto}://${location.host}/ws/containers/exec?componentId=${encodeURIComponent(props.componentId)}&token=${encodeURIComponent(token)}`)
+  const token = getToken()
+  const wsBase = (getRuntimeConfig().wsBaseUrl || `${proto}://${location.host}`).replace(/\/$/, '')
+  const ws = new WebSocket(`${wsBase}/ws/containers/exec?componentId=${encodeURIComponent(props.componentId)}&token=${encodeURIComponent(token)}`)
   tab.ws = ws
   ws.onopen = () => { tab.connected = true; tab.attempts = 0; sendResize(tab) }
   ws.onmessage = (ev) => {

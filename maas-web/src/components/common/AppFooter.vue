@@ -16,8 +16,7 @@ const version = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : ''
   <footer class="app-footer">
     <span class="app-footer__text">
       © {{ year }} OpenMaas · Made with
-      <span class="app-footer__heart">❤</span> by
-      <a class="app-footer__link" href="https://github.com/solomonxu" target="_blank" rel="noopener noreferrer">清如许</a>
+      <span class="app-footer__heart">❤</span> by OpenMaas Contributors
     </span>
     <span v-if="version" class="app-footer__version">v{{ version }}</span>
   </footer>
@@ -42,14 +41,6 @@ const version = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : ''
 }
 .app-footer__heart {
   color: var(--color-danger);
-}
-.app-footer__link {
-  color: var(--color-primary);
-  text-decoration: none;
-  font-weight: var(--fw-medium);
-}
-.app-footer__link:hover {
-  text-decoration: underline;
 }
 .app-footer__version {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;

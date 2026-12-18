@@ -1,6 +1,6 @@
 -- AI-MaaS - AI Model as a Service Platform
 -- Copyright (c) 2026 清如许 <solomonxu@163.com>
--- SPDX-License-Identifier: Apache-2.0
+-- SPDX-License-Identifier: MIT
 --
 -- V1：对话示范应用 M0.0 文本链路
 -- 参与者 / 角色卡 / 会话 / 消息 / turn / durable event

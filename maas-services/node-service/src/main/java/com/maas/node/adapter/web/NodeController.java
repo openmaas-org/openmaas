@@ -172,7 +172,7 @@ public class NodeController {
                         .contentType(MediaType.parseMediaType("text/plain; charset=UTF-8"))
                         .body(body);
             }
-            String body = injectDefaults(script, payload, file);
+            String body = injectDefaults(script, payload, file, request);
             if (file.endsWith(".ps1")) {
                 // 前置 UTF-8 BOM：保证以文件方式执行（powershell -File）时正确解析中文
                 body = "\uFEFF" + body;
@@ -202,13 +202,31 @@ public class NodeController {
         return base.endsWith("/") ? base.substring(0, base.length() - 1) : base;
     }
 
+    /** 去除 host[:port] 中的端口（保留 IPv6 方括号）。 */
+    private static String hostOnly(String host) {
+        if (host == null) {
+            return "";
+        }
+        String value = host.trim();
+        if (value.startsWith("[")) {
+            int end = value.indexOf(']');
+            return end >= 0 ? value.substring(0, end + 1) : value;
+        }
+        int colon = value.indexOf(':');
+        return colon >= 0 ? value.substring(0, colon) : value;
+    }
+
     /** 在脚本头部注入默认值（服务端下发；脚本参数/环境变量优先级更高）。 */
-    private String injectDefaults(String script, JoinCodeService.Payload payload, String file) {
-        String host = payload != null && payload.controlHost() != null ? payload.controlHost() : publicHost;
+    private String injectDefaults(String script, JoinCodeService.Payload payload, String file,
+                                  HttpServletRequest request) {
+        String resolvedHost = PublicUrlResolver.host(publicHost, request);
+        String host = payload != null && payload.controlHost() != null
+                ? payload.controlHost() : resolvedHost;
         String registry = payload != null && payload.registry() != null ? payload.registry()
-                : (registryHost != null && !registryHost.isBlank() ? registryHost : "");
-        String scriptBase = payload != null && payload.scriptBase() != null ? payload.scriptBase()
-                : installScriptBase;
+                : (registryHost != null && !registryHost.isBlank()
+                    ? registryHost : hostOnly(host) + ":15000");
+        String scriptBase = payload != null && payload.scriptBase() != null
+                ? payload.scriptBase() : resolveBase(request, payload);
         String token = payload != null && payload.bootstrapToken() != null ? payload.bootstrapToken() : "";
         String block;
         String scheme = registryScheme == null || registryScheme.isBlank() ? "http" : registryScheme;
@@ -275,8 +293,7 @@ public class NodeController {
         String base = resolveBase(request, null);
         String registry = registryHost;
         if (registry == null || registry.isBlank()) {
-            String hostOnly = host.contains(":") ? host.substring(0, host.indexOf(':')) : host;
-            registry = hostOnly + ":15000";
+            registry = hostOnly(host) + ":15000";
         }
         JoinCodeService.Issued issued = joinCodeService.issue(
                 new JoinCodeService.Payload(host, registry, bootstrapToken, base));

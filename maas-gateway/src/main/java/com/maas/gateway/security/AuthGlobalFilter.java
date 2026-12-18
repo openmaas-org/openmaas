@@ -34,8 +34,8 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
 
     /** 白名单前缀。 */
     private static final List<String> WHITELIST =
-            List.of("/actuator", "/api/v1/auth", "/internal/auth", "/internal/gpu", "/internal/compress-quality", "/api/v1/nodes/install-script",
-                    "/api/v1/inference/chat", "/api/v1/pipeline/triggers/webhook/");
+            List.of("/actuator", "/api/v1/auth", "/api/v1/system/public-config", "/internal/auth", "/internal/gpu", "/internal/compress-quality", "/api/v1/nodes/install-script",
+                    "/api/v1/inference/chat", "/api/v1/pipeline/triggers/webhook/", "/v1/");
 
     private final AuthProperties properties;
     private final JwtTokenService jwtTokenService;

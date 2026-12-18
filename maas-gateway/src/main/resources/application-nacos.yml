@@ -6,6 +6,8 @@ spring:
       discovery:
         enabled: true
     gateway:
+      default-filters:
+        - PreserveHostHeader
       # WebSocket 单帧上限（浏览器/终端文件分块需 > 64KB 默认值）
       httpclient:
         websocket:
@@ -61,7 +63,11 @@ spring:
         - id: serving-rest
           uri: lb://serving-service
           predicates:
-            - Path=/api/v1/inference-instances/**,/api/v1/inference-endpoints/**,/api/v1/inference-routes/**,/api/v1/inference-capabilities,/api/v1/inference/**,/api/v1/model-services/**,/api/v1/serving-runtime/**
+            - Path=/api/v1/inference-instances/**,/api/v1/inference-endpoints/**,/api/v1/inference-routes/**,/api/v1/inference-capabilities,/api/v1/inference/**,/api/v1/inference-model-aliases/**,/api/v1/inference-api-keys/**,/api/v1/model-services/**,/api/v1/serving-runtime/**
+        - id: openai-rest
+          uri: lb://serving-service
+          predicates:
+            - Path=/v1/**
         - id: speech-rest
           uri: lb://speech-service
           predicates:
@@ -126,6 +132,10 @@ spring:
           uri: lb://chat-service
           predicates:
             - Path=/api/v1/chat/**
+        - id: system-rest
+          uri: lb://admin-service
+          predicates:
+            - Path=/api/v1/system/**
         - id: admin-rest
           uri: lb://admin-service
           predicates:

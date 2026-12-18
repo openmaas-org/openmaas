@@ -22,6 +22,7 @@ import com.maas.basemodel.adapter.web.dto.ParquetPreviewResponse;
 import com.maas.common.minio.MinioTemplate;
 import com.maas.common.minio.ParquetPreview;
 import com.maas.common.minio.StoragePathSupport;
+import com.maas.common.web.MinioPublicEndpointResolver;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -30,6 +31,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import jakarta.servlet.http.HttpServletRequest;
 
 import java.util.ArrayList;
 import java.io.InputStream;
@@ -55,12 +57,14 @@ public class BaseModelFileController {
     private final BaseModelRepository baseModelRepository;
     private final MinioTemplate minioTemplate;
     private final ModelPullTaskRepository pullTaskRepository;
+    private final MinioPublicEndpointResolver publicEndpointResolver;
     private final String modelBucket;
     private final String modelPrefix;
 
     public BaseModelFileController(BaseModelRepository baseModelRepository,
                                    MinioTemplate minioTemplate,
                                    ModelPullTaskRepository pullTaskRepository,
+                                   MinioPublicEndpointResolver publicEndpointResolver,
                                    @org.springframework.beans.factory.annotation.Value("${maas.storage.model-bucket:maas-models}")
                                    String modelBucket,
                                    @org.springframework.beans.factory.annotation.Value("${maas.storage.model-prefix:base-models}")
@@ -68,6 +72,7 @@ public class BaseModelFileController {
         this.baseModelRepository = baseModelRepository;
         this.minioTemplate = minioTemplate;
         this.pullTaskRepository = pullTaskRepository;
+        this.publicEndpointResolver = publicEndpointResolver;
         this.modelBucket = modelBucket;
         this.modelPrefix = modelPrefix;
     }
@@ -253,7 +258,8 @@ public class BaseModelFileController {
     public Result<FileUrlResponse> url(
             @Parameter(description = "基模 ID") @PathVariable Long id,
             @Parameter(description = "文件名") @RequestParam String name,
-            @Parameter(description = "有效秒数") @RequestParam(defaultValue = "3600") long expiry) {
+            @Parameter(description = "有效秒数") @RequestParam(defaultValue = "3600") long expiry,
+            HttpServletRequest request) {
         BaseModel model = baseModelRepository.findById(id)
                 .orElseThrow(() -> new BizException(ErrorCode.BASE_MODEL_NOT_FOUND, "基模不存在"));
         String uri = resolveModelUri(model);
@@ -273,7 +279,8 @@ public class BaseModelFileController {
         String key = FilePreviewSupport.resolveKey(parsed[1].endsWith("/") ? parsed[1] : parsed[1].substring(0, Math.max(parsed[1].lastIndexOf('/') + 1, 0)), safe);
         long exp = Math.max(60, Math.min(expiry, 86400));
         try {
-            String url = minioTemplate.presignGet(parsed[0], key, exp);
+            String url = minioTemplate.presignGetPublic(parsed[0], key, exp,
+                    publicEndpointResolver.resolve(request));
             return Result.ok(new FileUrlResponse(safe, url, exp));
         } catch (Exception ex) {
             throw new BizException(ErrorCode.NOT_FOUND, "文件不存在或不可读");

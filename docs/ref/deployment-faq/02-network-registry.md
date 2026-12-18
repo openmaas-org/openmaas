@@ -1,3 +1,5 @@
+[简体中文](./02-network-registry.md) | [English](./02-network-registry.en.md)
+
 # 02 网络与镜像源
 
 > 覆盖：Docker Hub、代理、DNS、镜像加速、离线导入、Maven、PyPI、npm、HuggingFace、ModelScope、Gitee。

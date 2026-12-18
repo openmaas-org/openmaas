@@ -6,6 +6,7 @@
 
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useAuthStore } from '@/stores/auth'
+import { authStorageKey } from '@/utils/token'
 
 const ACTIVE_WINDOW_MS = 5 * 60 * 1000
 const REFRESH_AHEAD_MS = 5 * 60 * 1000
@@ -98,10 +99,12 @@ export function useSessionKeepAlive(): void {
 
   /** 记住我场景下同步其他标签页的登录/退出。 */
   function onStorage(event: StorageEvent): void {
-    if (event.key !== 'maas.token' && event.key !== 'maas.tokenExp') return
+    const tokenKey = authStorageKey('token')
+    const expiresKey = authStorageKey('tokenExp')
+    if (event.key !== tokenKey && event.key !== expiresKey) return
     if (!auth.token) return
-    auth.token = localStorage.getItem('maas.token') || ''
-    auth.expiresAt = Number(localStorage.getItem('maas.tokenExp') || 0)
+    auth.token = localStorage.getItem(tokenKey) || ''
+    auth.expiresAt = Number(localStorage.getItem(expiresKey) || 0)
     schedule()
   }
 

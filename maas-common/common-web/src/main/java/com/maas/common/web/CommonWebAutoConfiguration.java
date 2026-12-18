@@ -11,6 +11,7 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.autoconfigure.jackson.Jackson2ObjectMapperBuilderCustomizer;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 
 /**
@@ -43,6 +44,21 @@ public class CommonWebAutoConfiguration {
     @ConditionalOnMissingBean
     public GlobalExceptionHandler globalExceptionHandler() {
         return new GlobalExceptionHandler();
+    }
+
+    /**
+     * 注册浏览器可达 MinIO 预签名基址解析器。
+     *
+     * @param configuredEndpoint 显式公网地址（可空）
+     * @param publicPort MinIO 公网端口
+     * @return 解析器
+     */
+    @Bean
+    @ConditionalOnMissingBean
+    public MinioPublicEndpointResolver minioPublicEndpointResolver(
+            @Value("${maas.minio.public-endpoint:}") String configuredEndpoint,
+            @Value("${maas.minio.public-port:${MINIO_PUBLIC_PORT:19000}}") int publicPort) {
+        return new MinioPublicEndpointResolver(configuredEndpoint, publicPort);
     }
 
     /**

@@ -30,7 +30,7 @@ done
 [[ -f "$ENV_FILE" ]] || { echo "[error] 缺少 $ENV_FILE；请先执行 deploy/scripts/quickstart.sh --dry-run"; exit 1; }
 
 VERSION="$(grep -E '^MAAS_RELEASE_TAG=' "$ENV_FILE" | head -1 | cut -d= -f2- || true)"
-VERSION="${VERSION:-0.2.0}"
+VERSION="${VERSION:-0.2.1}"
 
 cd "$COMPOSE_DIR"
 mapfile -t local_images < <(

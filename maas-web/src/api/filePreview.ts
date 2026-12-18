@@ -5,15 +5,19 @@
  */
 
 import { api } from './client'
+import { getRuntimeConfig } from '@/config/runtimeConfig'
 
 /**
  * 文件内容服务基址。
  *
- * - 默认走同源网关 `/api/v1/files`，兼容远程访问与生产反代；
- * - `VITE_FILE_SERVICE_URL` 可配置为 file-service 公网地址（如 `http://host:18094`）直连。
+ * - 默认使用管理面返回的同源网关路径 `/api/v1/files`；
+ * - 保留 `VITE_FILE_SERVICE_URL` 作为单实例直连的显式兼容开关。
  */
-const FILE_SERVICE = (import.meta.env.VITE_FILE_SERVICE_URL || '').replace(/\/$/, '')
-const FILE_API = FILE_SERVICE ? `${FILE_SERVICE}/api/v1/files` : '/files'
+function fileApiBase(): string {
+  const direct = (import.meta.env.VITE_FILE_SERVICE_URL || '').trim().replace(/\/$/, '')
+  if (direct) return `${direct}/api/v1/files`
+  return getRuntimeConfig().fileServicePath || '/api/v1/files'
+}
 
 /**
  * 通用文件预览 —— 分片读取（base64 传输）。
@@ -209,25 +213,25 @@ export function objectParquetLoader(contentBase: string): ParquetLoader {
 
 /** 基座模型 Parquet 加载器。 */
 export function baseModelParquetLoader(id: string): ParquetLoader {
-  return FILE_API ? fileServiceParquetLoader('base-model', id) : objectParquetLoader(`/base-models/${id}`)
+  return fileServiceParquetLoader('base-model', id)
 }
 
 /** 数据集 Parquet 加载器。 */
 export function datasetParquetLoader(id: string): ParquetLoader {
-  return FILE_API ? fileServiceParquetLoader('dataset', id) : objectParquetLoader(`/datasets/${id}`)
+  return fileServiceParquetLoader('dataset', id)
 }
 
 /** 制品 Parquet 加载器。 */
 export function artifactParquetLoader(id: string): ParquetLoader {
-  return FILE_API ? fileServiceParquetLoader('artifact', id) : objectParquetLoader(`/artifacts/${id}`)
+  return fileServiceParquetLoader('artifact', id)
 }
 
 /** file-service 压缩包加载器（前端直连）。 */
 export function fileServiceArchiveLoader(domain: string, id: string): ArchiveLoader {
   return {
-    list: async (file) => (await api.get<ArchiveEntry>(`${FILE_API}/archive`, { params: { domain, id, name: file.name }, timeout: 60000 })) as unknown as ArchiveEntry[] ?? [],
+    list: async (file) => (await api.get<ArchiveEntry>(`${fileApiBase()}/archive`, { params: { domain, id, name: file.name }, timeout: 60000 })) as unknown as ArchiveEntry[] ?? [],
     read: async (file, entry) => {
-      const raw = await api.get<RawChunk>(`${FILE_API}/archive/content`, { params: { domain, id, name: file.name, entry }, timeout: 60000 })
+      const raw = await api.get<RawChunk>(`${fileApiBase()}/archive/content`, { params: { domain, id, name: file.name, entry }, timeout: 60000 })
       return { name: raw.name, path: raw.path, size: raw.size, offset: raw.offset, length: raw.length, eof: raw.eof, binary: raw.binary, bytes: decodeBase64(raw.base64) }
     }
   }
@@ -236,22 +240,22 @@ export function fileServiceArchiveLoader(domain: string, id: string): ArchiveLoa
 /** file-service Parquet 加载器（前端直连）。 */
 export function fileServiceParquetLoader(domain: string, id: string): ParquetLoader {
   return async (file, rows = 100) =>
-    api.get<ParquetPreview>(`${FILE_API}/parquet`, { params: { domain, id, name: file.name, rows }, timeout: 60000 })
+    api.get<ParquetPreview>(`${fileApiBase()}/parquet`, { params: { domain, id, name: file.name, rows }, timeout: 60000 })
 }
 
 /** 基座模型压缩包加载器。 */
 export function baseModelArchiveLoader(id: string): ArchiveLoader {
-  return FILE_API ? fileServiceArchiveLoader('base-model', id) : objectArchiveLoader(`/base-models/${id}`)
+  return fileServiceArchiveLoader('base-model', id)
 }
 
 /** 数据集压缩包加载器。 */
 export function datasetArchiveLoader(id: string): ArchiveLoader {
-  return FILE_API ? fileServiceArchiveLoader('dataset', id) : objectArchiveLoader(`/datasets/${id}`)
+  return fileServiceArchiveLoader('dataset', id)
 }
 
 /** 制品压缩包加载器。 */
 export function artifactArchiveLoader(id: string): ArchiveLoader {
-  return FILE_API ? fileServiceArchiveLoader('artifact', id) : objectArchiveLoader(`/artifacts/${id}`)
+  return fileServiceArchiveLoader('artifact', id)
 }
 
 /** 基座模型文件加载器（预签名直链 + Range，绕过网关）。 */

@@ -6,6 +6,27 @@ The format follows Keep a Changelog and the project uses semantic versioning.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-18
+
+### Added
+
+- OpenAI-compatible inference entry with tenant API keys, model aliases, and `/v1/models` / `/v1/chat/completions`.
+- OpenAI access management UI in the web console.
+- Bilingual User Guide and Admin Guide with Chinese and English screenshots.
+- Bilingual root and deployment documentation, including capability map, lifecycle, and deployment topology diagrams.
+- Quickstart environment preflight, first-deployment prerequisites, and LAN access guidance.
+- Third-party component license notices.
+
+### Changed
+
+- Product footer attribution now uses `OpenMaas Contributors`.
+- Public release defaults and displayed version updated to `v0.2.1`.
+
+### Fixed
+
+- Public URL resolution, browser-facing MinIO previews, and dual-instance isolation.
+- Helm availability handling in deployment environment checks.
+
 ## [0.2.0] - 2026-12-15
 
 ### Added

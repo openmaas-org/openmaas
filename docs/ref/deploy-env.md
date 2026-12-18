@@ -1,3 +1,5 @@
+[简体中文](./deploy-env.md) | [English](./deploy-env.en.md)
+
 # 部署环境变量规范（唯一事实源）
 
 > 适用：`deploy/docker-compose`（单机与分离部署）。所有值均有 compose 默认；生产务必覆盖口令与密钥。
@@ -8,7 +10,9 @@
 | 变量 | 默认 | 说明 |
 |---|---|---|
 | `MAAS_HOST_IP` | 无（必填） | 控制面对外可达的宿主机 IP（如 `192.0.2.10`） |
-| `MAAS_PUBLIC_PORT` | `18080` | 控制面（网关）对外端口 |
+| `MAAS_PUBLIC_PORT` | `18080` | 控制面（网关）对外端口；多实例同主机时各实例独立 |
+| `MAAS_PUBLIC_BASE_URL` | 空 | 可选：反向代理/标准域名的对外基础地址；空=按当前请求 Host + `MAAS_PUBLIC_PORT` 派生 |
+| `MAAS_PLATFORM_INSTANCE_ID` | Quickstart 随机生成 | 平台实例标识；同源多实例会话/存储隔离 |
 | `MAAS_REGISTRY_PORT` | `15000` | 内置 registry 对外端口 |
 
 派生（一般无需设置）：
@@ -17,7 +21,7 @@
 |---|---|---|
 | `MAAS_PUBLIC_HOST` | `${MAAS_HOST_IP}:${MAAS_PUBLIC_PORT}` | 一键接入命令基址 |
 | `MAAS_REGISTRY_HOST` | `${MAAS_HOST_IP}:${MAAS_REGISTRY_PORT}` | 节点/组件镜像 registry |
-| `MAAS_REGISTRY_PUBLIC_URL` | `${MAAS_HOST_IP}:${MAAS_REGISTRY_PORT}` | 镜像详情展示的本地仓地址 |
+| `MAAS_REGISTRY_PUBLIC_URL` | 空（按请求 Host 派生） | 镜像详情展示的本地仓地址；反向代理可显式设置 |
 | `MAAS_ADVERTISE_HOST` / `SERVING_ADVERTISE_HOST` | `${MAAS_HOST_IP}` | 分离部署时对外通告地址 |
 | `MANAGEMENT_HOST` / `MAAS_ADMIN_URL` / `MAAS_MINIO_ENDPOINT` | `${MAAS_HOST_IP}` 或服务名 | 算力节点连接管理面（runtime/.env） |
 
@@ -348,6 +352,9 @@
 | `GATEWAY_AUTH_REMEMBER_SECONDS` | `604800` | “记住我”绝对会话上限 |
 | `GATEWAY_AUTH_COOKIE_SECURE` | `false` | HTTPS 部署必须设为 `true` |
 | `GATEWAY_AUTH_COOKIE_SAME_SITE` | `Lax` | Refresh Cookie SameSite |
+| `GATEWAY_AUTH_REFRESH_COOKIE` | `maas_refresh` | Refresh Cookie 名；同主机多实例部署必须为每个实例设置唯一值（Quickstart 自动生成） |
+| `MINIO_PUBLIC_PORT` | `19000` | MinIO 浏览器预签名公网端口；配合当前请求 Host 派生地址 |
+| `MINIO_PUBLIC_ENDPOINT` | 空 | 可选：显式 MinIO 对外地址；空=按请求 Host + `MINIO_PUBLIC_PORT` 派生 |
 | `MINIO_IMAGE` | `minio/minio:RELEASE.2025-09-07T16-13-09Z` | MinIO server 镜像（固定 tag，不使用 latest） |
 | `MINIO_ACCESS_KEY/SECRET_KEY/BUCKET` | 见样例 | 对象存储凭据与默认桶 |
 | `HF_ENDPOINT` / `HF_TOKEN` | `https://hf-mirror.com` / 空 | HF 拉取 |
@@ -546,7 +553,7 @@
 
 - **命名规范**：按需组件实例名 `<role>-<4位小写十六进制>`（如 `model-puller-123d`；ensure 用 nodeId 稳定派生、手动部署随机）。
 - **预置运行时**：`compose/runtime.yml` 默认随管理面启动运行时组件（model-puller/server/trainer/compressor/dataset-importer/model-scanner）与 `scanner`（`platform:scanner`），镜像 tag 取 `MAAS_RELEASE_TAG`。
-- **健康检查**：共享模块 `maas_runtime.health` 在容器内 `MAAS_HEALTH_PORT`（默认 **8001**）提供 `/healthz/live`、`/healthz/ready`；`model-ollama-worker` 复用 8000 `/health`，`model-inference-worker` 复用 8000 `/healthz/*`。镜像与 compose 均配 `healthcheck`（WS 型组件探 8001 `/healthz/live`、`model-inference-worker` 探 8000 `/healthz/live`）；`compose/runtime.yml` 使用 YAML 锚点统一配置。预置运行时镜像 tag 取 `MAAS_RELEASE_TAG`（当前 0.2.0）。
+- **健康检查**：共享模块 `maas_runtime.health` 在容器内 `MAAS_HEALTH_PORT`（默认 **8001**）提供 `/healthz/live`、`/healthz/ready`；`model-ollama-worker` 复用 8000 `/health`，`model-inference-worker` 复用 8000 `/healthz/*`。镜像与 compose 均配 `healthcheck`（WS 型组件探 8001 `/healthz/live`、`model-inference-worker` 探 8000 `/healthz/live`）；`compose/runtime.yml` 使用 YAML 锚点统一配置。预置运行时镜像 tag 取 `MAAS_RELEASE_TAG`（当前 0.2.1）。
 
 ## 内置组件必装与自愈
 

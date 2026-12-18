@@ -1,3 +1,5 @@
+[简体中文](./10-appendix.md) | [English](./10-appendix.en.md)
+
 # 10 附录
 
 > 诊断命令、环境矩阵、错误索引、日志采集与 Issue 模板。
@@ -151,7 +153,7 @@ MinIO 密钥
 
 ## 10.9 相关文档
 
-- [Quickstart](../../../QUICKSTART.md)
+- [Quickstart](../../../QUICKSTART.zh-CN.md)
 - [部署环境变量](../deploy-env.md)
 - [多架构镜像构建](../multi-arch-build.md)
 - [平台故障排查](../troubleshooting.md)

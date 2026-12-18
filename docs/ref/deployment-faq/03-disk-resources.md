@@ -1,3 +1,5 @@
+[简体中文](./03-disk-resources.md) | [English](./03-disk-resources.en.md)
+
 # 03 磁盘与资源
 
 > 覆盖：C 盘、Docker 数据盘、WSL VHDX、构建缓存、内存 OOM。

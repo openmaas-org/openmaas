@@ -34,6 +34,7 @@ import com.maas.serving.app.service.InferenceQueryService;
 import com.maas.serving.app.service.InferenceStatsService;
 import com.maas.serving.app.service.InferenceVersionService;
 import com.maas.serving.domain.entity.InferenceInstance;
+import com.maas.serving.adapter.web.InferencePublicEndpointResolver;
 import com.maas.serving.domain.vo.Engine;
 import com.maas.serving.domain.vo.InstanceStatus;
 import io.swagger.v3.oas.annotations.Operation;
@@ -76,19 +77,22 @@ public class InferenceEndpointController {
     private final InferenceChatService chatService;
     private final InferenceVersionService versionService;
     private final InferenceStatsService statsService;
+    private final InferencePublicEndpointResolver publicEndpointResolver;
 
     public InferenceEndpointController(InferenceCommandService commandService,
                                        InferenceQueryService queryService,
                                        InferenceLogService logService,
                                        InferenceChatService chatService,
                                        InferenceVersionService versionService,
-                                       InferenceStatsService statsService) {
+                                       InferenceStatsService statsService,
+                                       InferencePublicEndpointResolver publicEndpointResolver) {
         this.commandService = commandService;
         this.queryService = queryService;
         this.logService = logService;
         this.chatService = chatService;
         this.versionService = versionService;
         this.statsService = statsService;
+        this.publicEndpointResolver = publicEndpointResolver;
     }
 
     /**
@@ -127,7 +131,7 @@ public class InferenceEndpointController {
                 request.maxLoras(), request.maxLoraRank(), request.loraName(),
                 request.deploymentType(), request.replicas(), request.gpuType(),
                 request.gpuCount(), request.configJson()));
-        return Result.ok(InferenceWebAssembler.toResponse(result.instance(), tenantId(), result.apiKeyOnce()));
+        return Result.ok(response(result.instance(), result.apiKeyOnce()));
     }
 
     /**
@@ -144,7 +148,7 @@ public class InferenceEndpointController {
                 parseEngineOrNull(request.engine()), parseStatusOrNull(request.status()));
         PageResult<InferenceInstance> page = queryService.page(query);
         List<InferenceResponse> records = page.records().stream()
-                .map(instance -> InferenceWebAssembler.toResponse(instance, tenantId()))
+                .map(instance -> response(instance))
                 .toList();
         return Result.ok(PageResult.of(page.page(), page.size(), page.total(), records));
     }
@@ -159,13 +163,13 @@ public class InferenceEndpointController {
     @GetMapping("/inference-endpoints/by-name")
     public Result<InferenceResponse> byName(@RequestParam String name) {
         return Result.ok(queryService.findByName(name)
-                .map(i -> InferenceWebAssembler.toResponse(i, tenantId())).orElse(null));
+                .map(i -> response(i)).orElse(null));
     }
 
     @Operation(summary = "查询推理端点详情")
     @GetMapping("/inference-endpoints/{id}")
     public Result<InferenceResponse> detail(@PathVariable Long id) {
-        return Result.ok(InferenceWebAssembler.toResponse(queryService.detail(id), tenantId()));
+        return Result.ok(response(queryService.detail(id)));
     }
 
     /**
@@ -185,7 +189,7 @@ public class InferenceEndpointController {
                 request.engine(), request.precision(), request.device(),
                 request.maxLoras(), request.maxLoraRank(), request.deploymentType(),
                 request.replicas(), request.gpuCount(), request.configJson()));
-        return Result.ok(InferenceWebAssembler.toResponse(instance, tenantId()));
+        return Result.ok(response(instance));
     }
 
     /**
@@ -198,7 +202,7 @@ public class InferenceEndpointController {
     @RequirePermission(module = "inference", action = "update")
     @PostMapping("/inference-endpoints/{id}/start")
     public Result<InferenceResponse> start(@PathVariable Long id) {
-        return Result.ok(InferenceWebAssembler.toResponse(commandService.start(id), tenantId()));
+        return Result.ok(response(commandService.start(id)));
     }
 
     /**
@@ -212,7 +216,7 @@ public class InferenceEndpointController {
     @PostMapping("/inference-endpoints/{id}/wake")
     @ResponseStatus(HttpStatus.ACCEPTED)
     public Result<InferenceResponse> wake(@PathVariable Long id) {
-        return Result.ok(InferenceWebAssembler.toResponse(commandService.wake(id), tenantId()));
+        return Result.ok(response(commandService.wake(id)));
     }
 
     /**
@@ -225,7 +229,7 @@ public class InferenceEndpointController {
     @RequirePermission(module = "inference", action = "release")
     @PostMapping("/inference-endpoints/{id}/release")
     public Result<InferenceResponse> release(@PathVariable Long id) {
-        return Result.ok(InferenceWebAssembler.toResponse(commandService.release(id), tenantId()));
+        return Result.ok(response(commandService.release(id)));
     }
 
     /**
@@ -238,7 +242,7 @@ public class InferenceEndpointController {
     @RequirePermission(module = "inference", action = "update")
     @PostMapping("/inference-endpoints/{id}/stop")
     public Result<InferenceResponse> stop(@PathVariable Long id) {
-        return Result.ok(InferenceWebAssembler.toResponse(commandService.stop(id), tenantId()));
+        return Result.ok(response(commandService.stop(id)));
     }
 
     /**
@@ -253,8 +257,8 @@ public class InferenceEndpointController {
     @PostMapping("/inference-endpoints/{id}/rollback")
     public Result<InferenceResponse> rollback(@PathVariable Long id,
                                               @Valid @RequestBody RollbackRequest request) {
-        return Result.ok(InferenceWebAssembler.toResponse(
-                commandService.rollback(id, request.artifactId()), tenantId()));
+        return Result.ok(response(
+                commandService.rollback(id, request.artifactId())));
     }
 
     /**
@@ -266,7 +270,7 @@ public class InferenceEndpointController {
     @Operation(summary = "查询推理端点状态")
     @GetMapping("/inference-endpoints/{id}/status")
     public Result<InferenceResponse> status(@PathVariable Long id) {
-        return Result.ok(InferenceWebAssembler.toResponse(queryService.detail(id), tenantId()));
+        return Result.ok(response(queryService.detail(id)));
     }
 
     /**
@@ -345,8 +349,8 @@ public class InferenceEndpointController {
     @PostMapping("/inference-endpoints/{id}/load-lora")
     public Result<InferenceResponse> loadLora(@PathVariable Long id,
                                               @Valid @RequestBody LoadLoraRequest request) {
-        return Result.ok(InferenceWebAssembler.toResponse(
-                commandService.loadLora(id, request.artifactId(), request.loraName()), tenantId()));
+        return Result.ok(response(
+                commandService.loadLora(id, request.artifactId(), request.loraName())));
     }
 
     /**
@@ -359,7 +363,7 @@ public class InferenceEndpointController {
     @RequirePermission(module = "inference", action = "update")
     @PostMapping("/inference-endpoints/{id}/unload-lora")
     public Result<InferenceResponse> unloadLora(@PathVariable Long id) {
-        return Result.ok(InferenceWebAssembler.toResponse(commandService.unloadLora(id), tenantId()));
+        return Result.ok(response(commandService.unloadLora(id)));
     }
 
     /**
@@ -374,8 +378,8 @@ public class InferenceEndpointController {
     @PostMapping("/inference-endpoints/{id}/auth/disable")
     public Result<InferenceResponse> disableAuth(@PathVariable Long id,
                                                  @RequestParam(defaultValue = "30") int minutes) {
-        return Result.ok(InferenceWebAssembler.toResponse(
-                commandService.disableAuth(id, minutes), tenantId()));
+        return Result.ok(response(
+                commandService.disableAuth(id, minutes)));
     }
 
     /**
@@ -388,8 +392,8 @@ public class InferenceEndpointController {
     @RequirePermission(module = "inference", action = "update")
     @PostMapping("/inference-endpoints/{id}/auth/enable")
     public Result<InferenceResponse> enableAuth(@PathVariable Long id) {
-        return Result.ok(InferenceWebAssembler.toResponse(
-                commandService.enableAuth(id), tenantId()));
+        return Result.ok(response(
+                commandService.enableAuth(id)));
     }
 
     /**
@@ -403,7 +407,7 @@ public class InferenceEndpointController {
     @PostMapping("/inference-endpoints/{id}/api-key/rotate")
     public Result<InferenceResponse> rotateApiKey(@PathVariable Long id) {
         String key = commandService.rotateApiKey(id);
-        return Result.ok(InferenceWebAssembler.toResponse(queryService.detail(id), tenantId(), key));
+        return Result.ok(response(queryService.detail(id), key));
     }
 
     /**
@@ -416,8 +420,8 @@ public class InferenceEndpointController {
     @RequirePermission(module = "inference", action = "update")
     @PostMapping("/inference-endpoints/{id}/api-key/revoke")
     public Result<InferenceResponse> revokeApiKey(@PathVariable Long id) {
-        return Result.ok(InferenceWebAssembler.toResponse(
-                commandService.revokeApiKey(id), tenantId()));
+        return Result.ok(response(
+                commandService.revokeApiKey(id)));
     }
 
     /**
@@ -443,6 +447,17 @@ public class InferenceEndpointController {
             return chatService.stream(request, key);
         }
         return Result.ok(chatService.chat(request, key));
+    }
+
+    /** 统一装配响应并补充当前请求可用的公共入口地址。 */
+    private InferenceResponse response(InferenceInstance instance) {
+        return response(instance, null);
+    }
+
+    /** 统一装配响应并补充当前请求可用的公共入口地址（可带一次性 Key）。 */
+    private InferenceResponse response(InferenceInstance instance, String apiKeyOnce) {
+        return InferenceWebAssembler.toResponse(instance, tenantId(), apiKeyOnce,
+                publicEndpointResolver.resolve());
     }
 
     private long tenantId() {

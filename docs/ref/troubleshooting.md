@@ -1,3 +1,5 @@
+[简体中文](./troubleshooting.md) | [English](./troubleshooting.en.md)
+
 # 故障排查（Troubleshooting）
 
 > 共性问题汇总：现象 → 根因 → 处置 → 预防。新增问题请按此模板追加。

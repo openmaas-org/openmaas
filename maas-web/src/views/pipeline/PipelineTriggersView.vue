@@ -20,6 +20,7 @@ import {
 } from '@/api/pipeline'
 import { useToast } from '@/composables/useToast'
 import { tt } from '@/utils/i18nText'
+import { getRuntimeConfig } from '@/config/runtimeConfig'
 
 const router = useRouter()
 const toast = useToast()
@@ -121,9 +122,11 @@ async function remove(item: PipelineTrigger): Promise<void> {
   }
 }
 
-/** Webhook 地址。 */
+/** Webhook 地址：优先使用后端按当前实例返回的地址。 */
 function webhookUrl(item: PipelineTrigger): string {
-  return `${window.location.origin}/api/v1/pipeline/triggers/webhook/${item.webhookToken}`
+  if (item.webhookUrl) return item.webhookUrl
+  const base = getRuntimeConfig().webhookBaseUrl
+  return `${base.replace(/\/$/, '')}/${item.webhookToken}`
 }
 
 onMounted(() => { void load() })

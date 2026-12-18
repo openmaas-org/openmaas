@@ -25,7 +25,7 @@ while [[ $# -gt 0 ]]; do
 done
 if [[ -z "$TAG" ]]; then
   TAG="$(grep -E '^MAAS_RELEASE_TAG=' "$ROOT/deploy/docker-compose/.env" | head -1 | cut -d= -f2- || true)"
-  TAG="${TAG:-0.2.0}"
+  TAG="${TAG:-0.2.1}"
 fi
 EXTRA=()
 if $SECURITY; then

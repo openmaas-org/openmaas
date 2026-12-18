@@ -221,6 +221,6 @@ public class PipelineTriggerService {
     private PipelineTriggerResponse toResponse(PipelineTrigger t) {
         return new PipelineTriggerResponse(t.getId(), t.getName(), t.getTriggerType(),
                 t.getCronExpr(), t.getWebhookToken(), t.getPipelineId(), t.getConfigJson(), t.isEnabled(),
-                t.getNextRunAt(), t.getLastRunAt(), t.getCreatedAt());
+                t.getNextRunAt(), t.getLastRunAt(), t.getCreatedAt(), null);
     }
 }

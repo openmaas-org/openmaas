@@ -8,6 +8,7 @@ package com.maas.dataset.adapter.web;
 
 import com.maas.common.core.result.Result;
 import com.maas.common.core.tenant.TenantContext;
+import com.maas.common.web.MinioPublicEndpointResolver;
 import com.maas.common.web.security.RequirePermission;
 import com.maas.dataset.adapter.web.dto.DatasetResponse;
 import com.maas.dataset.app.service.DatasetDirectUploadService;
@@ -24,6 +25,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import jakarta.servlet.http.HttpServletRequest;
 
 import java.util.List;
 import java.util.Map;
@@ -42,9 +44,12 @@ public class DatasetDirectUploadController {
     private static final Logger log = LoggerFactory.getLogger(DatasetDirectUploadController.class);
 
     private final DatasetDirectUploadService service;
+    private final MinioPublicEndpointResolver publicEndpointResolver;
 
-    public DatasetDirectUploadController(DatasetDirectUploadService service) {
+    public DatasetDirectUploadController(DatasetDirectUploadService service,
+                                         MinioPublicEndpointResolver publicEndpointResolver) {
         this.service = service;
+        this.publicEndpointResolver = publicEndpointResolver;
     }
 
     /** 初始化直传。 */
@@ -52,8 +57,10 @@ public class DatasetDirectUploadController {
     @RequirePermission(module = "dataset", action = "upload")
     @PostMapping("/{id}/direct-uploads/init")
     public Result<DatasetDirectUploadService.InitResult> init(
-            @PathVariable Long id, @RequestBody InitRequest request) {
-        return Result.ok(service.init(id, request.path(), request.size()));
+            @PathVariable Long id, @RequestBody InitRequest request,
+            HttpServletRequest httpRequest) {
+        return Result.ok(service.init(id, request.path(), request.size(),
+                publicEndpointResolver.resolve(httpRequest)));
     }
 
     /** 分片预签名 URL。 */
@@ -61,8 +68,10 @@ public class DatasetDirectUploadController {
     @RequirePermission(module = "dataset", action = "upload")
     @GetMapping("/{id}/direct-uploads/presign")
     public Result<String> presign(@PathVariable Long id, @RequestParam String key,
-                                  @RequestParam String uploadId, @RequestParam int partNumber) {
-        return Result.ok(service.presignPart(id, key, uploadId, partNumber));
+                                  @RequestParam String uploadId, @RequestParam int partNumber,
+                                  HttpServletRequest request) {
+        return Result.ok(service.presignPart(id, key, uploadId, partNumber,
+                publicEndpointResolver.resolve(request)));
     }
 
     /** 完成分片上传。 */

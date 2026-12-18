@@ -1,6 +1,9 @@
+[简体中文](./01-environment.md) | [English](./01-environment.en.md)
+
 # 01 环境与安装
 
 > 覆盖：Windows、WSL、Docker Desktop、Linux、Shell 脚本与路径。
+> 尚未安装 Git / Docker / Compose？先看 [00 环境预准备](./00-prerequisites.md)。
 > 返回：[FAQ 索引](./README.md)
 
 ## 1.1 WSL 中提示 `docker could not be found`

@@ -14,6 +14,7 @@ import com.maas.image.domain.vo.BaseImage;
 import com.maas.image.domain.vo.BaseImageListRow;
 import com.maas.image.domain.vo.ImageProfile;
 import com.maas.image.domain.vo.ImagePullTask;
+import com.maas.image.app.support.ImageRegistryPublicUrl;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -34,6 +35,7 @@ public class BaseImageService {
     private final LocalRegistryProbe probe;
     private final BaseImageRelocateService relocateService;
     private final ScannerService contentScanService;
+    private final String publicUrl;
     private final String registryHost;
 
     public BaseImageService(BaseImageRepository repository, ImageMirrorService mirrorService,
@@ -49,6 +51,7 @@ public class BaseImageService {
         this.probe = probe;
         this.relocateService = relocateService;
         this.contentScanService = contentScanService;
+        this.publicUrl = publicUrl == null ? "" : publicUrl;
         this.registryHost = hostOf(publicUrl == null || publicUrl.isBlank() ? registryUrl : publicUrl);
     }
 
@@ -63,7 +66,8 @@ public class BaseImageService {
 
     /** 组合本地全路径引用（host/repo:tag@digest 或 host/repo:tag）。 */
     private String localRefOf(BaseImage image, String reference) {
-        String base = (registryHost.isBlank() ? "" : registryHost + "/") + image.repository() + ":" + image.tag();
+        String displayHost = ImageRegistryPublicUrl.resolve(publicUrl, registryHost);
+        String base = (displayHost.isBlank() ? "" : displayHost + "/") + image.repository() + ":" + image.tag();
         if (reference == null || reference.isBlank()) {
             return base;
         }

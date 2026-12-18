@@ -19,6 +19,7 @@ import com.maas.serving.app.dto.InferencePageQuery;
 import com.maas.serving.app.service.InferenceCommandService;
 import com.maas.serving.app.service.InferenceQueryService;
 import com.maas.serving.domain.entity.InferenceInstance;
+import com.maas.serving.adapter.web.InferencePublicEndpointResolver;
 import com.maas.serving.domain.vo.Engine;
 import com.maas.serving.domain.vo.InstanceStatus;
 import io.swagger.v3.oas.annotations.Operation;
@@ -53,11 +54,25 @@ public class InferenceController {
 
     private final InferenceCommandService commandService;
     private final InferenceQueryService queryService;
+    private final InferencePublicEndpointResolver publicEndpointResolver;
 
     public InferenceController(InferenceCommandService commandService,
-                               InferenceQueryService queryService) {
+                               InferenceQueryService queryService,
+                               InferencePublicEndpointResolver publicEndpointResolver) {
         this.commandService = commandService;
         this.queryService = queryService;
+        this.publicEndpointResolver = publicEndpointResolver;
+    }
+
+    /** 统一装配响应并补充当前请求可用的公共入口地址。 */
+    private InferenceResponse response(InferenceInstance instance) {
+        return response(instance, null);
+    }
+
+    /** 统一装配响应并补充当前请求可用的公共入口地址（可带一次性 Key）。 */
+    private InferenceResponse response(InferenceInstance instance, String apiKeyOnce) {
+        return InferenceWebAssembler.toResponse(instance, tenantId(), apiKeyOnce,
+                publicEndpointResolver.resolve());
     }
 
     /**
@@ -80,7 +95,7 @@ public class InferenceController {
                 request.gpuCount(), request.configJson()));
         log.debug("[REST EXIT] POST /api/v1/inference-instances status=200 instanceId={} status={}",
                 result.instance().getId(), result.instance().getStatus());
-        return Result.ok(InferenceWebAssembler.toResponse(result.instance(), tenantId(), result.apiKeyOnce()));
+        return Result.ok(response(result.instance(), result.apiKeyOnce()));
     }
 
     /**
@@ -97,7 +112,7 @@ public class InferenceController {
                 parseEngineOrNull(request.engine()), parseStatusOrNull(request.status()));
         PageResult<InferenceInstance> page = queryService.page(query);
         List<InferenceResponse> records = page.records().stream()
-                .map(instance -> InferenceWebAssembler.toResponse(instance, tenantId()))
+                .map(instance -> response(instance))
                 .toList();
         return Result.ok(PageResult.of(page.page(), page.size(), page.total(), records));
     }
@@ -111,7 +126,7 @@ public class InferenceController {
     @Operation(summary = "查询推理实例详情", description = "含 endpointUrl 与状态")
     @GetMapping("/{id}")
     public Result<InferenceResponse> detail(@Parameter(description = "实例 ID") @PathVariable Long id) {
-        return Result.ok(InferenceWebAssembler.toResponse(queryService.detail(id), tenantId()));
+        return Result.ok(response(queryService.detail(id)));
     }
 
     /**
@@ -124,7 +139,7 @@ public class InferenceController {
     @RequirePermission(module = "inference", action = "update")
     @PostMapping("/{id}/stop")
     public Result<InferenceResponse> stop(@Parameter(description = "实例 ID") @PathVariable Long id) {
-        return Result.ok(InferenceWebAssembler.toResponse(commandService.stop(id), tenantId()));
+        return Result.ok(response(commandService.stop(id)));
     }
 
     /**

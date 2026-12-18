@@ -5,9 +5,12 @@
  */
 
 import { api } from './client'
+import { getRuntimeConfig } from '@/config/runtimeConfig'
 
-const FILE_SERVICE = (import.meta.env.VITE_FILE_SERVICE_URL || '').replace(/\/$/, '')
-const FILE_API = `${FILE_SERVICE}/api/v1/files`
+function fileApiBase(): string {
+  const direct = (import.meta.env.VITE_FILE_SERVICE_URL || '').trim().replace(/\/$/, '')
+  return direct ? `${direct}/api/v1/files` : (getRuntimeConfig().fileServicePath || '/api/v1/files')
+}
 
 /** 异步打包任务。 */
 export interface FileBundleJob {
@@ -22,14 +25,14 @@ export interface FileBundleJob {
 }
 
 /** 是否支持 file-service 异步打包。 */
-export const fileBundleAvailable = Boolean(FILE_SERVICE)
+export const fileBundleAvailable = true
 
 /** 提交异步打包。 */
 export async function createFileBundle(domain: string, id: string | number): Promise<FileBundleJob> {
-  return api.post<FileBundleJob>(`${FILE_API}/export-bundles`, { domain, id })
+  return api.post<FileBundleJob>(`${fileApiBase()}/export-bundles`, { domain, id })
 }
 
 /** 查询异步打包任务。 */
 export async function getFileBundle(id: string): Promise<FileBundleJob> {
-  return api.get<FileBundleJob>(`${FILE_API}/export-bundles/${id}`)
+  return api.get<FileBundleJob>(`${fileApiBase()}/export-bundles/${id}`)
 }
