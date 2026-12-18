@@ -194,10 +194,10 @@ If it is rejected by the mirror site, configure a proxy, switch mirror sources, 
 
 ## Using Public Prebuilt Images
 
-After public images are released, you can skip the source build:
+Public prebuilt CPU images (`linux/amd64`) are available on GHCR, so the source build can be skipped:
 
 ```bash
-OPENMAAS_REGISTRY=ghcr.io/solomonxu \
+OPENMAAS_REGISTRY=ghcr.io/openmaas-org \
   bash deploy/scripts/quickstart.sh --pull
 ```
 
@@ -215,7 +215,7 @@ Complete the local Quickstart build first, then log in to the target registry:
 
 ```bash
 docker login ghcr.io
-OPENMAAS_REGISTRY=ghcr.io/solomonxu \
+OPENMAAS_REGISTRY=ghcr.io/openmaas-org \
   bash deploy/scripts/publish-images.sh
 ```
 
@@ -227,7 +227,7 @@ You can first use `--dry-run` to check the list of images to push.
 - `image-scanner` is not started by default; use `--profile scanner` when needed.
 - By default, ModelScope dependencies are installed when building `model-puller`; if not needed, set `INSTALL_MODELSCOPE=false`.
 - It does not depend on an internal registry or fixed internal IPs.
-- After public prebuilt images are released, you can switch to pull mode to reduce the first build time; before images are released, use the source build.
+- Public prebuilt images (`linux/amd64`) are published under `ghcr.io/openmaas-org`; switch to pull mode to reduce the first build time. Other architectures and GPU images must be built on demand.
 
 ## Troubleshooting
 

@@ -2,8 +2,8 @@
 # =============================================================
 # publish-images.sh —— 将 Quickstart 本地镜像发布到公共 registry
 # 用法：
-#   OPENMAAS_REGISTRY=ghcr.io/solomonxu bash deploy/scripts/publish-images.sh
-#   OPENMAAS_REGISTRY=ghcr.io/solomonxu bash deploy/scripts/publish-images.sh --dry-run
+#   OPENMAAS_REGISTRY=ghcr.io/openmaas-org bash deploy/scripts/publish-images.sh
+#   OPENMAAS_REGISTRY=ghcr.io/openmaas-org bash deploy/scripts/publish-images.sh --dry-run
 # 前置：
 #   - 已执行 deploy/scripts/quickstart.sh 完成本地镜像构建
 #   - 已 docker login <registry>
@@ -26,7 +26,7 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-[[ -n "$REGISTRY" ]] || { echo "[error] 需要 OPENMAAS_REGISTRY，例如 ghcr.io/solomonxu"; exit 1; }
+[[ -n "$REGISTRY" ]] || { echo "[error] 需要 OPENMAAS_REGISTRY，例如 ghcr.io/openmaas-org"; exit 1; }
 [[ -f "$ENV_FILE" ]] || { echo "[error] 缺少 $ENV_FILE；请先执行 deploy/scripts/quickstart.sh --dry-run"; exit 1; }
 
 VERSION="$(grep -E '^MAAS_RELEASE_TAG=' "$ENV_FILE" | head -1 | cut -d= -f2- || true)"

@@ -22,8 +22,8 @@
 | `docs/plan/` | **规划**：阶段性实施计划、backlog、路线图（按主题分子目录） |
 | `docs/design/` | **设计**：功能/模块详细设计、技术选型评估（评审中） |
 | `docs/ref/` | **参考**：指南、手册、环境/部署说明、故障排查 |
-| `docs/user-guide/` | **用户指南**：面向业务用户、算法工程师和租户操作员的多页用户手册 |
-| `docs/admin-guide/` | **管理员指南**：面向平台管理员和租户管理员的治理与运维手册 |
+| `docs/user-guide/` | **用户指南**：面向业务用户、算法工程师和租户操作员的多页用户手册（完整正文与截图发布到文档站，不进入公开源码仓） |
+| `docs/admin-guide/` | **管理员指南**：面向平台管理员和租户管理员的治理与运维手册（完整正文与截图发布到文档站，不进入公开源码仓） |
 | `docs/adr/` | 架构决策记录（ADR） |
 | `docs/protocol/` | 运行时/网关等**协议契约**（schema、状态机、消息格式） |
 | `docs/poc/` | 概念验证记录（结论可能不采纳） |
@@ -48,8 +48,8 @@
 ## 常用入口
 
 - 架构概览：[ARCHITECTURE.md](../ARCHITECTURE.zh-CN.md) — 部署与运行拓扑、主要分层与数据面
-- 用户指南：`user-guide/README.md`（多页、任务导向）
-- 管理员指南：`admin-guide/README.md`
+- 用户指南：文档站 [中文](https://gitee.com/solomonxu/ai-maas-docs/blob/main/docs/user-guide/README.md) / [English](https://gitee.com/solomonxu/ai-maas-docs/blob/main/docs/user-guide/README.en.md)
+- 管理员指南：文档站 [中文](https://gitee.com/solomonxu/ai-maas-docs/blob/main/docs/admin-guide/README.md) / [English](https://gitee.com/solomonxu/ai-maas-docs/blob/main/docs/admin-guide/README.en.md)
 - 部署常见问题：`ref/deployment-faq/README.md`
 - 平台故障排查：`ref/troubleshooting.md`
 - 部署环境变量：`ref/deploy-env.md`

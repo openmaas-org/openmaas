@@ -22,8 +22,8 @@
 | `docs/plan/` | **Planning**: phased implementation plans, backlog, roadmap (grouped by topic into subdirectories) |
 | `docs/design/` | **Design**: detailed feature/module designs, technology selection assessments (under review) |
 | `docs/ref/` | **Reference**: guides, manuals, environment/deployment instructions, troubleshooting |
-| `docs/user-guide/` | **User Guide**: task-oriented, multi-page manual for business users, ML engineers, and tenant operators |
-| `docs/admin-guide/` | **Admin Guide**: governance and operations manual for platform and tenant administrators |
+| `docs/user-guide/` | **User Guide**: task-oriented, multi-page manual for business users, ML engineers, and tenant operators (full text and screenshots are published to the documentation site, not the public source repository) |
+| `docs/admin-guide/` | **Admin Guide**: governance and operations manual for platform and tenant administrators (full text and screenshots are published to the documentation site, not the public source repository) |
 | `docs/adr/` | Architecture Decision Records (ADR) |
 | `docs/protocol/` | **Protocol contracts** for runtime/gateway, etc. (schemas, state machines, message formats) |
 | `docs/poc/` | Proof-of-concept records (conclusions may not be adopted) |
@@ -48,8 +48,8 @@
 ## Common Entry Points
 
 - Architecture: [ARCHITECTURE.en.md](../ARCHITECTURE.md) — deployment/runtime topology, layers, and data planes
-- User Guide: `user-guide/README.md` (task-oriented, multi-page)
-- Admin Guide: `admin-guide/README.md`
+- User Guide: documentation site [English](https://gitee.com/solomonxu/ai-maas-docs/blob/main/docs/user-guide/README.en.md) / [Chinese](https://gitee.com/solomonxu/ai-maas-docs/blob/main/docs/user-guide/README.md)
+- Admin Guide: documentation site [English](https://gitee.com/solomonxu/ai-maas-docs/blob/main/docs/admin-guide/README.en.md) / [Chinese](https://gitee.com/solomonxu/ai-maas-docs/blob/main/docs/admin-guide/README.md)
 - Deployment FAQ: `ref/deployment-faq/README.md`
 - Platform troubleshooting: `ref/troubleshooting.md`
 - Deployment environment variables: `ref/deploy-env.md`

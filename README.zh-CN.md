@@ -128,17 +128,17 @@ ssh -N -L 5173:127.0.0.1:5173 -L 19000:127.0.0.1:19000 \
 
 完整排障见 [部署常见问题 FAQ](./docs/ref/deployment-faq/README.md) 与 [平台故障排查](./docs/ref/troubleshooting.md)。
 
-公共预构建镜像发布后可使用：
+公共预构建 CPU 镜像（`linux/amd64`）已发布到 GHCR，可直接使用：
 
 ```bash
-OPENMAAS_REGISTRY=ghcr.io/solomonxu bash deploy/scripts/quickstart.sh --pull
+OPENMAAS_REGISTRY=ghcr.io/openmaas-org bash deploy/scripts/quickstart.sh --pull
 ```
 
 ## 支持范围与已知限制
 
 - **默认验证路径**：Linux 单机 + CPU；完整 CPU Quickstart 已在 Ubuntu Linux 验证。
 - **Windows / WSL2**：仅推荐用于最小构建或核心栈验证；完整端到端验证建议使用 Linux 机器。
-- **公共预构建镜像**：随公开 Release 发布；镜像未发布前请使用源码构建方式启动。
+- **公共预构建镜像**：已发布默认 Quickstart 的 CPU `linux/amd64` 镜像至 `ghcr.io/openmaas-org/maas/*:0.2.1`；其他架构与 GPU 镜像需按需构建。
 - **CUDA / ROCm GPU**：需要对应 GPU 基础镜像与驱动环境，不在默认 CPU Quickstart 路径内。
 - **可选能力**：镜像扫描器、GPU 推理、图像生成、语音、翻译等按需启用或需要额外资源。
 - **ModelScope**：Quickstart 默认安装 ModelScope 依赖；如不需要可设置 `INSTALL_MODELSCOPE=false`。
@@ -154,6 +154,9 @@ GPU 推理、分离部署、Helm 与离线部署见：
 
 - 工程文档唯一源：[`docs/`](./docs/)
 - 文档站：[Gitee](https://gitee.com/solomonxu/ai-maas-docs) / [GitHub](https://github.com/solomonxu/ai-maas-docs)
+- 用户指南：[Gitee](https://gitee.com/solomonxu/ai-maas-docs/blob/main/docs/user-guide/README.md) / [GitHub](https://github.com/solomonxu/ai-maas-docs/blob/main/docs/user-guide/README.md)
+- 管理员指南：[Gitee](https://gitee.com/solomonxu/ai-maas-docs/blob/main/docs/admin-guide/README.md) / [GitHub](https://github.com/solomonxu/ai-maas-docs/blob/main/docs/admin-guide/README.md)
+- 完整用户/管理员指南与截图仅在文档站维护；源码仓只保留部署与工程所需的最小文档。
 - 文档站由本仓单向发布，不回写。
 
 ## 版本策略

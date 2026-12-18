@@ -128,17 +128,17 @@ For localhost-only access use `MAAS_HOST_IP=127.0.0.1 bash deploy/scripts/quicks
 
 Full troubleshooting: [Deployment FAQ](./docs/ref/deployment-faq/README.en.md) and [Platform Troubleshooting](./docs/ref/troubleshooting.en.md).
 
-After public prebuilt images are released, you can use:
+Public prebuilt CPU images (`linux/amd64`) are available on GHCR:
 
 ```bash
-OPENMAAS_REGISTRY=ghcr.io/solomonxu bash deploy/scripts/quickstart.sh --pull
+OPENMAAS_REGISTRY=ghcr.io/openmaas-org bash deploy/scripts/quickstart.sh --pull
 ```
 
 ## Supported Scope and Known Limitations
 
 - **Default verification path**: Linux single machine + CPU; the full CPU Quickstart has been verified on Ubuntu Linux.
 - **Windows / WSL2**: Recommended only for minimal builds or core stack verification; full end-to-end verification should use a Linux machine.
-- **Public prebuilt images**: Released with public Releases; before images are released, start using the source build method.
+- **Public prebuilt images**: Default Quickstart CPU `linux/amd64` images are published under `ghcr.io/openmaas-org/maas/*:0.2.1`; other architectures and GPU images must be built on demand.
 - **CUDA / ROCm GPU**: Requires the corresponding GPU base images and driver environment, and is not part of the default CPU Quickstart path.
 - **Optional capabilities**: Image scanner, GPU inference, image generation, speech, translation, etc. are enabled on demand or require additional resources.
 - **ModelScope**: Quickstart installs ModelScope dependencies by default; if not needed, set `INSTALL_MODELSCOPE=false`.
@@ -154,6 +154,9 @@ For GPU inference, separated deployment, Helm, and offline deployment, see:
 
 - Single source of engineering documentation: [`docs/`](./docs/)
 - Documentation site: [Gitee](https://gitee.com/solomonxu/ai-maas-docs) / [GitHub](https://github.com/solomonxu/ai-maas-docs)
+- User Guide: [Gitee](https://gitee.com/solomonxu/ai-maas-docs/blob/main/docs/user-guide/README.en.md) / [GitHub](https://github.com/solomonxu/ai-maas-docs/blob/main/docs/user-guide/README.en.md)
+- Admin Guide: [Gitee](https://gitee.com/solomonxu/ai-maas-docs/blob/main/docs/admin-guide/README.en.md) / [GitHub](https://github.com/solomonxu/ai-maas-docs/blob/main/docs/admin-guide/README.en.md)
+- Full user/admin guides and screenshots are maintained only in the documentation site; the source repository keeps minimal deployment and engineering documentation.
 - The documentation site is published one-way from this repository and does not write back.
 
 ## Versioning

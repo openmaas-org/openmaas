@@ -3,7 +3,7 @@
 # quickstart.sh —— OpenMaas CPU 单机快速体验（源码构建）
 # 用法：
 #   bash deploy/scripts/quickstart.sh              # 源码构建（自动检测宿主机 IP 并开放局域网访问）
-#   OPENMAAS_REGISTRY=ghcr.io/solomonxu \
+#   OPENMAAS_REGISTRY=ghcr.io/openmaas-org \
 #     bash deploy/scripts/quickstart.sh --pull     # 拉取公共预构建镜像
 #   bash deploy/scripts/quickstart.sh --mirror https://docker.m.daocloud.io
 #   bash deploy/scripts/quickstart.sh --china-mirror
@@ -309,7 +309,7 @@ EOF
 fi
 
 if $PULL_IMAGES; then
-  : "${OPENMAAS_REGISTRY:?--pull 需要设置 OPENMAAS_REGISTRY，例如 ghcr.io/solomonxu}"
+  : "${OPENMAAS_REGISTRY:?--pull 需要设置 OPENMAAS_REGISTRY，例如 ghcr.io/openmaas-org}"
   mapfile -t local_images < <(
     docker compose --env-file "$ENV_FILE" \
       -f docker-compose.yml -f docker-compose.quickstart.yml config --images \

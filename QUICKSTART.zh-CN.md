@@ -194,10 +194,10 @@ docker pull minio/minio:RELEASE.2025-09-07T16-13-09Z
 
 ## 使用公共预构建镜像
 
-公共镜像发布后，可跳过源码构建：
+公共预构建镜像（CPU `linux/amd64`）已发布到 GHCR，可跳过源码构建：
 
 ```bash
-OPENMAAS_REGISTRY=ghcr.io/solomonxu \
+OPENMAAS_REGISTRY=ghcr.io/openmaas-org \
   bash deploy/scripts/quickstart.sh --pull
 ```
 
@@ -215,7 +215,7 @@ OPENMAAS_REGISTRY=ghcr.io/solomonxu \
 
 ```bash
 docker login ghcr.io
-OPENMAAS_REGISTRY=ghcr.io/solomonxu \
+OPENMAAS_REGISTRY=ghcr.io/openmaas-org \
   bash deploy/scripts/publish-images.sh
 ```
 
@@ -227,7 +227,7 @@ OPENMAAS_REGISTRY=ghcr.io/solomonxu \
 - 默认不启动 `image-scanner`；需要时使用 `--profile scanner`。
 - 默认构建 `model-puller` 时安装 ModelScope 依赖；不需要时可设置 `INSTALL_MODELSCOPE=false`。
 - 不依赖内部 registry 或固定内网 IP。
-- 公共预构建镜像发布后，可切换到拉取模式，减少首次构建时间；镜像未发布前请使用源码构建。
+- 公共预构建镜像（`linux/amd64`）已发布到 `ghcr.io/openmaas-org`，可切换到拉取模式减少首次构建时间；其他架构与 GPU 镜像需按需构建。
 
 ## 遇到问题
 

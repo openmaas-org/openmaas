@@ -15,6 +15,7 @@ The format follows Keep a Changelog and the project uses semantic versioning.
 - Bilingual User Guide and Admin Guide with Chinese and English screenshots.
 - Bilingual root and deployment documentation, including capability map, lifecycle, and deployment topology diagrams.
 - Quickstart environment preflight, first-deployment prerequisites, and LAN access guidance.
+- Default Quickstart CPU `linux/amd64` prebuilt images published to `ghcr.io/openmaas-org/maas/*:0.2.1`.
 - Third-party component license notices.
 
 ### Changed
