@@ -80,7 +80,7 @@ infra:
       limits: { cpu: "2", memory: "2Gi" }
   nacos:
     enabled: true
-    image: "nacos/nacos-server:v2.3.2"
+    image: "nacos/nacos-server:v2.4.3"
     storage: "5Gi"
     persistence:
       enabled: true

@@ -35,7 +35,7 @@ services:
   # ---------- 服务发现（Nacos） ----------
   nacos:
     restart: unless-stopped
-    image: nacos/nacos-server:v2.3.2
+    image: nacos/nacos-server:v2.4.3
     container_name: maas-nacos
     environment:
       MODE: standalone

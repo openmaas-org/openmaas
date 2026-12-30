@@ -248,7 +248,7 @@ git clone https://gitee.com/openmaas-org/openmaas.git
 | 对象存储 | `pgsty/silo:RELEASE.2026-12-16T00-00-00Z` | Silo（MinIO 兼容）服务 |
 | 数据库 | `postgres:15` | PostgreSQL |
 | 缓存 | `redis:7-alpine` | Redis |
-| 注册中心 | `nacos/nacos-server:v2.3.2` | Nacos |
+| 注册中心 | `nacos/nacos-server:v2.4.3` | Nacos |
 | 运行时 | `ollama/ollama:latest` | Ollama |
 | 前端 | `node:22-alpine` | Vite 开发服务器 |
 | 安全 | `clamav/clamav:stable` | ClamAV |

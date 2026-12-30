@@ -248,7 +248,7 @@ Applies to:
 | Object storage | `pgsty/silo:RELEASE.2026-12-16T00-00-00Z` | Silo (MinIO-compatible) service |
 | Database | `postgres:15` | PostgreSQL |
 | Cache | `redis:7-alpine` | Redis |
-| Registry | `nacos/nacos-server:v2.3.2` | Nacos |
+| Registry | `nacos/nacos-server:v2.4.3` | Nacos |
 | Runtime | `ollama/ollama:latest` | Ollama |
 | Frontend | `node:22-alpine` | Vite dev server |
 | Security | `clamav/clamav:stable` | ClamAV |
