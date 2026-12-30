@@ -5237,7 +5237,7 @@
     "artifactBySource": "Artifacts by source",
     "artifactByAge": "Artifacts by age",
     "runs": "Compression runs",
-    "orphans": "Orphan MinIO prefixes",
+    "orphans": "Orphan object storage prefixes",
     "scanning": "Scanning…",
     "scan": "Scan",
     "orphansHint": "Counts only directories under the compress prefix with no matching compression task/artifact record; scanning is read-only.",

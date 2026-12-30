@@ -4,7 +4,7 @@
 #   docker compose -f docker-compose.yml -f docker-compose.pipeline-ha.yml \
 #     --profile pipeline-ha up -d
 # 说明：
-#   - 所有副本共享同一 PostgreSQL/Redis/Nacos/MinIO；
+#   - 所有副本共享同一 PostgreSQL/Redis/Nacos/对象存储（Silo）；
 #   - 仅主副本暴露 18095，副本不占宿主端口；
 #   - 生产多节点请直接部署多个 pipeline-service，不要依赖本 overlay。
 # =============================================================

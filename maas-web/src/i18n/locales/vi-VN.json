@@ -4946,7 +4946,7 @@
     "artifactBySource": "Artifact theo nguồn",
     "artifactByAge": "Artifact theo tuổi",
     "runs": "Các lần chạy nén",
-    "orphans": "Tiền tố MinIO mồ côi",
+    "orphans": "Tiền tố lưu trữ đối tượng mồ côi",
     "scanning": "Đang quét…",
     "scan": "Quét",
     "orphansHint": "Chỉ đếm các thư mục dưới tiền tố nén không có bản ghi tác vụ/artifact nén khớp; quá trình quét chỉ đọc.",

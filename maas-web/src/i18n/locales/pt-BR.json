@@ -4946,7 +4946,7 @@
     "artifactBySource": "Artefatos por origem",
     "artifactByAge": "Artefatos por idade",
     "runs": "Execuções de compressão",
-    "orphans": "Prefixos MinIO órfãos",
+    "orphans": "Prefixos órfãos de armazenamento de objetos",
     "scanning": "Verificando…",
     "scan": "Verificar",
     "orphansHint": "Conta apenas diretórios sob o prefixo de compressão sem registro correspondente de tarefa/artefato de compressão; a verificação é somente leitura.",

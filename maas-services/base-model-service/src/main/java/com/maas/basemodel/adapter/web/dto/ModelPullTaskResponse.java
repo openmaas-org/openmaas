@@ -31,7 +31,7 @@ public record ModelPullTaskResponse(
         @Schema(description = "复用字节（已存在/续传）") Long reusedBytes,
         @Schema(description = "文件总数") Integer totalFiles,
         @Schema(description = "已完成文件数") Integer completedFiles,
-        @Schema(description = "MinIO 输出前缀") String outputUri,
+        @Schema(description = "对象存储（Silo，MinIO 兼容）输出前缀") String outputUri,
         @Schema(description = "包含文件通配 JSON 数组") String filesJson,
         @Schema(description = "排除文件通配 JSON 数组") String excludePatternsJson,
         @Schema(description = "失败原因") String errorMessage,

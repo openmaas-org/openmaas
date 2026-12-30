@@ -1,6 +1,6 @@
 # AI-MaaS Helm Chart（骨架）
 
-> 目标：M1 私有化部署起点。默认拉起控制面 + 内置 PostgreSQL/Redis/MinIO/Nacos；运行时默认关闭，按节点启用。
+> 目标：M1 私有化部署起点。默认拉起控制面 + 内置 PostgreSQL/Redis/Silo（MinIO 兼容）/Nacos；运行时默认关闭，按节点启用。
 
 ## 1. 前置条件
 
@@ -43,14 +43,14 @@ kubectl -n maas port-forward svc/maas-gateway 18080:8080
 helm upgrade --install maas . -n maas --set global.timezone=UTC
 ```
 
-- 渲染到通用 ConfigMap 的 `TZ`/`MAAS_TZ`（控制面 Java 与运行时 Pod 通过 `envFrom` 继承），以及内置 PostgreSQL 的 `TZ`/`PGTZ`、Redis/MinIO/Nacos 的 `TZ`。
+- 渲染到通用 ConfigMap 的 `TZ`/`MAAS_TZ`（控制面 Java 与运行时 Pod 通过 `envFrom` 继承），以及内置 PostgreSQL 的 `TZ`/`PGTZ`、Redis/Silo/Nacos 的 `TZ`。
 - 部署时区影响日志、配额/计量日界、成本中心月、统计与 Cron；前端绝对时间按浏览器本地时区显示。
 - 运行时节点上的组件容器需在管理面卸载重部署后才应用新时区。
 - 详见 `docs/ref/deployment-timezone.md`。
 
 ## 3. 外部基础设施
 
-默认内置 PG/Redis/MinIO/Nacos。使用外部服务时：
+默认内置 PG/Redis/Silo（MinIO 兼容）/Nacos。使用外部服务时：
 
 ```yaml
 infra:
@@ -79,7 +79,7 @@ runtime:
       nodeSelector: { maas.ai/gpu: "amd" }
 ```
 
-运行时是 WS 出站客户端，需能访问网关 `/ws/*` 与 MinIO。GPU 资源示例：
+运行时是 WS 出站客户端，需能访问网关 `/ws/*` 与对象存储（Silo）。GPU 资源示例：
 
 ```yaml
 resources:
@@ -104,7 +104,7 @@ runtime:
 ## 5. 当前边界
 
 - 骨架未包含：HPA/PDB/NetworkPolicy/ServiceMonitor、备份恢复、镜像 registry 内置部署。
-- 内置 PG/MinIO/Nacos 为单副本，适合试用；生产请接外部高可用服务。
+- 内置 PG/Silo/Nacos 为单副本，适合试用；生产请接外部高可用服务。
 - `image-service` 需可访问 `global.registryHost` 对应的镜像仓库；骨架默认
   `MAAS_IMAGE_CATALOG_STRICT=false`，生产应挂载 `/app/images/catalog.lock.yaml` 或恢复 strict。
 - `scheduler-service` 默认关闭 mail health（`MANAGEMENT_HEALTH_MAIL_ENABLED=false`），接入 SMTP 后按需开启。
@@ -112,7 +112,7 @@ runtime:
 
 ## 6. 已验证
 
-- k3s 单节点 smoke：控制面 15/15 ready，PG/Redis/MinIO/Nacos Running，PVC 4/4 Bound。
+- k3s 单节点 smoke：控制面 15/15 ready，PG/Redis/Silo/Nacos Running，PVC 4/4 Bound。
 - Traefik Ingress + 自签 TLS：HTTP/HTTPS health 200，HTTPS 登录成功。
 - GPU 调度语义：节点标签 + `amd.com/gpu` capacity，Pod 正确调度；容量耗尽时 Pending。
 - 真实 AMD GPU device plugin + runtime 镜像：`torch.cuda.is_available()=True`，GPU matmul 成功。

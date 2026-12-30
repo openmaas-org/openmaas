@@ -237,7 +237,7 @@ git clone https://gitee.com/openmaas-org/openmaas.git
 适用于：
 
 - Docker Hub 被限流、DNS 污染或无法访问；
-- 镜像站拒绝某个仓库，例如 `minio/minio`；
+- 镜像站拒绝某个仓库，例如 `pgsty/silo`；
 - 目标机器完全离线；
 - 目标机器架构与联网机器不同。
 
@@ -245,7 +245,7 @@ git clone https://gitee.com/openmaas-org/openmaas.git
 
 | 类别 | 镜像 | 用途 |
 |---|---|---|
-| 对象存储 | `minio/minio:RELEASE.2025-09-07T16-13-09Z` | MinIO 服务 |
+| 对象存储 | `pgsty/silo:RELEASE.2026-12-16T00-00-00Z` | Silo（MinIO 兼容）服务 |
 | 数据库 | `postgres:15` | PostgreSQL |
 | 缓存 | `redis:7-alpine` | Redis |
 | 注册中心 | `nacos/nacos-server:v2.3.2` | Nacos |
@@ -266,21 +266,21 @@ git clone https://gitee.com/openmaas-org/openmaas.git
 在一台能访问镜像源的机器上：
 
 ```bash
-IMAGE=minio/minio:RELEASE.2025-09-07T16-13-09Z
+IMAGE=pgsty/silo:RELEASE.2026-12-16T00-00-00Z
 
 docker pull --platform linux/amd64 "$IMAGE"
 
-docker save "$IMAGE" | gzip > minio-image.tar.gz
-ls -lh minio-image.tar.gz
+docker save "$IMAGE" | gzip > silo-image.tar.gz
+ls -lh silo-image.tar.gz
 ```
 
-把 `minio-image.tar.gz` 通过 U 盘、SCP 或内网文件服务复制到目标机器：
+把 `silo-image.tar.gz` 通过 U 盘、SCP 或内网文件服务复制到目标机器：
 
 ```bash
-docker load < minio-image.tar.gz
+docker load < silo-image.tar.gz
 
-docker image inspect minio/minio:RELEASE.2025-09-07T16-13-09Z >/dev/null
-docker images | grep minio
+docker image inspect pgsty/silo:RELEASE.2026-12-16T00-00-00Z >/dev/null
+docker images | grep silo
 ```
 
 然后启动时使用：
@@ -299,16 +299,16 @@ docker compose --env-file .env.quickstart \
 目标机器是另一架构时，必须在目标架构机器上拉取并保存：
 
 ```bash
-docker pull --platform linux/arm64 minio/minio:RELEASE.2025-09-07T16-13-09Z
-docker save minio/minio:RELEASE.2025-09-07T16-13-09Z | gzip > minio-arm64.tar.gz
+docker pull --platform linux/arm64 pgsty/silo:RELEASE.2026-12-16T00-00-00Z
+docker save pgsty/silo:RELEASE.2026-12-16T00-00-00Z | gzip > silo-arm64.tar.gz
 ```
 
 或使用 `skopeo` 复制多架构：
 
 ```bash
 skopeo copy --all \
-  docker://docker.io/minio/minio:RELEASE.2025-09-07T16-13-09Z \
-  docker-archive:minio-multiarch.tar
+  docker://docker.io/pgsty/silo:RELEASE.2026-12-16T00-00-00Z \
+  docker-archive:silo-multiarch.tar
 ```
 
 ### 镜像引用必须一致
@@ -317,7 +317,7 @@ Compose 使用精确镜像名。
 如果保存的 tag 与 Compose 期望不同：
 
 ```bash
-docker tag <已加载镜像> minio/minio:RELEASE.2025-09-07T16-13-09Z
+docker tag <已加载镜像> pgsty/silo:RELEASE.2026-12-16T00-00-00Z
 ```
 
 ### 平台 image-service 的镜像
@@ -341,19 +341,19 @@ skopeo copy \
 
 然后平台使用本地 registry 引用，而不是继续访问 Docker Hub。
 
-### MinIO 示例
+### Silo 示例
 
 ```bash
 # 联网机器
 docker pull --platform linux/amd64 \
-  minio/minio:RELEASE.2025-09-07T16-13-09Z
+  pgsty/silo:RELEASE.2026-12-16T00-00-00Z
 
-docker save minio/minio:RELEASE.2025-09-07T16-13-09Z \
-  | gzip > minio-image.tar.gz
+docker save pgsty/silo:RELEASE.2026-12-16T00-00-00Z \
+  | gzip > silo-image.tar.gz
 
 # 离线机器
-docker load < minio-image.tar.gz
-docker image inspect minio/minio:RELEASE.2025-09-07T16-13-09Z
+docker load < silo-image.tar.gz
+docker image inspect pgsty/silo:RELEASE.2026-12-16T00-00-00Z
 ```
 
 `quickstart.sh` 和 `verify-core-stack.sh` 会先检查本地镜像；本地已加载时不会强制重新拉取。

@@ -73,7 +73,7 @@ infra:
       limits: { cpu: "1", memory: "1Gi" }
   minio:
     enabled: true
-    image: "minio/minio:RELEASE.2025-09-07T16-13-09Z"
+    image: "pgsty/silo:RELEASE.2026-12-16T00-00-00Z"
     storage: "50Gi"
     resources:
       requests: { cpu: "250m", memory: "512Mi" }

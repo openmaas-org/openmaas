@@ -19,7 +19,7 @@ The topology covers single-host Compose, split management/runtime deployment, an
 ## Data and control planes
 
 - PostgreSQL stores service metadata.
-- MinIO stores model files, datasets, artifacts and application outputs.
+- Silo (MinIO-compatible object storage) stores model files, datasets, artifacts and application outputs.
 - Redis provides caching, sessions and events.
 - Nacos provides service discovery and configuration.
 - WebSocket runtime hub connects control-plane services to Python workers.

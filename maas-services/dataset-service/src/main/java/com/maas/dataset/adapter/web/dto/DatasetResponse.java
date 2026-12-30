@@ -29,7 +29,7 @@ public record DatasetResponse(
         @Schema(description = "字段 schema") String schemaJson,
         @Schema(description = "数据版本号") Integer version,
         @Schema(description = "是否最新版本") Boolean isLatest,
-        @Schema(description = "MinIO 存储地址") String storageUri,
+        @Schema(description = "对象存储（Silo，MinIO 兼容）存储地址") String storageUri,
         @Schema(description = "样本行数") Long rowCount,
         @Schema(description = "数据体积（字节）") Long sizeBytes,
         @Schema(description = "sha256 校验和") String checksum,

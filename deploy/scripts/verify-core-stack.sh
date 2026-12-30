@@ -103,15 +103,15 @@ if $BUILD_ONLY; then
 fi
 
 MINIO_IMAGE="$(grep -E '^MINIO_IMAGE=' "$ENV_FILE" | head -1 | cut -d= -f2- || true)"
-MINIO_IMAGE="${MINIO_IMAGE:-minio/minio:RELEASE.2025-09-07T16-13-09Z}"
+MINIO_IMAGE="${MINIO_IMAGE:-pgsty/silo:RELEASE.2026-12-16T00-00-00Z}"
 if ! docker image inspect "$MINIO_IMAGE" >/dev/null 2>&1; then
-  echo "[core] 拉取 MinIO：$MINIO_IMAGE"
+  echo "[core] 拉取对象存储镜像（Silo）：$MINIO_IMAGE"
   if ! docker pull "$MINIO_IMAGE"; then
     cat <<EOF
-[error] MinIO 镜像不可拉取：$MINIO_IMAGE
+[error] 对象存储镜像（Silo）不可拉取：$MINIO_IMAGE
         固定 tag 不会绕过 registry 403。请检查：
         - Docker Desktop 代理
-        - Docker Hub 镜像源是否支持 minio/minio
+        - Docker Hub 镜像源是否支持 pgsty/silo
         - 是否需要在可访问环境 docker save/load
 EOF
     exit 1

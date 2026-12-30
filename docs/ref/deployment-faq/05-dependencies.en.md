@@ -2,7 +2,7 @@
 
 # 05 Dependencies
 
-> Covers: PostgreSQL, MinIO, Nacos, Redis, Gateway, image-scanner, ClamAV.
+> Covers: PostgreSQL, Silo (MinIO-compatible object storage), Nacos, Redis, Gateway, image-scanner, ClamAV.
 > Back to: [FAQ Index](./README.en.md)
 
 ## 5.1 PostgreSQL Initialization Failure
@@ -56,13 +56,13 @@ docker inspect maas-postgres --format '{{range .Mounts}}{{println .Type .Source 
 
 Placeholder.
 
-## 5.2 MinIO Presigned URL Failure / File Preview Failure / CORS
+## 5.2 Object Storage (Silo, MinIO-Compatible) Presigned URL Failure / File Preview Failure / CORS
 
 **Symptom**
 
 - Upload succeeds but preview fails.
 - The browser console reports CORS.
-- Presigned URLs point to `minio:9000` or an internal address.
+- Presigned URLs point to `minio:9000` (Silo-compatible service name) or an internal address.
 
 **Root Cause**
 
@@ -95,12 +95,12 @@ MINIO_PUBLIC_ENDPOINT=http://minio.example.com:19000
 
 Also add the Web origin to CORS.
 
-### MinIO Image Rejected by the Registry Mirror
+### Object Storage (Silo) Image Rejected by the Registry Mirror
 
 `Quickstart` uses a pinned image:
 
 ```text
-minio/minio:RELEASE.2025-09-07T16-13-09Z
+pgsty/silo:RELEASE.2026-12-16T00-00-00Z
 ```
 
 If you see:
@@ -112,14 +112,14 @@ error from registry: denied
 A pinned tag cannot bypass a registry denial; you need to:
 
 - Configure a Docker Desktop proxy;
-- Switch to a registry mirror that supports `minio/minio`;
+- Switch to a registry mirror that supports `pgsty/silo`;
 - Run `docker save` in an accessible environment and then `docker load` offline;
 - Use external S3-compatible storage.
 
 Verify:
 
 ```bash
-docker pull minio/minio:RELEASE.2025-09-07T16-13-09Z
+docker pull pgsty/silo:RELEASE.2026-12-16T00-00-00Z
 ```
 
 ### Kubernetes / External S3

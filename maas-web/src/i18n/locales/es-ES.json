@@ -4946,7 +4946,7 @@
     "artifactBySource": "Artefactos por origen",
     "artifactByAge": "Artefactos por antigüedad",
     "runs": "Ejecuciones de compresión",
-    "orphans": "Prefijos huérfanos de MinIO",
+    "orphans": "Prefijos huérfanos de almacenamiento de objetos",
     "scanning": "Escaneando…",
     "scan": "Escanear",
     "orphansHint": "Cuenta solo los directorios bajo el prefijo compress sin una tarea o registro de artefacto de compresión coincidente; el escaneo es de solo lectura.",

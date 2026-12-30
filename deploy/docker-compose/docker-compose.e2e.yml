@@ -1,7 +1,7 @@
 # =============================================================
 # !!! 严格禁止用于日常/开发/演示/生产栈 !!!
-# 本 overlay 会把 PostgreSQL/MinIO/Nacos/Redis 从 bind 切换为命名卷。
-# 日常项目叠加会导致数据库切到空卷，服务报 relation does not exist。
+# 本 overlay 会把 PostgreSQL/对象存储（Silo）/Nacos/Redis 从 bind 切换为命名卷。
+# 日常项目叠加会导致数据库/对象存储数据切到空卷，服务报 relation does not exist。
 # 只允许在专用 E2E 环境使用独立 project name：
 #   docker compose -p maas-e2e -f docker-compose.yml -f docker-compose.e2e.yml up -d --build
 #

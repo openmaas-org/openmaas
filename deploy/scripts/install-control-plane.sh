@@ -4,7 +4,7 @@
 # 用法：
 #   curl -fsSL https://gitee.com/maas/maas/raw/main/deploy/scripts/install-control-plane.sh | bash
 # 交互：管理面地址 / 管理员密码 / 是否启用内置 registry
-# 内容：Postgres + MinIO + Nacos + Redis + 网关 + 业务服务 + registry:2 + node-service
+# 内容：Postgres + Silo（MinIO 兼容）+ Nacos + Redis + 网关 + 业务服务 + registry:2 + node-service
 # =============================================================
 set -euo pipefail
 REPO_URL="${MAAS_REPO_URL:-https://gitee.com/openmaas-org/openmaas.git}"

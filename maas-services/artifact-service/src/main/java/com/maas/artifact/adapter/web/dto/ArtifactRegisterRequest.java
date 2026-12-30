@@ -32,7 +32,7 @@ public record ArtifactRegisterRequest(
         @Schema(description = "基模 ID", example = "1912000000000001") Long baseModelId,
         @Schema(description = "父制品 ID") Long parentArtifactId,
 
-        @Schema(description = "存储地址（MinIO）", example = "s3://maas-artifacts/training/tenant-0/1/",
+        @Schema(description = "存储地址（S3，Silo/MinIO 兼容）", example = "s3://maas-artifacts/training/tenant-0/1/",
                 requiredMode = Schema.RequiredMode.REQUIRED)
         @NotBlank @Size(max = 512) String storageUri,
 

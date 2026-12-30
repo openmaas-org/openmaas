@@ -34,3 +34,19 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Silo (pgsty/silo)
+
+- Project: Silo — S3-compatible object storage, community-maintained fork of MinIO by PGSTY
+- Component: `pgsty/silo` container image, standard multi-arch image
+- Default pinned tag: `pgsty/silo:RELEASE.2026-12-16T00-00-00Z`
+- Multi-arch index digest: `sha256:e4c99e238f95c277084ff4ea3d1767cda5cd53739d1405d86f5bb6cfa5022d8f`
+- License: GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later)
+- Copyright: MinIO, Inc.; modifications Copyright PGSTY
+- Source: https://github.com/pgsty/silo
+- License text: https://github.com/pgsty/silo/blob/main/LICENSE
+
+The Silo image is pulled/operated as a separate container and is not relicensed
+under Apache-2.0. When distributing a bundled image or a modified Silo build,
+include the upstream license and notices and provide the corresponding source
+as required by AGPL-3.0-or-later.

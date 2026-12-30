@@ -5,7 +5,7 @@ Ollama 引擎 + 5 个 Python 运行时（puller / trainer / server / compressor 
 
 运行时为 **WS 出站客户端**，不依赖 Nacos/Redis/PostgreSQL；仅需可达管理面的：
 - 网关 WS：`ws://<MANAGEMENT_HOST>:18080/ws/{runtime,training,serving,compress,dataset}`
-- MinIO S3：`<MANAGEMENT_HOST>:19000`
+- Silo S3（MinIO 兼容）：`<MANAGEMENT_HOST>:19000`
 
 ## 端口
 

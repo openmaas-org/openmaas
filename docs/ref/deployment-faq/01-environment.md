@@ -299,10 +299,10 @@ bash deploy/scripts/verify-feature-batches.sh restart-prepare
 bash deploy/scripts/verify-feature-batches.sh restart-verify
 ```
 
-MinIO 固定 tag 预检：
+对象存储（Silo）固定 tag 预检（标准镜像，不要使用 distroless）：
 
 ```bash
-docker pull minio/minio:RELEASE.2025-09-07T16-13-09Z
+docker pull pgsty/silo:RELEASE.2026-12-16T00-00-00Z
 ```
 
 如果镜像站拒绝，需要代理、换源或离线导入。

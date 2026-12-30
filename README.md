@@ -28,7 +28,7 @@ The platform organizes base models, datasets, training, compression, evaluation,
 
 ![OpenMaas Deployment & Runtime Topology](./docs/public-assets/readme/openmaas-runtime-topology.en.svg)
 
-The platform is accessed through the Web console and API clients, enters the Java management plane and WebSocket Runtime Hub via Spring Cloud Gateway, controls Python runtimes and compute nodes, and shares PostgreSQL, MinIO, Redis, and Nacos. It supports single-host Compose, split management/runtime deployment, and Helm/K8s. For detailed architecture, see [Architecture](./ARCHITECTURE.md); for full documentation, see the documentation site.
+The platform is accessed through the Web console and API clients, enters the Java management plane and WebSocket Runtime Hub via Spring Cloud Gateway, controls Python runtimes and compute nodes, and shares PostgreSQL, Silo (MinIO-compatible object storage), Redis, and Nacos. It supports single-host Compose, split management/runtime deployment, and Helm/K8s. For detailed architecture, see [Architecture](./ARCHITECTURE.md); for full documentation, see the documentation site.
 
 ## Core Capabilities
 
@@ -59,7 +59,7 @@ The training and inference pipeline connects asset onboarding, model R&D, artifa
 | Runtime | Python 3.12 + PyTorch + vLLM + llama.cpp + Transformers |
 | Frontend | Vue 3 + TypeScript + Vite |
 | Database | PostgreSQL (database-per-service) |
-| Object Storage | MinIO |
+| Object Storage | Silo (MinIO-compatible) |
 | Message Queue | RocketMQ |
 | Registry & Config | Nacos |
 | Deployment | Docker Compose / Helm / K8s |

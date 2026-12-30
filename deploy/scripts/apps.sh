@@ -98,7 +98,7 @@ PY
     ;;
   purge)
     app="${2:-}"; require_app "$app"
-    echo "[apps] purge 未自动执行：需要显式清理数据库表与 MinIO 应用前缀。"
+    echo "[apps] purge 未自动执行：需要显式清理数据库表与对象存储（Silo）应用前缀。"
     echo "[apps] 请先备份，再按 runbook 执行；不会删除 Core 数据。"
     exit 2
     ;;

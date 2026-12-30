@@ -4946,7 +4946,7 @@
     "artifactBySource": "Artefak berdasarkan sumber",
     "artifactByAge": "Artefak berdasarkan usia",
     "runs": "Run kompresi",
-    "orphans": "Prefiks MinIO yatim",
+    "orphans": "Prefiks penyimpanan objek yatim",
     "scanning": "Memindai…",
     "scan": "Pindai",
     "orphansHint": "Hanya menghitung direktori di bawah prefiks kompresi tanpa catatan tugas/artefak kompresi yang cocok; pemindaian bersifat hanya-baca.",

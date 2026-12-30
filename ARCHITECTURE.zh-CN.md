@@ -19,7 +19,7 @@ OpenMaas 是一个自托管、基座模型无关的模型训练、推理、评�
 ## 数据面与控制面
 
 - PostgreSQL 存储服务元数据。
-- MinIO 存储模型文件、数据集、模型制品与应用输出。
+- Silo（MinIO 兼容对象存储）存储模型文件、数据集、模型制品与应用输出。
 - Redis 提供缓存、会话与事件。
 - Nacos 提供服务发现与配置。
 - WebSocket 运行时 Hub 连接控制面服务与 Python Worker。

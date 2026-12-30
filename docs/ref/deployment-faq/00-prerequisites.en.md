@@ -20,7 +20,7 @@ Resource baseline:
 - RAM: 16 GB or more recommended; low-memory WSL2 is only suitable for minimal build validation.
 - Disk: 20 GB+ free space recommended (build caches require extra space).
 - Network: first builds need access to code hosting (Gitee/GitHub), Docker Hub or registry mirrors, Maven / npm / PyPI / HuggingFace (default mirror), and other dependency sources.
-- Ports: default `5173` (Web), `18080` (Gateway API), `19000/19001` (MinIO), `15432/16379/18848/19849` (middleware) must be free.
+- Ports: default `5173` (Web), `18080` (Gateway API), `19000/19001` (Silo object storage, MinIO-compatible), `15432/16379/18848/19849` (middleware) must be free.
 
 ## 0.2 Install Git
 

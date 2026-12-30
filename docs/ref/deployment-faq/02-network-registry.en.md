@@ -237,7 +237,7 @@ To be added:
 Applies to:
 
 - Docker Hub is rate-limited, DNS-polluted, or unreachable;
-- The registry mirror rejects a repository, for example `minio/minio`;
+- The registry mirror rejects a repository, for example `pgsty/silo`;
 - The target machine is fully offline;
 - The target machine architecture differs from the networked machine.
 
@@ -245,7 +245,7 @@ Applies to:
 
 | Category | Image | Purpose |
 |---|---|---|
-| Object storage | `minio/minio:RELEASE.2025-09-07T16-13-09Z` | MinIO service |
+| Object storage | `pgsty/silo:RELEASE.2026-12-16T00-00-00Z` | Silo (MinIO-compatible) service |
 | Database | `postgres:15` | PostgreSQL |
 | Cache | `redis:7-alpine` | Redis |
 | Registry | `nacos/nacos-server:v2.3.2` | Nacos |
@@ -266,21 +266,21 @@ Applies to:
 On a machine that can access the registry source:
 
 ```bash
-IMAGE=minio/minio:RELEASE.2025-09-07T16-13-09Z
+IMAGE=pgsty/silo:RELEASE.2026-12-16T00-00-00Z
 
 docker pull --platform linux/amd64 "$IMAGE"
 
-docker save "$IMAGE" | gzip > minio-image.tar.gz
-ls -lh minio-image.tar.gz
+docker save "$IMAGE" | gzip > silo-image.tar.gz
+ls -lh silo-image.tar.gz
 ```
 
-Copy `minio-image.tar.gz` to the target machine via a USB drive, SCP, or an internal file service:
+Copy `silo-image.tar.gz` to the target machine via a USB drive, SCP, or an internal file service:
 
 ```bash
-docker load < minio-image.tar.gz
+docker load < silo-image.tar.gz
 
-docker image inspect minio/minio:RELEASE.2025-09-07T16-13-09Z >/dev/null
-docker images | grep minio
+docker image inspect pgsty/silo:RELEASE.2026-12-16T00-00-00Z >/dev/null
+docker images | grep silo
 ```
 
 Then use it at startup:
@@ -299,16 +299,16 @@ docker compose --env-file .env.quickstart \
 If the target machine has a different architecture, you must pull and save on a machine of the target architecture:
 
 ```bash
-docker pull --platform linux/arm64 minio/minio:RELEASE.2025-09-07T16-13-09Z
-docker save minio/minio:RELEASE.2025-09-07T16-13-09Z | gzip > minio-arm64.tar.gz
+docker pull --platform linux/arm64 pgsty/silo:RELEASE.2026-12-16T00-00-00Z
+docker save pgsty/silo:RELEASE.2026-12-16T00-00-00Z | gzip > silo-arm64.tar.gz
 ```
 
 Or use `skopeo` to copy multiple architectures:
 
 ```bash
 skopeo copy --all \
-  docker://docker.io/minio/minio:RELEASE.2025-09-07T16-13-09Z \
-  docker-archive:minio-multiarch.tar
+  docker://docker.io/pgsty/silo:RELEASE.2026-12-16T00-00-00Z \
+  docker-archive:silo-multiarch.tar
 ```
 
 ### Image References Must Match
@@ -317,7 +317,7 @@ Compose uses exact image names.
 If the saved tag differs from what Compose expects:
 
 ```bash
-docker tag <loaded-image> minio/minio:RELEASE.2025-09-07T16-13-09Z
+docker tag <loaded-image> pgsty/silo:RELEASE.2026-12-16T00-00-00Z
 ```
 
 ### Images for the Platform image-service
@@ -341,19 +341,19 @@ skopeo copy \
 
 Then the platform uses the local registry reference instead of continuing to access Docker Hub.
 
-### MinIO Example
+### Silo Example
 
 ```bash
 # Networked machine
 docker pull --platform linux/amd64 \
-  minio/minio:RELEASE.2025-09-07T16-13-09Z
+  pgsty/silo:RELEASE.2026-12-16T00-00-00Z
 
-docker save minio/minio:RELEASE.2025-09-07T16-13-09Z \
-  | gzip > minio-image.tar.gz
+docker save pgsty/silo:RELEASE.2026-12-16T00-00-00Z \
+  | gzip > silo-image.tar.gz
 
 # Offline machine
-docker load < minio-image.tar.gz
-docker image inspect minio/minio:RELEASE.2025-09-07T16-13-09Z
+docker load < silo-image.tar.gz
+docker image inspect pgsty/silo:RELEASE.2026-12-16T00-00-00Z
 ```
 
 `quickstart.sh` and `verify-core-stack.sh` check for the local image first; if it is already loaded locally, they will not force a re-pull.

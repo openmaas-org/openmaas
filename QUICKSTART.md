@@ -30,7 +30,7 @@ The script will:
 2. Build the Maven dependency base image `maas/maven-deps:latest`;
 3. Build the CPU runtime base image `maas/flavor/cpu:latest`;
 4. Start the single-machine stack using public upstream images and local builds;
-5. Automatically detect the host IP and configure LAN access, Vite allowed hosts, and MinIO access settings;
+5. Automatically detect the host IP and configure LAN access, Vite allowed hosts, and object storage (Silo) access settings;
 6. Print local, LAN/cloud, and SSH port-forwarding entry points, plus the initial administrator password.
 
 > Localhost only: `MAAS_HOST_IP=127.0.0.1 bash deploy/scripts/quickstart.sh`; explicit IP: `bash deploy/scripts/quickstart.sh --host-ip 192.0.2.20`.
@@ -60,7 +60,7 @@ Quickstart automatically detects the host IP and writes it to `.env.quickstart`;
 | Local machine / SSH tunnel / IDE port forwarding | `http://localhost:5173` | Web login page; port forwarding is preferred for remote environments |
 | LAN / cloud host | `http://<host-ip>:5173` | Allow 5173 in the firewall/security group; 19000 is also needed for file preview |
 | Gateway API / health check | `http://<host-ip>:18080` | Not the Web login page; health check at `/actuator/health` |
-| MinIO console | `http://127.0.0.1:19001` (local) | On LAN use `http://<host-ip>:19001` |
+| Silo console (MinIO-compatible) | `http://127.0.0.1:19001` (local) | On LAN use `http://<host-ip>:19001` |
 
 For remote SSH / IDE, use port forwarding (no public ports exposed):
 
@@ -184,10 +184,10 @@ bash deploy/scripts/verify-feature-batches.sh restart-prepare
 bash deploy/scripts/verify-feature-batches.sh restart-verify
 ```
 
-MinIO uses a fixed tag, which is prechecked before starting the core stack:
+Object storage (Silo) uses a fixed tag, which is prechecked before starting the core stack (use the standard image only, not distroless; the healthcheck relies on curl):
 
 ```bash
-docker pull minio/minio:RELEASE.2025-09-07T16-13-09Z
+docker pull pgsty/silo:RELEASE.2026-12-16T00-00-00Z
 ```
 
 If it is rejected by the mirror site, configure a proxy, switch mirror sources, or import offline; do not bypass this with `latest`.
@@ -231,7 +231,7 @@ You can first use `--dry-run` to check the list of images to push.
 
 ## Troubleshooting
 
-For deployment, Docker Hub, WSL, disk, port, MinIO, and other issues, see:
+For deployment, Docker Hub, WSL, disk, port, object storage (Silo), and other issues, see:
 
 - [Deployment FAQ](docs/ref/deployment-faq/README.en.md)
 - [Platform Troubleshooting](docs/ref/troubleshooting.en.md)

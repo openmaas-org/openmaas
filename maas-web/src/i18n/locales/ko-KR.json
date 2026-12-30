@@ -4946,7 +4946,7 @@
     "artifactBySource": "소스별 아티팩트",
     "artifactByAge": "경과 시간별 아티팩트",
     "runs": "압축 실행",
-    "orphans": "고아 MinIO 접두사",
+    "orphans": "고아 객체 스토리지 접두사",
     "scanning": "스캔 중…",
     "scan": "스캔",
     "orphansHint": "압축 접두사 아래에서 일치하는 압축 작업/아티팩트 기록이 없는 디렉터리만 집계합니다. 스캔은 읽기 전용입니다.",

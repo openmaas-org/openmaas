@@ -2,7 +2,7 @@
 
 # 05 依赖组件
 
-> 覆盖：PostgreSQL、MinIO、Nacos、Redis、Gateway、image-scanner、ClamAV。
+> 覆盖：PostgreSQL、Silo（MinIO 兼容对象存储）、Nacos、Redis、Gateway、image-scanner、ClamAV。
 > 返回：[FAQ 索引](./README.md)
 
 ## 5.1 PostgreSQL 初始化失败
@@ -56,13 +56,13 @@ docker inspect maas-postgres --format '{{range .Mounts}}{{println .Type .Source 
 
 占位。
 
-## 5.2 MinIO 预签名失败 / 文件预览失败 / CORS
+## 5.2 对象存储（Silo，MinIO 兼容）预签名失败 / 文件预览失败 / CORS
 
 **现象**
 
 - 上传成功但预览失败。
 - 浏览器控制台报 CORS。
-- 预签名 URL 指向 `minio:9000` 或内网地址。
+- 预签名 URL 指向 `minio:9000`（Silo 兼容服务名）或内网地址。
 
 **根因**
 
@@ -95,12 +95,12 @@ MINIO_PUBLIC_ENDPOINT=http://minio.example.com:19000
 
 同时把 Web 来源加入 CORS。
 
-### MinIO 镜像被镜像站拒绝
+### 对象存储（Silo）镜像被镜像站拒绝
 
 `Quickstart` 固定使用：
 
 ```text
-minio/minio:RELEASE.2025-09-07T16-13-09Z
+pgsty/silo:RELEASE.2026-12-16T00-00-00Z
 ```
 
 如果出现：
@@ -112,14 +112,14 @@ error from registry: denied
 固定 tag 不能绕过 registry 拒绝，需要：
 
 - 配置 Docker Desktop 代理；
-- 换一个支持 `minio/minio` 的镜像源；
+- 换一个支持 `pgsty/silo` 的镜像源；
 - 在可访问环境 `docker save` 后离线 `docker load`；
 - 使用外部 S3 兼容存储。
 
 验证：
 
 ```bash
-docker pull minio/minio:RELEASE.2025-09-07T16-13-09Z
+docker pull pgsty/silo:RELEASE.2026-12-16T00-00-00Z
 ```
 
 ### Kubernetes / 外部 S3

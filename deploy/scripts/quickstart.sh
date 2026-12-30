@@ -108,7 +108,7 @@ detect_host_ip() {
   fi
 }
 
-# configure_public_access：按访问 IP 同步 Web/网关/MinIO 对外地址与 Vite 允许主机。
+# configure_public_access：按访问 IP 同步 Web/网关/对象存储（Silo）对外地址与 Vite 允许主机。
 configure_public_access() {
   local explicit="$1" ip="$2"
   local public_port web_port minio_api_port minio_console_port
@@ -189,10 +189,10 @@ print_access_info() {
   if [[ "$host_ip" != "127.0.0.1" && "$host_ip" != "localhost" ]]; then
     printf '  Web（局域网 / 云主机）: http://%s:5173\n' "$host_ip"
     printf '  Gateway（API / 健康检查）: http://%s:%s  （不是 Web 登录页）\n' "$host_ip" "$public_port"
-    printf '  MinIO 控制台（局域网）: http://%s:19001\n' "$host_ip"
+    printf '  Silo 控制台（对象存储）: http://%s:19001\n' "$host_ip"
   else
     printf '  Gateway（API / 健康检查）: http://localhost:%s  （不是 Web 登录页）\n' "$public_port"
-    printf '  MinIO 控制台: http://127.0.0.1:19001\n'
+    printf '  Silo 控制台（对象存储）: http://127.0.0.1:19001\n'
   fi
   printf '  账号: admin\n  密码: %s\n' "$password"
   printf '  远程 SSH / IDE 建议端口转发（5173 Web、19000 文件预览、18080/19001 可选）：\n'
@@ -293,15 +293,15 @@ if $DRY_RUN; then
 fi
 
 MINIO_IMAGE="$(grep -E '^MINIO_IMAGE=' "$ENV_FILE" | head -1 | cut -d= -f2- || true)"
-MINIO_IMAGE="${MINIO_IMAGE:-minio/minio:RELEASE.2025-09-07T16-13-09Z}"
+MINIO_IMAGE="${MINIO_IMAGE:-pgsty/silo:RELEASE.2026-12-16T00-00-00Z}"
 if ! docker image inspect "$MINIO_IMAGE" >/dev/null 2>&1; then
-  echo "[quickstart] 拉取 MinIO：$MINIO_IMAGE"
+  echo "[quickstart] 拉取对象存储镜像（Silo）：$MINIO_IMAGE"
   if ! docker pull "$MINIO_IMAGE"; then
     cat <<EOF
-[error] MinIO 镜像不可拉取：$MINIO_IMAGE
+[error] 对象存储镜像（Silo）不可拉取：$MINIO_IMAGE
         固定 tag 不会绕过 registry 403。请检查：
         - Docker Desktop 代理
-        - Docker Hub 镜像源是否支持 minio/minio
+        - Docker Hub 镜像源是否支持 pgsty/silo
         - 是否需要在可访问环境 docker save/load
 EOF
     exit 1

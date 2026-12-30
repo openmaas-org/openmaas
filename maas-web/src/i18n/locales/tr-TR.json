@@ -4946,7 +4946,7 @@
     "artifactBySource": "Kaynağa göre yapıtlar",
     "artifactByAge": "Yaşa göre yapıtlar",
     "runs": "Sıkıştırma çalıştırmaları",
-    "orphans": "Sahipsiz MinIO önekleri",
+    "orphans": "Sahipsiz nesne depolama önekleri",
     "scanning": "Taranıyor…",
     "scan": "Tara",
     "orphansHint": "Yalnızca sıkıştırma öneki altındaki, eşleşen sıkıştırma görevi/eser kaydı olmayan dizinleri sayar; tarama salt okunurdur.",

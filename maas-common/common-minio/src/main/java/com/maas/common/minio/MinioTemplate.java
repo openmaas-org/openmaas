@@ -29,7 +29,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * MinIO 客户端薄封装。
+ * MinIO 兼容（Silo）S3 客户端薄封装。
  *
  * <p>分层：common-minio。提供桶确保、对象上传/下载/删除与元信息查询；
  * 大文件通过 {@code size} 已知大小走流式上传，避免本地落盘。</p>

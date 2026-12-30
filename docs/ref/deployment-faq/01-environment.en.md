@@ -299,10 +299,10 @@ bash deploy/scripts/verify-feature-batches.sh restart-prepare
 bash deploy/scripts/verify-feature-batches.sh restart-verify
 ```
 
-MinIO pinned tag pre-check:
+Object storage (Silo) pinned tag pre-check (standard image; do not use distroless):
 
 ```bash
-docker pull minio/minio:RELEASE.2025-09-07T16-13-09Z
+docker pull pgsty/silo:RELEASE.2026-12-16T00-00-00Z
 ```
 
 If the registry mirror rejects it, use a proxy, switch to another mirror, or import it offline.

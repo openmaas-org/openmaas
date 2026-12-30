@@ -30,7 +30,7 @@ bash deploy/scripts/quickstart.sh
 2. 构建 Maven 依赖基础镜像 `maas/maven-deps:latest`；
 3. 构建 CPU 运行时基础镜像 `maas/flavor/cpu:latest`；
 4. 使用公共上游镜像与本地构建启动单机栈；
-5. 自动检测宿主机 IP，配置局域网访问地址与 Vite/MinIO 访问配置；
+5. 自动检测宿主机 IP，配置局域网访问地址与 Vite/对象存储（Silo）访问配置；
 6. 输出本机、局域网/云主机与 SSH 端口转发入口，以及初始管理员密码。
 
 > 仅本机访问：`MAAS_HOST_IP=127.0.0.1 bash deploy/scripts/quickstart.sh`；指定 IP：`bash deploy/scripts/quickstart.sh --host-ip 192.0.2.20`。
@@ -60,7 +60,7 @@ Quickstart 会自动检测宿主机 IP 并写入 `.env.quickstart`；启动结�
 | 本机 / SSH 隧道 / IDE 端口转发 | `http://localhost:5173` | Web 登录页；远程环境优先端口转发 |
 | 局域网 / 云主机 | `http://<宿主机IP>:5173` | 需放行防火墙/安全组 5173；文件预览还需 19000 |
 | Gateway API / 健康检查 | `http://<宿主机IP>:18080` | 不是 Web 登录页；健康检查 `/actuator/health` |
-| MinIO 控制台 | `http://127.0.0.1:19001`（本机） | 局域网直连使用 `http://<宿主机IP>:19001` |
+| Silo 控制台（MinIO 兼容） | `http://127.0.0.1:19001`（本机） | 局域网直连使用 `http://<宿主机IP>:19001` |
 
 远程 SSH / IDE 建议端口转发（不暴露公网）：
 
@@ -184,10 +184,10 @@ bash deploy/scripts/verify-feature-batches.sh restart-prepare
 bash deploy/scripts/verify-feature-batches.sh restart-verify
 ```
 
-MinIO 使用固定 tag，核心栈启动前会预检：
+对象存储（Silo）使用固定 tag，核心栈启动前会预检（仅使用标准镜像，不要使用 distroless；healthcheck 依赖 curl）：
 
 ```bash
-docker pull minio/minio:RELEASE.2025-09-07T16-13-09Z
+docker pull pgsty/silo:RELEASE.2026-12-16T00-00-00Z
 ```
 
 如果被镜像站拒绝，需要配置代理、换镜像源或离线导入，不能用 `latest` 绕过。
@@ -231,7 +231,7 @@ OPENMAAS_REGISTRY=ghcr.io/openmaas-org \
 
 ## 遇到问题
 
-部署、Docker Hub、WSL、磁盘、端口、MinIO 等问题见：
+部署、Docker Hub、WSL、磁盘、端口、对象存储（Silo）等问题见：
 
 - [部署常见问题 FAQ](docs/ref/deployment-faq/README.md)
 - [平台故障排查](docs/ref/troubleshooting.md)

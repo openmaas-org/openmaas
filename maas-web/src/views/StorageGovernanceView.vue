@@ -305,7 +305,7 @@ onMounted(() => {
 
       <section class="panel">
         <div class="panel__head">
-          <h3 class="panel__title">{{ tt('storageGovernance.orphans', '孤儿 MinIO 前缀') }}</h3>
+          <h3 class="panel__title">{{ tt('storageGovernance.orphans', '孤儿对象存储前缀') }}</h3>
           <button class="btn btn--small" type="button" :disabled="scanning" @click="scan">
             <PhMagnifyingGlass :size="14" />{{ scanning ? tt('storageGovernance.scanning', '扫描中…') : tt('storageGovernance.scan', '扫描') }}
           </button>

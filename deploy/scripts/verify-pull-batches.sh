@@ -80,11 +80,11 @@ if [[ "$MODE" == "down" ]]; then
 fi
 
 MINIO_IMAGE="$(grep -E '^MINIO_IMAGE=' "$ENV_FILE" | head -1 | cut -d= -f2- || true)"
-MINIO_IMAGE="${MINIO_IMAGE:-minio/minio:RELEASE.2025-09-07T16-13-09Z}"
+MINIO_IMAGE="${MINIO_IMAGE:-pgsty/silo:RELEASE.2026-12-16T00-00-00Z}"
 if ! docker image inspect "$MINIO_IMAGE" >/dev/null 2>&1; then
-  echo "[batch] 拉取 MinIO：$MINIO_IMAGE"
+  echo "[batch] 拉取对象存储镜像（Silo）：$MINIO_IMAGE"
   if ! docker pull "$MINIO_IMAGE"; then
-    echo "[error] MinIO 镜像不可拉取：$MINIO_IMAGE"
+    echo "[error] 对象存储镜像（Silo）不可拉取：$MINIO_IMAGE"
     exit 1
   fi
 fi

@@ -258,7 +258,7 @@
 | `MAAS_PUBLIC_REGISTRY_MIRROR` | 空 | 公网基础镜像代理：node-service 注入 image-builder 组件 env，构建时把 `docker.io` 透明改写为该 host（`baseImageOrigin=public`；离线/代理友好）；属性 `${maas.node.image-builder.public-registry-mirror}` 可覆盖 |
 | `MAAS_MODEL_SCANNER_IMAGE` | 空 | 基模收尾扫描运行时镜像覆盖（默认 `maas/model-scanner:${MAAS_RELEASE_TAG}`） |
 | `MAAS_DATASET_IMPORTER_IMAGE` | 空 | 数据导入运行时镜像覆盖（默认 `maas/dataset-importer:${MAAS_RELEASE_TAG}`） |
-| `MAAS_PULLER_STREAM_UPLOAD` | `true` | 模型拉取流式直传：源 HTTP 流按分片直传 MinIO，**不落本地盘**（sha256 边传边算）；`MAAS_PULLER_STREAM_PART_MIB`（默认 64）为分片大小 |
+| `MAAS_PULLER_STREAM_UPLOAD` | `true` | 模型拉取流式直传：源 HTTP 流按分片直传对象存储（Silo，MinIO 兼容），**不落本地盘**（sha256 边传边算）；`MAAS_PULLER_STREAM_PART_MIB`（默认 64）为分片大小 |
 | `MAAS_IMAGE_PULL_CONCURRENCY` | `2` | 拉取并发 |
 | `MAAS_IMAGE_PULL_STARTER_ON_BOOT` | `true`（样例设 false） | 首启预拉推荐集 |
 | `MAAS_IMAGE_PULL_STORAGE_PATH` | `/mnt/zot` | 磁盘水位检查路径 |
@@ -273,7 +273,7 @@
 | `MAAS_IMAGE_BUILD_EMULATED_MIN_WEIGHT` | `0` | 仿真兜底的最小节点算力权重（0=不限制） |
 | `VITE_FILE_SERVICE_URL`（前端） | 空 | 文件内容服务基址：空=同源网关 `/api/v1/files/**`（推荐，兼容远程访问）；配置绝对地址则直连 file-service（需 CORS） |
 | `MAAS_FILE_CORS_ORIGINS`（file-service） | `*` | file-service 允许的跨域来源（逗号分隔） |
-| `MAAS_FILES_CONTENT_RELAY_ENABLED` | `false` | 是否允许经管理面转发文件正文（base64）；默认关闭，前端用 MinIO 预签名直链 `/files/url` |
+| `MAAS_FILES_CONTENT_RELAY_ENABLED` | `false` | 是否允许经管理面转发文件正文（base64）；默认关闭，前端用对象存储（Silo）预签名直链 `/files/url` |
 | `MAAS_NODE_SERVICE_URL` | `http://node-service:8091` | image-service 查询节点目录（原生可用性/算力权重）的内部地址 |
 | `MAAS_DOCKERFILE_FRONTEND`（image-builder） | 空 | 可选：显式 dockerfile 前端镜像 ref（离线环境请指向本地镜像；为空则用 BuildKit 内置前端） |
 | `MAAS_BUILDER_CACHE_REF`（image-builder） | `<registry>/maas/cache/builder:buildcache` | buildkit registry 远程缓存（跨节点/持久复用层）；node-service 注入，可经 `maas.node.image-builder.cache-ref` 覆盖 |
@@ -353,9 +353,9 @@
 | `GATEWAY_AUTH_COOKIE_SECURE` | `false` | HTTPS 部署必须设为 `true` |
 | `GATEWAY_AUTH_COOKIE_SAME_SITE` | `Lax` | Refresh Cookie SameSite |
 | `GATEWAY_AUTH_REFRESH_COOKIE` | `maas_refresh` | Refresh Cookie 名；同主机多实例部署必须为每个实例设置唯一值（Quickstart 自动生成） |
-| `MINIO_PUBLIC_PORT` | `19000` | MinIO 浏览器预签名公网端口；配合当前请求 Host 派生地址 |
-| `MINIO_PUBLIC_ENDPOINT` | 空 | 可选：显式 MinIO 对外地址；空=按请求 Host + `MINIO_PUBLIC_PORT` 派生 |
-| `MINIO_IMAGE` | `minio/minio:RELEASE.2025-09-07T16-13-09Z` | MinIO server 镜像（固定 tag，不使用 latest） |
+| `MINIO_PUBLIC_PORT` | `19000` | 对象存储（Silo）浏览器预签名公网端口；配合当前请求 Host 派生地址 |
+| `MINIO_PUBLIC_ENDPOINT` | 空 | 可选：显式对象存储对外地址；空=按请求 Host + `MINIO_PUBLIC_PORT` 派生 |
+| `MINIO_IMAGE` | `pgsty/silo:RELEASE.2026-12-16T00-00-00Z` | Silo（MinIO 兼容）标准镜像（固定 tag，不使用 latest/distroless；`MINIO_*` 变量名保持兼容） |
 | `MINIO_ACCESS_KEY/SECRET_KEY/BUCKET` | 见样例 | 对象存储凭据与默认桶 |
 | `HF_ENDPOINT` / `HF_TOKEN` | `https://hf-mirror.com` / 空 | HF 拉取 |
 
@@ -429,7 +429,7 @@
 | `MAAS_ADVERTISE_HOST` | 管理面主机 | 组件对外通告地址（Ollama worker endpointUrl 等） |
 | `MAAS_HUB_URL` | `ws://<host>:18080/<角色路径>` | 控制面 WS（puller=`/ws/runtime`、trainer=`/ws/training`、server/worker=`/ws/serving`、compressor=`/ws/compress`、dataset=`/ws/dataset`） |
 | `MAAS_MINIO_ENDPOINT` | `<host>:19000` | 对象存储 |
-| `MAAS_MINIO_ACCESS_KEY/SECRET_KEY/BUCKET` | 取自部署环境（`MINIO_ACCESS_KEY/MINIO_SECRET_KEY`） | 存储凭据/桶；**必须与 MinIO 实际 root 凭据一致**（`check-env.sh` 校验） |
+| `MAAS_MINIO_ACCESS_KEY/SECRET_KEY/BUCKET` | 取自部署环境（`MINIO_ACCESS_KEY/MINIO_SECRET_KEY`） | 存储凭据/桶；**必须与当前对象存储（Silo，MinIO 兼容）实际 root 凭据一致**（`check-env.sh` 校验） |
 | `MAAS_HF_ENDPOINT` / `MAAS_MODELSCOPE_ENDPOINT` | 镜像站 | 拉取源 |
 | `MAAS_IMAGE_URL`（image-builder） | `http://<host>:18092` | image-service |
 | `MAAS_REGISTRY_URL`（image-builder） | `<host>:15000` | 本地仓库 |
@@ -506,11 +506,11 @@
 > 判定结果为机器建议、非法律结论。`warn` 变体需管理员人工确认：`POST /api/v1/model-asset-variants/{id}/ack`（`approved=true` 放行 → `ready`；`false` 拒绝 → `blocked`）；仅 `ready` 或 `warn` 且已 ack 的变体可被调度。
 
 
-**浏览器直传（预签名）**：`dataset-service` / `artifact-service` / `model-service` / `file-service` / `speech-service` / `chat-service` 需 `MINIO_PUBLIC_ENDPOINT`（浏览器可达，LAN/VPN 推荐 `http://minio.example.com:19000`）；MinIO 需 `MINIO_API_CORS_ALLOW_ORIGIN` 包含 `web.example.com` 等前端来源，并暴露 `ETag`。HTTPS 前端必须使用 HTTPS MinIO。详见 `docs/ref/minio-domain-access.md`。
+**浏览器直传（预签名）**：`dataset-service` / `artifact-service` / `model-service` / `file-service` / `speech-service` / `chat-service` 需 `MINIO_PUBLIC_ENDPOINT`（浏览器可达，LAN/VPN 推荐 `http://minio.example.com:19000`）；对象存储（Silo，MinIO 兼容）需 `MINIO_API_CORS_ALLOW_ORIGIN` 包含 `web.example.com` 等前端来源，并暴露 `ETag`。HTTPS 前端必须使用 HTTPS 对象存储。详见 `docs/ref/minio-domain-access.md`。
 | `MAAS_DOWNLOAD_CONCURRENCY` | `8`（部署） | 文件并发数（过高易触发源站 429） |
 | `MAAS_IMPORT_TIMEOUT_S` | `0` | 任务总超时（秒）；`0`=不限制 |
 | `MAAS_LARGE_FILE_THRESHOLD_BYTES` | `33554432`（32MiB） | ≥ 阈值走流式分片直传（不落盘） |
-| `MAAS_PART_SIZE_BYTES` | `16777216`（16MiB） | 分片大小（MinIO 下限 5MiB） |
+| `MAAS_PART_SIZE_BYTES` | `16777216`（16MiB） | 分片大小（S3 分片下限 5MiB；Silo/MinIO 兼容） |
 | `MAAS_FILE_MAX_RETRIES` | `8` | 单文件（含续传）最大尝试次数 |
 | `MAAS_HTTP_READ_TIMEOUT_S` | `600` | 单次 socket 读超时（非整文件时长） |
 

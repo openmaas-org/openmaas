@@ -4941,7 +4941,7 @@
     "artifactBySource": "Artifact 按來源",
     "artifactByAge": "Artifact 按年齡",
     "runs": "壓縮 Run",
-    "orphans": "孤兒 MinIO 字首",
+    "orphans": "孤兒物件儲存字首",
     "scanning": "掃描中…",
     "scan": "掃描",
     "orphansHint": "僅統計 compress 字首下無對應壓縮任務/製品記錄的目錄；掃描只讀。",

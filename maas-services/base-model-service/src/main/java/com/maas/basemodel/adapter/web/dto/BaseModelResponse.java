@@ -38,7 +38,7 @@ public record BaseModelResponse(
         @Schema(description = "量化格式") String quantFormat,
         @Schema(description = "量化位宽") String quantBits,
         @Schema(description = "权重格式") String weightFormat,
-        @Schema(description = "MinIO 存储前缀") String modelUri,
+        @Schema(description = "对象存储（Silo，MinIO 兼容）存储前缀") String modelUri,
         @Schema(description = "模型体积（字节）") Long sizeBytes,
         @Schema(description = "整体 checksum（sha256）") String checksum,
         @Schema(description = "来源") String source,

@@ -31,7 +31,7 @@ import java.util.Map;
  * 存储用量统计（M0 排障/仪表盘）。
  *
  * <p>分层：adapter/web。**不再遍历对象桶**（maas-models 对象多时耗时可 >15s，拖垮仪表盘）；
- * 改为读取 MinIO Prometheus 指标（一次抓取，30s TTL 缓存），O(1) 返回用量与容量。</p>
+ * 改为读取对象存储（Silo，MinIO 兼容）Prometheus 指标（一次抓取，30s TTL 缓存），O(1) 返回用量与容量。</p>
  */
 @Tag(name = "统计", description = "存储用量等聚合统计")
 @RestController
@@ -47,7 +47,7 @@ public class StatsController {
     private static final String METRIC_FREE = "minio_cluster_capacity_usable_free_bytes";
     private static final String METRIC_TOTAL = "minio_cluster_capacity_usable_total_bytes";
 
-    /** 指标抓取缓存 TTL（避免每次请求都抓 MinIO 指标）。 */
+    /** 指标抓取缓存 TTL（避免每次请求都抓对象存储指标）。 */
     private static final long CACHE_TTL_MS = 30_000L;
 
     private final String endpoint;
@@ -60,8 +60,8 @@ public class StatsController {
         this.endpoint = properties.getEndpoint();
     }
 
-    /** 存储用量：集群已用字节与可用/总容量（来自 MinIO 指标，30s 缓存）。 */
-    @Operation(summary = "存储用量", description = "返回 usedBytes 与集群 freeBytes/totalBytes（读取 MinIO 指标）")
+    /** 存储用量：集群已用字节与可用/总容量（来自 Silo/MinIO 兼容指标，30s 缓存）。 */
+    @Operation(summary = "存储用量", description = "返回 usedBytes 与集群 freeBytes/totalBytes（读取 Silo/MinIO 兼容指标）")
     @GetMapping("/storage")
     public Result<Map<String, Object>> storage() {
         Map<String, Long> metrics = metricsCached();
@@ -79,7 +79,7 @@ public class StatsController {
         return Result.ok(result);
     }
 
-    /** 读取（带 TTL 缓存）MinIO 集群指标：指标名 → 各样本求和。 */
+    /** 读取（带 TTL 缓存）Silo/MinIO 兼容集群指标：指标名 → 各样本求和。 */
     private Map<String, Long> metricsCached() {
         long now = System.currentTimeMillis();
         if (now - cachedAt < CACHE_TTL_MS && !cachedMetrics.isEmpty()) {
@@ -99,7 +99,7 @@ public class StatsController {
         }
     }
 
-    /** 抓取并解析 MinIO 集群指标（匿名；失败返回空表）。 */
+    /** 抓取并解析 Silo/MinIO 兼容集群指标（匿名；失败返回空表）。 */
     private Map<String, Long> scrapeMetrics() {
         try {
             HttpRequest request = HttpRequest.newBuilder()

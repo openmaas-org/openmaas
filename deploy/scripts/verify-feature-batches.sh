@@ -61,7 +61,7 @@ if [[ "$MODE" == "status" ]]; then dc ps; docker stats --no-stream; exit 0; fi
 if [[ "$MODE" == "down" ]]; then dc stop "${BATCH_SERVICES[@]}" || true; echo "[feature] 已停止批服务"; exit 0; fi
 
 MINIO_IMAGE="$(grep -E '^MINIO_IMAGE=' "$ENV_FILE" | head -1 | cut -d= -f2- || true)"
-MINIO_IMAGE="${MINIO_IMAGE:-minio/minio:RELEASE.2025-09-07T16-13-09Z}"
+MINIO_IMAGE="${MINIO_IMAGE:-pgsty/silo:RELEASE.2026-12-16T00-00-00Z}"
 if ! docker image inspect "$MINIO_IMAGE" >/dev/null 2>&1; then docker pull "$MINIO_IMAGE"; fi
 
 BUILD=()

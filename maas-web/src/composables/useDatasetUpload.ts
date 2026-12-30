@@ -110,7 +110,7 @@ export function useDatasetUpload(datasetId: () => string, onDone?: () => void,
     }
     const etag = (resp.headers.get('ETag') || resp.headers.get('etag') || '').replace(/"/g, '')
     if (!etag) {
-      throw new Error('缺少 ETag（请配置 MinIO CORS 暴露 ETag）')
+      throw new Error('缺少 ETag（请配置对象存储 CORS 暴露 ETag）')
     }
     resume.parts[partNumber] = etag
     writeResume(rkey, resume)

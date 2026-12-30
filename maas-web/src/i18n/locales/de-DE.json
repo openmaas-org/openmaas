@@ -4946,7 +4946,7 @@
     "artifactBySource": "Artefakte nach Quelle",
     "artifactByAge": "Artefakte nach Alter",
     "runs": "Komprimierungsläufe",
-    "orphans": "Verwaiste MinIO-Präfixe",
+    "orphans": "Verwaiste Objektspeicher-Präfixe",
     "scanning": "Scannen…",
     "scan": "Scannen",
     "orphansHint": "Zählt nur Verzeichnisse unter dem compress-Präfix ohne passenden Komprimierungs-Task/Artefakt-Eintrag; das Scannen ist schreibgeschützt.",

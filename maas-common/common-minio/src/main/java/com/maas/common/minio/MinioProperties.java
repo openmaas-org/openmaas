@@ -9,14 +9,14 @@ package com.maas.common.minio;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * MinIO 配置项（前缀 {@code maas.minio}）。
+ * MinIO 兼容对象存储（Silo）配置项（前缀 {@code maas.minio}）。
  *
  * <p>分层：common-minio。endpoint 可带 scheme（如 http://localhost:9000）。</p>
  */
 @ConfigurationProperties(prefix = "maas.minio")
 public class MinioProperties {
 
-    /** MinIO 地址，如 http://localhost:9000。 */
+    /** 对象存储（Silo，MinIO 兼容）地址，如 http://localhost:9000。 */
     private String endpoint = "http://localhost:9000";
 
     /** 对外可达地址（浏览器直传预签名用），如 http://minio.example.com:19000；空=同 endpoint。 */

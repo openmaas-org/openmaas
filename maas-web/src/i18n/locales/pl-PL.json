@@ -4946,7 +4946,7 @@
     "artifactBySource": "Artefakty według źródła",
     "artifactByAge": "Artefakty według wieku",
     "runs": "Uruchomienia kompresji",
-    "orphans": "Osierocone prefiksy MinIO",
+    "orphans": "Osierocone prefiksy magazynu obiektów",
     "scanning": "Skanowanie…",
     "scan": "Skanuj",
     "orphansHint": "Zlicza tylko katalogi w prefiksie kompresji bez pasującego zadania kompresji/rekordu artefaktu; skanowanie jest tylko do odczytu.",

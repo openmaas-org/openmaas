@@ -4946,7 +4946,7 @@
     "artifactBySource": "Artefatti per origine",
     "artifactByAge": "Artefatti per età",
     "runs": "Esecuzioni compressione",
-    "orphans": "Prefissi MinIO orfani",
+    "orphans": "Prefissi di archiviazione oggetti orfani",
     "scanning": "Scansione in corso…",
     "scan": "Scansiona",
     "orphansHint": "Conta solo le directory sotto il prefisso di compressione senza record di attività/artefatto di compressione corrispondente; la scansione è in sola lettura.",

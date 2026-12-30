@@ -32,13 +32,13 @@ deploy/docker-compose/
 │   └── setup-overlay-network.sh# （可选）Swarm overlay
 ├── docker-compose.e2e.yml      # E2E 覆盖（命名卷）
 ├── docker-compose.gpu.yml      # GPU 覆盖（ROCm 透传，作用于 runtime 的 ollama）
-├── docker-compose.moto.yml     # MinIO 替身（moto）覆盖
+├── docker-compose.moto.yml     # 对象存储（Silo）替身（moto）覆盖
 └── initdb/                     # PostgreSQL 首次初始化（单库 maas + 各服务 schema）
 ```
 
 ## 严格禁止：日常栈加载 E2E overlay
 
-**禁止在日常/开发/演示/生产栈使用 `docker-compose.e2e.yml`。** 该 overlay 会把 PostgreSQL/MinIO/Nacos/Redis 切换为空命名卷，导致业务表缺失、服务报 `relation does not exist`、前端菜单加载失败。
+**禁止在日常/开发/演示/生产栈使用 `docker-compose.e2e.yml`。** 该 overlay 会把 PostgreSQL/对象存储（Silo）/Nacos/Redis 切换为空命名卷，导致业务表缺失、服务报 `relation does not exist`、前端菜单加载失败。
 
 日常启动只允许：
 
@@ -126,13 +126,13 @@ docker compose -f docker-compose.yml -f ../docker-compose.gpu.yml   --profile im
 
 所有宿主机暴露端口统一为「原端口 + 10000」，详见 `ports-mapping.md`。要点：
 
-- 网关 `8080 → 18080`；MinIO `9000/9001 → 19000/19001`；Nacos `8848/9848 → 18848/19849`；
+- 网关 `8080 → 18080`；Silo（MinIO 兼容）`9000/9001 → 19000/19001`；Nacos `8848/9848 → 18848/19849`；
   PostgreSQL `5432 → 15432`；Redis `6379 → 16379`；model-ollama-worker `8000 → 18000`。
 - Java 业务服务（8081-8087）**不映射到宿主机**，仅管理面内网。
 - 运行时为 WS 出站客户端，`model-puller` 等**不监听端口**。
 - `maas-web`（5173）为单机开发服务器，不在端口体系中。
 
-> MinIO 已开启 `MINIO_PROMETHEUS_AUTH_TYPE=public`，供 `/api/v1/stats/storage` 匿名读取集群容量指标（仪表盘“空闲 / 总容量”）。如需关闭，可在 `compose/management.yml` 移除该环境变量（仪表盘将回退为仅显示已用量）。
+> Silo 已开启 `MINIO_PROMETHEUS_AUTH_TYPE=public`，供 `/api/v1/stats/storage` 匿名读取集群容量指标（仪表盘“空闲 / 总容量”）。如需关闭，可在 `compose/management.yml` 移除该环境变量（仪表盘将回退为仅显示已用量）。
 
 ## 回滚
 

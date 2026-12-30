@@ -4946,7 +4946,7 @@
     "artifactBySource": "Artefacten op bron",
     "artifactByAge": "Artefacten op leeftijd",
     "runs": "Compressie-uitvoeringen",
-    "orphans": "Verweesde MinIO-prefixen",
+    "orphans": "Verweesde objectopslagprefixen",
     "scanning": "Scannen…",
     "scan": "Scannen",
     "orphansHint": "Telt alleen mappen onder het compress-voorvoegsel zonder bijbehorende compressietaak/artefactrecord; scannen is alleen-lezen.",

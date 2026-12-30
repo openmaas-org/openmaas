@@ -4902,7 +4902,7 @@
     "artifactBySource": "Artifact 按来源",
     "artifactByAge": "Artifact 按年龄",
     "runs": "压缩 Run",
-    "orphans": "孤儿 MinIO 前缀",
+    "orphans": "孤儿对象存储前缀",
     "scanning": "扫描中…",
     "scan": "扫描",
     "orphansHint": "仅统计 compress 前缀下无对应压缩任务/制品记录的目录；扫描只读。",

@@ -93,10 +93,10 @@ services:
       timeout: 3s
       retries: 20
 
-  # ---------- 对象存储（模型桶由 puller 启动时自动创建） ----------
+  # ---------- 对象存储 Silo（MinIO 兼容；模型桶由 puller 启动时自动创建） ----------
   minio:
     restart: unless-stopped
-    image: ${MINIO_IMAGE:-minio/minio:RELEASE.2025-09-07T16-13-09Z}
+    image: ${MINIO_IMAGE:-pgsty/silo:RELEASE.2026-12-16T00-00-00Z}
     container_name: maas-minio
     command: server /data --console-address ":9001"
     environment:
@@ -104,7 +104,7 @@ services:
       MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-minioadmin}
       MINIO_PROMETHEUS_AUTH_TYPE: public                     # 允许匿名抓取指标（供磁盘用量统计）
       MINIO_SERVER_URL: ${MINIO_SERVER_URL:-http://minio.example.com:19000}  # S3 API 对外地址
-      MINIO_BROWSER_REDIRECT_URL: ${MINIO_BROWSER_REDIRECT_URL:-http://minio.example.com:19001}  # 控制台地址，避免跳转到其他 MinIO
+      MINIO_BROWSER_REDIRECT_URL: ${MINIO_BROWSER_REDIRECT_URL:-http://minio.example.com:19001}  # 控制台地址，避免跳转到其他控制台
       MINIO_API_CORS_ALLOW_ORIGIN: ${MINIO_API_CORS_ALLOW_ORIGIN:-*}  # 允许浏览器直传（预签名）
       TZ: ${TZ:-${MAAS_TZ:-Asia/Shanghai}}
     ports:
