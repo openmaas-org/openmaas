@@ -27,6 +27,8 @@ PULL_IMAGES=false
 IMAGE_MIRROR=""
 HOST_IP_ARG=""
 SKIP_PREFLIGHT=false
+WITH_CLAMAV=false
+REBUILD_CLAMAV=false
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -36,6 +38,8 @@ while [[ $# -gt 0 ]]; do
     --china-mirror) IMAGE_MIRROR="https://docker.m.daocloud.io"; shift;;
     --host-ip) HOST_IP_ARG="${2:-}"; [[ -n "$HOST_IP_ARG" ]] || { echo "[error] --host-ip 需要 IP"; exit 1; }; shift 2;;
     --skip-preflight) SKIP_PREFLIGHT=true; shift;;
+    --with-clamav) WITH_CLAMAV=true; shift;;
+    --rebuild-clamav) REBUILD_CLAMAV=true; shift;;
     *) echo "[error] unknown arg: $1"; exit 1;;
   esac
 done
@@ -282,10 +286,26 @@ fi
 VERSION="$(grep -E '^MAAS_RELEASE_TAG=' "$ENV_FILE" | head -1 | cut -d= -f2- || true)"
 VERSION="${VERSION:-0.2.1}"
 
+if $WITH_CLAMAV && ! $DRY_RUN; then
+  CLAMAV_IMAGE="$(get_env_value MAAS_CLAMAV_IMAGE)"
+  CLAMAV_IMAGE="${CLAMAV_IMAGE:-maas/security-clamd:${VERSION}}"
+  if $REBUILD_CLAMAV || ! docker image inspect "$CLAMAV_IMAGE" >/dev/null 2>&1; then
+    echo "[quickstart] 构建可选 ClamAV 镜像：$CLAMAV_IMAGE"
+    bash "$ROOT/deploy/scripts/build-clamav.sh" --image "$CLAMAV_IMAGE" || {
+      echo "[error] ClamAV 镜像构建失败；未启用 ClamAV" >&2
+      exit 1
+    }
+  fi
+fi
+
 cd "$COMPOSE_DIR"
+COMPOSE_EXTRA=()
+if $WITH_CLAMAV; then
+  COMPOSE_EXTRA=(-f docker-compose.clamav.yml --profile clamav)
+fi
 echo "[quickstart] 校验 Compose 配置"
 docker compose --env-file "$ENV_FILE" \
-  -f docker-compose.yml -f docker-compose.quickstart.yml config >/dev/null
+  -f docker-compose.yml -f docker-compose.quickstart.yml "${COMPOSE_EXTRA[@]}" config >/dev/null
 
 if $DRY_RUN; then
   echo "[quickstart] dry-run 完成：配置有效，未构建/启动"
@@ -312,8 +332,8 @@ if $PULL_IMAGES; then
   : "${OPENMAAS_REGISTRY:?--pull 需要设置 OPENMAAS_REGISTRY，例如 ghcr.io/openmaas-org}"
   mapfile -t local_images < <(
     docker compose --env-file "$ENV_FILE" \
-      -f docker-compose.yml -f docker-compose.quickstart.yml config --images \
-      | grep '^maas/' | sort -u
+      -f docker-compose.yml -f docker-compose.quickstart.yml "${COMPOSE_EXTRA[@]}" config --images \
+      | grep '^maas/' | grep -v '^maas/security-clamd:' | sort -u
   )
   local_images+=("maas/flavor/cpu:latest" "maas/maven-deps:latest")
   echo "[quickstart] 拉取公共镜像：$OPENMAAS_REGISTRY"
@@ -325,7 +345,7 @@ if $PULL_IMAGES; then
   done
   echo "[quickstart] 启动单机栈（使用公共镜像）"
   docker compose --env-file "$ENV_FILE" \
-    -f docker-compose.yml -f docker-compose.quickstart.yml up -d --no-build
+    -f docker-compose.yml -f docker-compose.quickstart.yml "${COMPOSE_EXTRA[@]}" up -d --no-build
   ADMIN_PASSWORD="$(get_env_value ADMIN_INITIAL_PASSWORD)"
   print_access_info "$ADMIN_PASSWORD"
   exit 0
@@ -339,7 +359,8 @@ bash "$ROOT/deploy/scripts/build-base.sh" --vendor cpu --tag "$VERSION"
 
 echo "[quickstart] 启动单机栈（首次构建耗时较长）"
 docker compose --env-file "$ENV_FILE" \
-  -f docker-compose.yml -f docker-compose.quickstart.yml up -d --build
+  -f docker-compose.yml -f docker-compose.quickstart.yml "${COMPOSE_EXTRA[@]}" up -d --build
 
 ADMIN_PASSWORD="$(get_env_value ADMIN_INITIAL_PASSWORD)"
+if $WITH_CLAMAV; then echo "[quickstart] ClamAV 已启用（security-clamd）"; fi
 print_access_info "$ADMIN_PASSWORD"

@@ -140,7 +140,7 @@ OPENMAAS_REGISTRY=ghcr.io/openmaas-org bash deploy/scripts/quickstart.sh --pull
 - **Windows / WSL2**：仅推荐用于最小构建或核心栈验证；完整端到端验证建议使用 Linux 机器。
 - **公共预构建镜像**：已发布默认 Quickstart 的 CPU `linux/amd64` 镜像至 `ghcr.io/openmaas-org/maas/*:0.2.1`；其他架构与 GPU 镜像需按需构建。
 - **CUDA / ROCm GPU**：需要对应 GPU 基础镜像与驱动环境，不在默认 CPU Quickstart 路径内。
-- **可选能力**：镜像扫描器、GPU 推理、图像生成、语音、翻译等按需启用或需要额外资源。
+- **可选能力**：镜像扫描器、GPU 推理、图像生成、语音、翻译、ClamAV 恶意扫描等按需启用或需要额外资源；ClamAV 默认关闭，可通过 `deploy/scripts/build-clamav.sh` 与 `deploy/scripts/clamav.sh enable --build` 手动启用。
 - **ModelScope**：Quickstart 默认安装 ModelScope 依赖；如不需要可设置 `INSTALL_MODELSCOPE=false`。
 
 GPU 推理、分离部署、Helm 与离线部署见：

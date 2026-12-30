@@ -1,0 +1,13 @@
+# 可选 ClamAV 能力 overlay：仅在启用手动启用时追加。
+# 用法：
+#   docker compose --env-file .env.quickstart \
+#     -f docker-compose.yml -f docker-compose.quickstart.yml \
+#     -f docker-compose.clamav.yml --profile clamav up -d
+services:
+  model-scanner:
+    environment:
+      MAAS_CLAMAV_ENABLED: "true"
+      MAAS_CLAMAV_MODE: clamd
+    depends_on:
+      security-clamd:
+        condition: service_healthy

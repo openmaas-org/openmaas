@@ -212,14 +212,15 @@ Quickstart 默认不启动 `image-scanner`。
 - SBOM / 证书
 ```
 
-## 5.7 ClamAV 启动慢
+## 5.7 ClamAV 启动慢（可选能力）
 
-`security-clamd` 首次启动会加载病毒库，可能较慢。
+ClamAV 默认关闭；首次启用时 `security-clamd` 加载病毒库可能较慢。手动构建并启用：`bash deploy/scripts/build-clamav.sh` + `bash deploy/scripts/clamav.sh enable`，或一键 `bash deploy/scripts/clamav.sh enable --build`；Quickstart 全新部署使用 `bash deploy/scripts/quickstart.sh --with-clamav`。
 
 检查：
 
 ```bash
 docker logs maas-security-clamd
+bash deploy/scripts/clamav.sh status
 ```
 
 占位：

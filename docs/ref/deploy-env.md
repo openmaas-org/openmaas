@@ -477,17 +477,19 @@
 | `MAAS_PROVENANCE_KIT_ENABLED` | `false` | 是否调用 provenance sidecar 做血缘识别 |
 | `MAAS_PROVENANCE_URL` | `http://provenance:8097` | provenance sidecar 地址 |
 | `MAAS_PROVENANCE_MODE` | `metadata` | `metadata`（快）/`weights`（需指纹+算力） |
-| `MAAS_CLAMAV_ENABLED` | `true` | 是否启用 ClamAV 扫描（runtime/单机 compose 默认开） |
-| `MAAS_CLAMAV_MODE` | `clamd` | `none`/`inprocess`/`clamd`（`clamd`=隔离守护进程/沙箱，scanner 直接经 unix socket INSTREAM 调用，无需 clamdscan 二进制） |
+| `MAAS_CLAMAV_ENABLED` | `false` | 是否启用 ClamAV 扫描（默认关闭；需 ClamAV overlay/profile） |
+| `MAAS_CLAMAV_MODE` | `none` | `none`/`inprocess`/`clamd`（`clamd`=隔离守护进程/沙箱；默认关闭） |
 | `MAAS_CLAMAV_SOCKET` | `/run/clamav/clamd.sock` | clamd `LocalSocket`（与 scanner 共享卷） |
 | `MAAS_CLAMAV_BIN` / `MAAS_CLAMAV_DB_DIR` | `clamscan` / 空 | inprocess 降级模式可执行文件 / 离线病毒库目录 |
 | `MAAS_CLAMAV_TIMEOUT_S` | `120` | 单文件 ClamAV 扫描超时 |
 
 > **溯源 sidecar（provenance）**：`compose/runtime.yml` 的 `provenance` 服务默认不启动（profile `provenance`），Python 3.12 +（可选）`cisco-ai-provenance-kit`；`PROVENANCE_ENABLED=true` 并用 `docker compose --profile provenance up -d` 启用。分析结果并入 `_provenance.json.provenanceKit` 并持久化到 `model_asset_variant.provenance_json`（前端变体卡展示血缘/决策/评分）；**仅信息、不影响调度**，无 CLI/指纹时降级 `unavailable`。离线需预置 deep-signal 指纹到 `maas-provenance-db`（`MAAS_DB_ROOT`）。
 
-> **沙箱（clamd sidecar）**：`compose/runtime.yml` 的 `clamd` 服务**默认启动**（无 profile），具备 `network_mode: none`（运行期断网）、`read_only`、`cap_drop: ALL`（仅补 `CHOWN/SETUID/SETGID/DAC_OVERRIDE`）、`no-new-privileges` 隔离；镜像 `deploy/clamav/Dockerfile`（`FROM clamav/clamav:stable`，构建期 `freshclam` 预置离线病毒库；socket 统一为 `/run/clamav/clamd.sock`，`User root` + `LocalSocketMode 666` 以便共享卷写 socket）。与 scanner 经宿主目录 `${MAAS_DATA_DIR}/clamav-run` 共享 socket、命名卷 `maas-clamav-db` 共享病毒库；scanner 设 `CLAMAV_ENABLED=true`、`CLAMAV_MODE=clamd` 并 `depends_on: clamd: service_healthy`。scanner **无需 clamdscan 二进制**：直接经 unix socket 发送 `zINSTREAM` 流式扫描。无 socket/守护进程时自动降级为 `inprocess`，报告 `security.sandbox=unavailable`；clamd 隔离执行时 `security.sandbox=ok`。
+> **可选沙箱（ClamAV/clamd sidecar）**：`security-clamd` 使用 profile `clamav`，**默认不启动**；默认 `CLAMAV_ENABLED=false`、`CLAMAV_MODE=none`，模型扫描仍执行内置的 pickle/ONNX 等检查，报告标记 `sandbox=unavailable`，不应视为完整病毒扫描通过。
+> 仅构建：`bash deploy/scripts/build-clamav.sh`；已部署栈一键构建并启用：`bash deploy/scripts/clamav.sh enable --build`；全新部署：`bash deploy/scripts/quickstart.sh --with-clamav`；停用：`bash deploy/scripts/clamav.sh disable`。
+> 沙箱保持 `network_mode: none`（运行期断网）、`read_only`、`cap_drop: ALL`、`no-new-privileges`；镜像 `deploy/clamav/Dockerfile` 基于 `debian:bookworm-slim` 安装 ClamAV，构建期 `freshclam` 预置离线病毒库；socket 统一为 `/run/clamav/clamd.sock`。与 scanner 经共享卷 `/run/clamav` 和 `maas-clamav-db` 协作；启用时 scanner 使用 `CLAMAV_ENABLED=true`、`CLAMAV_MODE=clamd` 并依赖 `security-clamd` 健康。
 >
-> 离线病毒库更新：构建 `maas/security-clamd` 时需网络执行 `freshclam`；运行期断网。升级病毒库：`docker exec maas-security-clamd freshclam --quiet`（需临时放行出口）或重建镜像并推送 registry（`maas/security-clamd:<tag>`）。
+> 离线病毒库：构建 `maas/security-clamd` 时默认执行 `freshclam`（失败即中止）；离线可用 `build-clamav.sh --skip-freshclam` 并挂载预置病毒库。运行期断网；升级病毒库可重建镜像或临时放行执行 `freshclam`。多架构构建使用 `build-clamav.sh --platform linux/amd64,linux/arm64 --registry <registry> --push`。
 
 > 扫描任务在基模拉取成功后由 `base-model-service` 自动创建并下发；无在线 scanner 时保持 `pending`，节点上线后重派。功能开关 `maas.model.asset.scan.enabled`（默认 true）。报告落在模型前缀下 `_report.json`（变体）与 `_scan_report.json`（聚合）。
 

@@ -129,8 +129,8 @@ services:
       MAAS_MINIO_BUCKET: ${MINIO_BUCKET:-maas-models}
       MAAS_STAGING_DIR: /data/scanner
       MAAS_HASH_MAX_BYTES: "67108864"
-      MAAS_CLAMAV_ENABLED: ${CLAMAV_ENABLED:-true}      # 默认启用 ClamAV 扫描（clamd 沙箱）
-      MAAS_CLAMAV_MODE: ${CLAMAV_MODE:-clamd}            # none/inprocess/clamd（clamd=沙箱）
+      MAAS_CLAMAV_ENABLED: ${CLAMAV_ENABLED:-false}     # 默认关闭；启用需 ClamAV overlay/profile
+      MAAS_CLAMAV_MODE: ${CLAMAV_MODE:-none}             # none/inprocess/clamd（clamd=沙箱）
       MAAS_CLAMAV_SOCKET: /run/clamav/clamd.sock         # 连接 clamd 守护进程
       MAAS_CLAMAV_CLAMDSCAN_BIN: clamdscan
       MAAS_ONNX_CHECK_STRICT: ${ONNX_CHECK_STRICT:-false}  # true=算子/opset 未注册也判失败
@@ -142,9 +142,6 @@ services:
     volumes:
       - maas-scanner-staging:/data/scanner
       - maas-clamav-run:/run/clamav                      # 与 clamd sidecar 共享 socket
-    depends_on:
-      security-clamd:
-        condition: service_healthy
     # 资源隔离：单次扫描（含 ONNX 深度校验子进程）不得拖垮宿主机
     mem_limit: ${SCANNER_MEM_LIMIT:-8g}
     memswap_limit: ${SCANNER_MEM_LIMIT:-8g}
@@ -182,12 +179,15 @@ services:
       - maas-provenance-db:/data/provenance-db          # 离线 deep-signal 指纹
     restart: unless-stopped
 
-  # ---------- ClamAV 隔离守护进程（沙箱；默认随栈启动） ----------
+  # ---------- ClamAV 隔离守护进程（沙箱；可选 profile=clamav，默认不启动） ----------
   # 断网 + 只读根 + 去能力；镜像构建期已内置病毒库（离线）。
   security-clamd:
+    profiles: ["clamav"]
     build:
       context: ../../..
       dockerfile: deploy/clamav/Dockerfile
+      args:
+        CLAMAV_SKIP_FRESHCALM: ${CLAMAV_SKIP_FRESHCALM:-0}
     image: ${MAAS_CLAMAV_IMAGE:-maas/security-clamd:${MAAS_RELEASE_TAG:?未设置 MAAS_RELEASE_TAG}}
     container_name: maas-security-clamd
     entrypoint: []
@@ -216,7 +216,7 @@ services:
       - maas-clamav-run:/run/clamav
       - maas-clamav-db:/var/lib/clamav
     healthcheck:
-      test: ["CMD-SHELL", "clamdcheck.sh || exit 1"]
+      test: ["CMD-SHELL", "printf 'zPING\\0' | nc -w 2 127.0.0.1 3310 | grep -q PONG"]
       interval: 30s
       timeout: 5s
       retries: 5

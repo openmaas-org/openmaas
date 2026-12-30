@@ -58,7 +58,7 @@ dc() {
 INFRA=(postgres redis minio nacos)
 COMMON=(admin-service maas-gateway maas-web)
 BATCH_SERVICES=(
-  model-service model-puller model-scanner security-clamd
+  model-service model-puller model-scanner
   dataset-service dataset-importer dataset-scanner dataset-indexer dataset-transformer
   artifact-service training-service compress-service
   image-service image-scanner zot

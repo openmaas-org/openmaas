@@ -140,7 +140,7 @@ OPENMAAS_REGISTRY=ghcr.io/openmaas-org bash deploy/scripts/quickstart.sh --pull
 - **Windows / WSL2**: Recommended only for minimal builds or core stack verification; full end-to-end verification should use a Linux machine.
 - **Public prebuilt images**: Default Quickstart CPU `linux/amd64` images are published under `ghcr.io/openmaas-org/maas/*:0.2.1`; other architectures and GPU images must be built on demand.
 - **CUDA / ROCm GPU**: Requires the corresponding GPU base images and driver environment, and is not part of the default CPU Quickstart path.
-- **Optional capabilities**: Image scanner, GPU inference, image generation, speech, translation, etc. are enabled on demand or require additional resources.
+- **Optional capabilities**: Image scanner, GPU inference, image generation, speech, translation, ClamAV malware scanning, etc. are enabled on demand or require additional resources; ClamAV is disabled by default and can be enabled manually via `deploy/scripts/build-clamav.sh` and `deploy/scripts/clamav.sh enable --build`.
 - **ModelScope**: Quickstart installs ModelScope dependencies by default; if not needed, set `INSTALL_MODELSCOPE=false`.
 
 For GPU inference, separated deployment, Helm, and offline deployment, see:

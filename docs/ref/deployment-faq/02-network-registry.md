@@ -251,7 +251,7 @@ git clone https://gitee.com/openmaas-org/openmaas.git
 | 注册中心 | `nacos/nacos-server:v2.4.3` | Nacos |
 | 运行时 | `ollama/ollama:latest` | Ollama |
 | 前端 | `node:22-alpine` | Vite 开发服务器 |
-| 安全 | `clamav/clamav:stable` | ClamAV |
+| 安全（可选） | `debian:bookworm-slim` + 本地构建 | ClamAV/security-clamd 默认不启用 |
 | Java 构建 | `maven:3.9-eclipse-temurin-17` | Maven 依赖镜像 |
 | Java 运行 | `eclipse-temurin:17-jre` | Java 服务运行镜像 |
 | Python | `python:3.12-slim` | Python 运行时基础镜像 |

@@ -251,7 +251,7 @@ Applies to:
 | Registry | `nacos/nacos-server:v2.4.3` | Nacos |
 | Runtime | `ollama/ollama:latest` | Ollama |
 | Frontend | `node:22-alpine` | Vite dev server |
-| Security | `clamav/clamav:stable` | ClamAV |
+| Security (optional) | `debian:bookworm-slim` + local build | ClamAV/security-clamd disabled by default |
 | Java build | `maven:3.9-eclipse-temurin-17` | Maven dependency image |
 | Java runtime | `eclipse-temurin:17-jre` | Java service runtime image |
 | Python | `python:3.12-slim` | Python runtime base image |

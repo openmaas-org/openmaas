@@ -199,13 +199,13 @@ docker compose up -d --force-recreate model-puller
 
 **Multi-arch is mandatory by default**: All images released to the node side (`components.yaml`/`runtime.yml`) are published as registry manifest lists (`linux/amd64,linux/arm64`; GPU depends on the base image separately). **Single-arch is an exception**, and must be traceable.
 
-- Exception criteria: **the base image itself lacks arm64** (e.g. `clamav/clamav:stable`) or the upstream GPU stack is amd64-only; in this case explicitly build with `MAAS_PLATFORMS=linux/amd64` and register the exception and reason in this file.
+- Exception criteria: **the base image itself lacks arm64** or the upstream GPU stack is amd64-only; in this case explicitly build with `MAAS_PLATFORMS=linux/amd64` and register the exception and reason in this file.
 - Counterexample (has occurred): `maas/node-agent:0.4.14/0.4.15/0.4.16` were built as amd64-only, causing **arm64 nodes (jetson) to be unable to upgrade node-agent** (missing node-architecture image). `0.4.17` has restored multi-arch; arm64 nodes can upgrade normally.
 - CPU vendor-agnostic: one base per architecture is shared by Intel/AMD/Hygon; IPEX/AMX are capabilities/variants (`-ipex`), not separate bases per brand.
 - Naming/platform checks: `bash deploy/scripts/check-image-platforms.sh` (multi-arch has no suffix; single-arch arm64 must use `-arm64`).
 - Verification: `docker buildx imagetools inspect <ref>` or
   `curl -H 'Accept: application/vnd.oci.image.index.v1+json' http://<registry>/v2/<repo>/manifests/<tag>` should contain `linux/amd64` and `linux/arm64`.
-- Currently known exceptions: `maas/security-clamd` (base `clamav/clamav:stable` has no arm64, single-arch amd64).
+- `maas/security-clamd`: disabled by default and not built by default; it now uses the multi-arch `debian:bookworm-slim` base and can be built on demand: `bash deploy/scripts/build-clamav.sh --platform linux/amd64,linux/arm64 --registry <registry> --push`.
 - `maas/image-scanner:*-sec` (security overlay: trivy/syft upstream is mostly amd64): **single-arch amd64 exception**; plain `image-scanner` has no trivy/syft, sets `tools=(none)` and **cannot claim full scan tasks**, so the `-sec` image must be used in deployment.
 - `maas/model-provenance`: changed to **multi-arch** — defaults to `runtimes/provenance/Dockerfile.fast`, based on the **governed base**
   `public/base/runtime/python-torch:3.12-2.4.0-cpu` (Python 3.12 + torch 2.4.0 CPU, multi-arch, pinned by digest, in the base image catalog),

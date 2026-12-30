@@ -209,6 +209,18 @@ Image paths are uniformly:
 
 If ghcr is unreachable on Chinese networks, configure a proxy/mirror, use an accessible registry (keeping the `maas/<component-name>:<version>` path), or import images offline; see [FAQ 02 Network and Registries](docs/ref/deployment-faq/02-network-registry.en.md).
 
+## Optional Security Capability: ClamAV
+
+ClamAV is disabled by default: it is not built, started, or pulled. Default scanning still runs built-in pickle/ONNX checks, but reports `sandbox=unavailable`; this is not a complete malware scan.
+
+- Build only: `bash deploy/scripts/build-clamav.sh`
+- One-click build and enable for an existing stack: `bash deploy/scripts/clamav.sh enable --build`
+- One-click build and enable for a fresh deployment: `bash deploy/scripts/quickstart.sh --with-clamav`
+- Enable with an existing image only: `bash deploy/scripts/clamav.sh enable`
+- Disable: `bash deploy/scripts/clamav.sh disable`; status: `bash deploy/scripts/clamav.sh status`
+- Multi-arch build (requires a registry): `bash deploy/scripts/build-clamav.sh --platform linux/amd64,linux/arm64 --registry ghcr.io/openmaas-org --push --tag 0.2.1`
+- Build-time `freshclam` requires network access; for offline builds use `--skip-freshclam` with a preloaded database.
+
 ## Maintainers Publishing Images
 
 Complete the local Quickstart build first, then log in to the target registry:

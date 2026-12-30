@@ -50,3 +50,11 @@ The Silo image is pulled/operated as a separate container and is not relicensed
 under Apache-2.0. When distributing a bundled image or a modified Silo build,
 include the upstream license and notices and provide the corresponding source
 as required by AGPL-3.0-or-later.
+
+## ClamAV (optional security-clamd image)
+
+- Project: ClamAV — open-source antivirus engine
+- Component: optional `security-clamd` image built from Debian ClamAV packages
+- Upstream source: https://github.com/Cisco-Talos/clamav
+- License: GNU General Public License version 2 (GPL-2.0)
+- Distribution note: the optional image is built and distributed separately when enabled; preserve upstream copyright and license notices when redistributing the image.

@@ -212,14 +212,15 @@ Placeholder:
 - SBOM / certificates
 ```
 
-## 5.7 ClamAV Slow Startup
+## 5.7 ClamAV Slow Startup (Optional)
 
-`security-clamd` loads the virus database on first startup, which may be slow.
+ClamAV is disabled by default; after enabling, `security-clamd` may take time to load the virus database on first startup. Build and enable manually with `bash deploy/scripts/build-clamav.sh` + `bash deploy/scripts/clamav.sh enable`, or one-click `bash deploy/scripts/clamav.sh enable --build`; for a fresh Quickstart use `bash deploy/scripts/quickstart.sh --with-clamav`.
 
 Check:
 
 ```bash
 docker logs maas-security-clamd
+bash deploy/scripts/clamav.sh status
 ```
 
 Placeholder:

@@ -55,7 +55,7 @@ cd "$COMPOSE_DIR"
 dc() { docker compose --env-file "$ENV_FILE" -f docker-compose.yml -f docker-compose.quickstart.yml "$@"; }
 INFRA=(postgres redis minio nacos)
 COMMON=(admin-service maas-gateway maas-web)
-BATCH_SERVICES=(model-service model-puller model-scanner security-clamd dataset-service dataset-importer dataset-scanner dataset-indexer dataset-transformer artifact-service training-service compress-service image-service image-scanner zot serving-service ollama model-ollama-worker eval-service file-service)
+BATCH_SERVICES=(model-service model-puller model-scanner dataset-service dataset-importer dataset-scanner dataset-indexer dataset-transformer artifact-service training-service compress-service image-service image-scanner zot serving-service ollama model-ollama-worker eval-service file-service)
 
 if [[ "$MODE" == "status" ]]; then dc ps; docker stats --no-stream; exit 0; fi
 if [[ "$MODE" == "down" ]]; then dc stop "${BATCH_SERVICES[@]}" || true; echo "[feature] 已停止批服务"; exit 0; fi

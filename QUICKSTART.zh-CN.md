@@ -209,6 +209,18 @@ OPENMAAS_REGISTRY=ghcr.io/openmaas-org \
 
 中国网络如 ghcr 不可达：请配置代理/镜像，或使用可访问的镜像仓库（保持 `maas/<组件名>:<版本>` 路径）或离线导入；详见 [FAQ 02 网络与镜像源](docs/ref/deployment-faq/02-network-registry.md)。
 
+## 可选安全能力：ClamAV
+
+ClamAV 默认关闭：不构建、不启动、不拉取；默认扫描仍执行内置 pickle/ONNX 等检查，但 `sandbox=unavailable`，不代表完整病毒扫描通过。
+
+- 仅构建镜像：`bash deploy/scripts/build-clamav.sh`
+- 已部署栈一键构建并启用：`bash deploy/scripts/clamav.sh enable --build`
+- 全新部署一键构建并启用：`bash deploy/scripts/quickstart.sh --with-clamav`
+- 仅启用已有镜像：`bash deploy/scripts/clamav.sh enable`
+- 停用：`bash deploy/scripts/clamav.sh disable`；查看状态：`bash deploy/scripts/clamav.sh status`
+- 多架构构建（需 registry）：`bash deploy/scripts/build-clamav.sh --platform linux/amd64,linux/arm64 --registry ghcr.io/openmaas-org --push --tag 0.2.1`
+- 构建期 `freshclam` 需要网络；离线可用 `--skip-freshclam` 并预置病毒库。
+
 ## 维护者发布镜像
 
 先完成本地 Quickstart 构建，再登录目标 registry：

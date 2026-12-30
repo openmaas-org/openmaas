@@ -199,13 +199,13 @@ docker compose up -d --force-recreate model-puller
 
 **默认必须多架构**：所有发布到节点侧（`components.yaml`/`runtime.yml`）的镜像，一律以 registry manifest list 发布（`linux/amd64,linux/arm64`，GPU 依基础镜像另计）。**单架构是例外**，且必须可追溯。
 
-- 例外判定：**基础镜像本身缺 arm64**（如 `clamav/clamav:stable`）或上游 GPU 栈仅 amd64；此时显式以 `MAAS_PLATFORMS=linux/amd64` 构建，并在本文件注册例外与原因。
+- 例外判定：**基础镜像本身缺 arm64** 或上游 GPU 栈仅 amd64；此时显式以 `MAAS_PLATFORMS=linux/amd64` 构建，并在本文件注册例外与原因。
 - 反例（已发生）：`maas/node-agent:0.4.14/0.4.15/0.4.16` 曾以 amd64 单架构构建，导致 **arm64 节点（jetson）无法升级 node-agent**（缺少节点架构镜像）。`0.4.17` 已恢复多架构；arm64 节点可正常升级。
 - CPU 厂商无关：同架构一套底座共享给 Intel/AMD/海光；IPEX/AMX 作能力/变体（`-ipex`），不按品牌切底座。
 - 命名/平台校验：`bash deploy/scripts/check-image-platforms.sh`（多架构不带后缀；arm64 单架构必须 `-arm64`）。
 - 校验：`docker buildx imagetools inspect <ref>` 或
   `curl -H 'Accept: application/vnd.oci.image.index.v1+json' http://<registry>/v2/<repo>/manifests/<tag>` 应含 `linux/amd64` 与 `linux/arm64`。
-- 当前已知例外：`maas/security-clamd`（基础 `clamav/clamav:stable` 无 arm64，amd64 单架构）。
+- `maas/security-clamd`：默认不构建/不启用；改用多架构 `debian:bookworm-slim` 后可按需本地构建：`bash deploy/scripts/build-clamav.sh --platform linux/amd64,linux/arm64 --registry <registry> --push`。
 - `maas/image-scanner:*-sec`（安全叠加：trivy/syft 上游多为 amd64）：**amd64 单架构例外**；plain `image-scanner` 无 trivy/syft，将 `tools=(none)` 且**无法领取 full 扫描任务**，部署时必须使用 `-sec` 镜像。
 - `maas/model-provenance`：已改为**多架构**——默认走 `runtimes/provenance/Dockerfile.fast`，其底座为**受治理底座**
   `public/base/runtime/python-torch:3.12-2.4.0-cpu`（Python 3.12 + torch 2.4.0 CPU，多架构、按 digest 锁定、入基础镜像目录），
